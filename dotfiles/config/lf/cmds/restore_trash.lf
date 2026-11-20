@@ -1,0 +1,27 @@
+# vim: filetype=config
+# Restaura de la papelera algo borrado dentro del directorio actual, elegido con
+# fzf. trash-restore acepta una ruta como alcance y la trata como prefijo, así
+# que aparecen también las rutas de sus subcarpetas. Se le pasa la ruta exacta
+# elegida y se responde 0 (la más reciente de esa ruta), porque el índice de la
+# lista no corresponde al del selector.
+
+cmd restore_trash ${{
+  scope="$PWD"
+
+  pick="$(trash-list 2>/dev/null | awk -v s="$scope/" 'substr($0, 21, length(s)) == s' |
+    fzf --reverse --header="  Restaurar desde $scope")" || pick=""
+
+  if [[ -z $pick ]]; then
+    lf -remote "send $id echo 'Nada elegido; la papelera de $scope queda igual'"
+  else
+    # La fecha ocupa 19 caracteres y le sigue un espacio. La variable no puede
+    # llamarse `path`: en zsh está atada a PATH y el comando dejaría de existir.
+    target="${pick:20}"
+    if printf '0\n' | trash-restore "$target" >/dev/null 2>&1; then
+      lf -remote "send $id load"
+      lf -remote "send $id echo \"Restaurado: $target\""
+    else
+      lf -remote "send $id echo \"No se pudo restaurar: $target\""
+    fi
+  fi
+}}

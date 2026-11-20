@@ -69,6 +69,7 @@
   map gll follow_link
   map glp paste_link
   map gxx purge_old_trash
+  map gb restore_trash
   map aza pack_any
   map azz pack_zip_win
   map azs pack_zstd
@@ -95,5 +96,6 @@
   source ~/.config/lf/cmds/drag_all.lf
   source ~/.config/lf/cmds/paste_link.lf
   source ~/.config/lf/cmds/purge_old_trash.lf
+  source ~/.config/lf/cmds/restore_trash.lf
   source ~/.config/lf/cmds/encrypt_age.lf
   source ~/.config/lf/cmds/decrypt_age.lf
