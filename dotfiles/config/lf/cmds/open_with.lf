@@ -9,9 +9,14 @@ cmd open_with ${{
   target="$f"
   mime="$(file -Lb --mime-type -- "$target" 2>/dev/null)"
 
-  # El mensaje lleva el tipo y luego el nombre, sin ruta. Su largo entra en el
-  # ancho solo hasta 30 caracteres, el que ya fija el mínimo.
-  mesg="$mime · ${target##*/}"
+  # El mensaje ocupa dos líneas: el tipo y debajo el nombre, sin ruta. El nombre
+  # entra en el ancho solo hasta 30 caracteres, el que ya fija el mínimo.
+  name="${target##*/}"
+  # rofi interpreta pango en -mesg, así que se escapan los caracteres de marcado.
+  etiqueta="${name//&/&amp;}"
+  etiqueta="${etiqueta//</&lt;}"
+  etiqueta="${etiqueta//>/&gt;}"
+  mesg="$mime"$'\n'"$etiqueta"
 
   # La predeterminada del tipo es la que responde a la tecla de abrir normal y
   # lleva delante un símbolo que es solo visual: se quita antes de lanzar.
@@ -70,8 +75,8 @@ cmd open_with ${{
   for app_name in "${apps[@]}"; do
     if (( ${#app_name} > longest )); then longest=${#app_name}; fi
   done
-  if (( ${#mesg} > 30 )); then mesg_largo=30; else mesg_largo=${#mesg}; fi
-  if (( mesg_largo > longest )); then longest=$mesg_largo; fi
+  if (( ${#name} > 30 )); then largo_nombre=30; else largo_nombre=${#name}; fi
+  if (( largo_nombre > longest )); then longest=$largo_nombre; fi
   width=$(( longest * 13 + 70 ))
   if (( width < 460 )); then width=460; fi
   if (( width > 620 )); then width=620; fi
