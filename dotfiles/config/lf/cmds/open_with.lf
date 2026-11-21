@@ -9,9 +9,9 @@ cmd open_with ${{
   target="$f"
   mime="$(file -Lb --mime-type -- "$target" 2>/dev/null)"
 
-  # El mensaje lleva solo el tipo detectado: el nombre del archivo es el que se
-  # acaba de elegir y con él la línea no cabía en el ancho del menú.
-  mesg="$mime"
+  # El mensaje lleva nombre y tipo; sin ruta, que la selección ya la indica. Su
+  # largo entra en el ancho solo hasta 30 caracteres, el que fija el mínimo.
+  mesg="${target##*/} · $mime"
 
   # La predeterminada del tipo es la que responde a la tecla de abrir normal.
   default_id="$(LC_ALL=C gio mime "$mime" 2>/dev/null |
@@ -67,6 +67,8 @@ cmd open_with ${{
   for app_name in "${apps[@]}"; do
     if (( ${#app_name} > longest )); then longest=${#app_name}; fi
   done
+  if (( ${#mesg} > 30 )); then mesg_largo=30; else mesg_largo=${#mesg}; fi
+  if (( mesg_largo > longest )); then longest=$mesg_largo; fi
   width=$(( longest * 13 + 70 ))
   if (( width < 460 )); then width=460; fi
   if (( width > 620 )); then width=620; fi
