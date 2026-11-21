@@ -37,6 +37,9 @@ Fuente: `dotfiles/config/lf/`, enlazado en `~/.config/lf`.
   comillas
 - Rutas: `$f` y `$fx` son absolutas; `${f%/*}` da el directorio y `${fx##*/}` el
   nombre
+- Reservadas: lf exporta `f`, `fx`, `id` y `sel`; reutilizar `id` en un bucle
+  deja `lf -remote "send $id …"` apuntando al último valor y responde
+  `command not found: <valor>`
 - Fzf: `{1}` y `{q}` llegan escapados por fzf; no envolverlos en comillas dentro
   del comando remoto
 

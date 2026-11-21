@@ -2,9 +2,8 @@
 # Abre el archivo seleccionado con la aplicación que se elija en rofi, entre las
 # que el sistema tiene registradas para su tipo MIME. Sirve para un uso puntual,
 # sin editar mimeapps.list, que sigue gobernando la tecla de abrir normal.
-# LC_ALL=C mantiene las cabeceras de gio en inglés, que es lo que se filtra. El
-# sufijo .desktop se oculta al elegir y se repone para gio launch; -no-custom
-# evita aceptar un texto escrito que no corresponde a ninguna aplicación.
+# LC_ALL=C mantiene las cabeceras de gio en inglés, que es lo que se filtra, y
+# deja también en inglés el nombre leído de cada lanzador.
 
 cmd open_with ${{
   target="$f"
@@ -14,25 +13,50 @@ cmd open_with ${{
   # acaba de elegir y con él la línea no cabía en el ancho del menú.
   mesg="$mime"
 
-  # La aplicación predeterminada del tipo va primero y marcada con un punto, para
-  # saber qué haría la tecla de abrir normal sin consultarlo aparte.
+  # La predeterminada del tipo es la que responde a la tecla de abrir normal.
   default_id="$(LC_ALL=C gio mime "$mime" 2>/dev/null |
     sed -n 's/^Default application for .*: //p')"
-  apps=("${(@f)$(LC_ALL=C gio mime "$mime" 2>/dev/null |
+  ids=("${(@f)$(LC_ALL=C gio mime "$mime" 2>/dev/null |
     sed -n '/^Registered applications:/,/^[A-Z]/p' |
-    awk -v def="${default_id%.desktop}" '/\.desktop$/ {
-      sub(/\.desktop$/, "")
-      if ($1 == def) print "• " $1; else print $1
-    }')}")
+    awk '/\.desktop$/ { sub(/\.desktop$/, ""); print $1 }')}")
+
+  # El nombre visible está en Name= del grupo [Desktop Entry]; los demás grupos
+  # del archivo tienen su propio Name y no describen al lanzador.
+  apps=(); id_of=(); file_of=()
+  for app_id in "${ids[@]}"; do
+    file=""
+    for dir in "${XDG_DATA_HOME:-$HOME/.local/share}/applications" \
+      /usr/local/share/applications /usr/share/applications \
+      /var/lib/flatpak/exports/share/applications; do
+      if [[ -f $dir/$app_id.desktop ]]; then
+        file="$dir/$app_id.desktop"
+        break
+      fi
+    done
+    label=""
+    if [[ -n $file ]]; then
+      label="$(awk '/^\[/ { grupo = ($0 == "[Desktop Entry]") }
+        grupo && /^Name=/ { sub(/^Name=/, ""); print; exit }' "$file" 2>/dev/null)"
+    fi
+    if [[ -z $label ]]; then label=$id; fi
+    if [[ $app_id == "${default_id%.desktop}" ]]; then label="• $label"; fi
+    apps+=("$label")
+    id_of+=("$app_id")
+    file_of+=("$file")
+  done
+
   # La marcada pasa al principio para que un Enter sin más elija la predeterminada.
   for ((i = 1; i <= ${#apps}; i++)); do
     if [[ ${apps[i]} == '• '* ]]; then
-      marked_app="${apps[i]}"
-      apps[i]=()
-      apps=("$marked_app" "${apps[@]}")
+      marked_label="${apps[i]}"; marked_id="${id_of[i]}"; marked_file="${file_of[i]}"
+      apps[i]=(); id_of[i]=(); file_of[i]=()
+      apps=("$marked_label" "${apps[@]}")
+      id_of=("$marked_id" "${id_of[@]}")
+      file_of=("$marked_file" "${file_of[@]}")
       break
     fi
   done
+
   rows=${#apps}
   if (( rows == 0 )); then rows=1; fi
 
@@ -59,22 +83,17 @@ cmd open_with ${{
   if [[ -z $pick ]]; then
     lf -remote "send $id echo 'Sin cambios'"
   else
-    # La statline muestra el nombre sin sufijo; el sufijo solo sirve para el archivo.
-    app="$pick.desktop"
-    # gio launch necesita la ruta del .desktop; con el identificador suelto la
-    # busca en el directorio actual y falla.
+    # Se elige un nombre, así que hay que volver al lanzador que le corresponde.
     desktop=""
-    for dir in "${XDG_DATA_HOME:-$HOME/.local/share}/applications" \
-      /usr/local/share/applications /usr/share/applications \
-      /var/lib/flatpak/exports/share/applications; do
-      if [[ -f $dir/$app ]]; then
-        desktop="$dir/$app"
+    for ((i = 1; i <= ${#apps}; i++)); do
+      if [[ ${apps[i]#• } == "$pick" ]]; then
+        desktop="${file_of[i]}"
         break
       fi
     done
 
     if [[ -z $desktop ]]; then
-      lf -remote "send $id echoerr No se encontró la aplicación $pick"
+      lf -remote "send $id echoerr No se encontró el lanzador de $pick"
     elif gio launch "$desktop" "$target" >/dev/null 2>&1; then
       lf -remote "send $id echo \"Abierto con $pick\""
     else
