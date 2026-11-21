@@ -71,6 +71,7 @@
   map gxx purge_old_trash
   map gb restore_trash
   map gw set_wallpaper
+  map ao open_with
   map aza pack_any
   map azz pack_zip_win
   map azs pack_zstd
@@ -99,5 +100,6 @@
   source ~/.config/lf/cmds/purge_old_trash.lf
   source ~/.config/lf/cmds/restore_trash.lf
   source ~/.config/lf/cmds/set_wallpaper.lf
+  source ~/.config/lf/cmds/open_with.lf
   source ~/.config/lf/cmds/encrypt_age.lf
   source ~/.config/lf/cmds/decrypt_age.lf

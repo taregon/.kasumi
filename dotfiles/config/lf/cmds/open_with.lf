@@ -1,0 +1,38 @@
+# vim: filetype=config
+# Abre el archivo seleccionado con la aplicación que se elija en rofi, entre las
+# que el sistema tiene registradas para su tipo MIME. Sirve para un uso puntual,
+# sin editar mimeapps.list, que sigue gobernando la tecla de abrir normal.
+# LC_ALL=C mantiene las cabeceras de gio en inglés, que es lo que se filtra.
+
+cmd open_with ${{
+  target="$f"
+  mime="$(file -Lb --mime-type -- "$target" 2>/dev/null)"
+  app="$(LC_ALL=C gio mime "$mime" 2>/dev/null |
+    sed -n '/^Registered applications:/,/^[A-Z]/p' |
+    awk '/\.desktop$/ { print $1 }' |
+    rofi -dmenu -i -p 'Abrir con')" || app=""
+
+  if [[ -z $app ]]; then
+    lf -remote "send $id echo 'Sin cambios'"
+  else
+    # gio launch necesita la ruta del .desktop; con el identificador suelto la
+    # busca en el directorio actual y falla.
+    desktop=""
+    for dir in "${XDG_DATA_HOME:-$HOME/.local/share}/applications" \
+      /usr/local/share/applications /usr/share/applications \
+      /var/lib/flatpak/exports/share/applications; do
+      if [[ -f $dir/$app ]]; then
+        desktop="$dir/$app"
+        break
+      fi
+    done
+
+    if [[ -z $desktop ]]; then
+      lf -remote "send $id echoerr No se encontró el archivo de $app"
+    elif gio launch "$desktop" "$target" >/dev/null 2>&1; then
+      lf -remote "send $id echo \"Abierto con $app\""
+    else
+      lf -remote "send $id echoerr No se pudo abrir con $app"
+    fi
+  fi
+}}
