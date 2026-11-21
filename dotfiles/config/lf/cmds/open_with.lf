@@ -9,9 +9,9 @@ cmd open_with ${{
   target="$f"
   mime="$(file -Lb --mime-type -- "$target" 2>/dev/null)"
 
-  # El mensaje lleva nombre y tipo; sin ruta, que la selección ya la indica. Su
-  # largo entra en el ancho solo hasta 30 caracteres, el que fija el mínimo.
-  mesg="${target##*/} · $mime"
+  # El mensaje lleva el tipo y luego el nombre, sin ruta. Su largo entra en el
+  # ancho solo hasta 30 caracteres, el que ya fija el mínimo.
+  mesg="$mime · ${target##*/}"
 
   # La predeterminada del tipo es la que responde a la tecla de abrir normal y
   # lleva delante un símbolo que es solo visual: se quita antes de lanzar.
