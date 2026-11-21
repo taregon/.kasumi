@@ -60,14 +60,15 @@ cmd open_with ${{
   rows=${#apps}
   if (( rows == 0 )); then rows=1; fi
 
-  # Ancho según el nombre más largo: 13 px por carácter a esta escala, con el
-  # mínimo que necesita el prompt. Sin tocar los colores del tema compartido.
+  # Ancho según el nombre más largo: 13 px por carácter a esta escala, con un
+  # mínimo que mantiene la proporción cuando las aplicaciones tienen nombres
+  # cortos. Sin tocar los colores del tema compartido.
   longest=0
   for app_name in "${apps[@]}"; do
     if (( ${#app_name} > longest )); then longest=${#app_name}; fi
   done
   width=$(( longest * 13 + 70 ))
-  if (( width < 290 )); then width=290; fi
+  if (( width < 460 )); then width=460; fi
   if (( width > 620 )); then width=620; fi
 
   # listview pierde su relleno horizontal y element lo recupera: así el nombre de
