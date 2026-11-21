@@ -10,39 +10,56 @@ cmd open_with ${{
   target="$f"
   mime="$(file -Lb --mime-type -- "$target" 2>/dev/null)"
 
-  # rofi interpreta pango en -mesg, así que se escapan los caracteres de marcado.
-  mesg="${target##*/} · $mime"
-  mesg="${mesg//&/&amp;}"
-  mesg="${mesg//</&lt;}"
-  mesg="${mesg//>/&gt;}"
+  # El mensaje lleva solo el tipo detectado: el nombre del archivo es el que se
+  # acaba de elegir y con él la línea no cabía en el ancho del menú.
+  mesg="$mime"
 
-  # Filas y ancho siguen al contenido: con una sola aplicación el alto baja de
-  # 578 a 228 px y el ancho se ciñe al nombre más largo en lugar de ocupar media
-  # pantalla. Las medidas se fijan aquí, sin tocar los colores del tema.
+  # La aplicación predeterminada del tipo va primero y marcada con un punto, para
+  # saber qué haría la tecla de abrir normal sin consultarlo aparte.
+  default_id="$(LC_ALL=C gio mime "$mime" 2>/dev/null |
+    sed -n 's/^Default application for .*: //p')"
   apps=("${(@f)$(LC_ALL=C gio mime "$mime" 2>/dev/null |
     sed -n '/^Registered applications:/,/^[A-Z]/p' |
-    awk '/\.desktop$/ { sub(/\.desktop$/, ""); print $1 }')}")
+    awk -v def="${default_id%.desktop}" '/\.desktop$/ {
+      sub(/\.desktop$/, "")
+      if ($1 == def) print "• " $1; else print $1
+    }')}")
+  # La marcada pasa al principio para que un Enter sin más elija la predeterminada.
+  for ((i = 1; i <= ${#apps}; i++)); do
+    if [[ ${apps[i]} == '• '* ]]; then
+      marked_app="${apps[i]}"
+      apps[i]=()
+      apps=("$marked_app" "${apps[@]}")
+      break
+    fi
+  done
   rows=${#apps}
   if (( rows == 0 )); then rows=1; fi
 
-  # Medido a esta escala: 13 px por carácter más el relleno de los widgets; el
-  # mensaje de contexto compite con los nombres, así que también cuenta.
-  longest=${#mesg}
-  for name in "${apps[@]}"; do
-    if (( ${#name} > longest )); then longest=${#name}; fi
+  # Ancho según el nombre más largo: 13 px por carácter a esta escala, con el
+  # mínimo que necesita el prompt. Sin tocar los colores del tema compartido.
+  longest=0
+  for app_name in "${apps[@]}"; do
+    if (( ${#app_name} > longest )); then longest=${#app_name}; fi
   done
   width=$(( longest * 13 + 70 ))
   if (( width < 290 )); then width=290; fi
   if (( width > 620 )); then width=620; fi
 
+  # listview pierde su relleno horizontal y element lo recupera: así el nombre de
+  # cada fila arranca a la misma altura que el prompt y el mensaje.
   pick="$(print -r -- "${(F)apps}" |
     rofi -dmenu -i -no-custom -p 'Abrir con' -mesg "$mesg" \
       -theme ~/.config/rofi/themes/keybind-helper.rasi \
-      -theme-str "window{width:${width}px;} listview{lines:$rows;dynamic:true;} mainbox{children:[inputbar,message,listview];} message{enabled:true;}")" || pick=""
+      -theme-str "window{width:${width}px;} listview{lines:$rows;dynamic:true;padding:12px 0px;} element{padding:6px 12px;} mainbox{children:[inputbar,message,listview];} message{enabled:true;}")" || pick=""
+
+  # El punto de la predeterminada es solo visual.
+  pick="${pick#• }"
 
   if [[ -z $pick ]]; then
     lf -remote "send $id echo 'Sin cambios'"
   else
+    # La statline muestra el nombre sin sufijo; el sufijo solo sirve para el archivo.
     app="$pick.desktop"
     # gio launch necesita la ruta del .desktop; con el identificador suelto la
     # busca en el directorio actual y falla.
@@ -57,11 +74,11 @@ cmd open_with ${{
     done
 
     if [[ -z $desktop ]]; then
-      lf -remote "send $id echoerr No se encontró el archivo de $app"
+      lf -remote "send $id echoerr No se encontró la aplicación $pick"
     elif gio launch "$desktop" "$target" >/dev/null 2>&1; then
-      lf -remote "send $id echo \"Abierto con $app\""
+      lf -remote "send $id echo \"Abierto con $pick\""
     else
-      lf -remote "send $id echoerr No se pudo abrir con $app"
+      lf -remote "send $id echoerr No se pudo abrir con $pick"
     fi
   fi
 }}
