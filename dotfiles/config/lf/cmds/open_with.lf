@@ -13,7 +13,9 @@ cmd open_with ${{
   # largo entra en el ancho solo hasta 30 caracteres, el que fija el mínimo.
   mesg="${target##*/} · $mime"
 
-  # La predeterminada del tipo es la que responde a la tecla de abrir normal.
+  # La predeterminada del tipo es la que responde a la tecla de abrir normal y
+  # lleva delante un símbolo que es solo visual: se quita antes de lanzar.
+  marker=""
   default_id="$(LC_ALL=C gio mime "$mime" 2>/dev/null |
     sed -n 's/^Default application for .*: //p')"
   ids=("${(@f)$(LC_ALL=C gio mime "$mime" 2>/dev/null |
@@ -39,7 +41,7 @@ cmd open_with ${{
         grupo && /^Name=/ { sub(/^Name=/, ""); print; exit }' "$file" 2>/dev/null)"
     fi
     if [[ -z $label ]]; then label=$id; fi
-    if [[ $app_id == "${default_id%.desktop}" ]]; then label="• $label"; fi
+    if [[ $app_id == "${default_id%.desktop}" ]]; then label="$marker $label"; fi
     apps+=("$label")
     id_of+=("$app_id")
     file_of+=("$file")
@@ -47,7 +49,7 @@ cmd open_with ${{
 
   # La marcada pasa al principio para que un Enter sin más elija la predeterminada.
   for ((i = 1; i <= ${#apps}; i++)); do
-    if [[ ${apps[i]} == '• '* ]]; then
+    if [[ ${apps[i]} == "$marker "* ]]; then
       marked_label="${apps[i]}"; marked_id="${id_of[i]}"; marked_file="${file_of[i]}"
       apps[i]=(); id_of[i]=(); file_of[i]=()
       apps=("$marked_label" "${apps[@]}")
@@ -80,8 +82,7 @@ cmd open_with ${{
       -theme ~/.config/rofi/themes/keybind-helper.rasi \
       -theme-str "window{width:${width}px;} listview{lines:$rows;dynamic:true;padding:12px 0px;} element{padding:6px 12px;} mainbox{children:[inputbar,message,listview];} message{enabled:true;}")" || pick=""
 
-  # El punto de la predeterminada es solo visual.
-  pick="${pick#• }"
+  pick="${pick#"$marker "}"
 
   if [[ -z $pick ]]; then
     lf -remote "send $id echo 'Sin cambios'"
@@ -89,7 +90,7 @@ cmd open_with ${{
     # Se elige un nombre, así que hay que volver al lanzador que le corresponde.
     desktop=""
     for ((i = 1; i <= ${#apps}; i++)); do
-      if [[ ${apps[i]#• } == "$pick" ]]; then
+      if [[ ${apps[i]#"$marker "} == "$pick" ]]; then
         desktop="${file_of[i]}"
         break
       fi
