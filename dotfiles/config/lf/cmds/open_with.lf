@@ -2,8 +2,8 @@
 # Abre el archivo seleccionado con la aplicación que se elija en rofi, entre las
 # que el sistema tiene registradas para su tipo MIME. Sirve para un uso puntual,
 # sin editar mimeapps.list, que sigue gobernando la tecla de abrir normal.
-# LC_ALL=C mantiene las cabeceras de gio en inglés, que es lo que se filtra, y
-# deja también en inglés el nombre leído de cada lanzador.
+# LC_ALL=C mantiene en inglés las cabeceras de `gio mime`, que es lo que se
+# filtra para leer la predeterminada y las registradas.
 
 cmd open_with ${{
   target="$f"
@@ -41,7 +41,7 @@ cmd open_with ${{
 
   # Sin ninguna, el selector saldría con una fila vacía y sin nada que elegir.
   if (( $#ids == 0 )); then
-    lf -remote "send $id echo \"Sin aplicaciones registradas para $mime\""
+    lf -remote "send $id echo Sin aplicaciones registradas para $mime"
     exit 0
   fi
 
@@ -52,7 +52,8 @@ cmd open_with ${{
     file=""
     for dir in "${XDG_DATA_HOME:-$HOME/.local/share}/applications" \
       /usr/local/share/applications /usr/share/applications \
-      /var/lib/flatpak/exports/share/applications; do
+      /var/lib/flatpak/exports/share/applications \
+      "$HOME/.local/share/flatpak/exports/share/applications"; do
       if [[ -f $dir/$app_id.desktop ]]; then
         file="$dir/$app_id.desktop"
         break
@@ -98,8 +99,8 @@ cmd open_with ${{
 
   # El nombre dispone de dos líneas y las parte el propio comando: si rofi tuviera
   # que envolver, gastaría la línea en los espacios y podría usar una tercera.
-  # Con la ventana en su ancho mínimo el mensaje admite unos 39 caracteres por
-  # línea (9,9 px cada uno, 388 útiles), así que el cupo deja margen. La primera
+  # Con la ventana en su ancho mínimo caben unos 39 caracteres por línea (9,9 px
+  # cada uno, 388 útiles); el cupo se queda en 34 para dejar margen. La primera
   # línea corta en el último espacio que quepa y la segunda recorta por el medio
   # lo que sobra, para conservar el final, donde van la etiqueta y la extensión.
   cupo=$(( (width - 80) / 11 ))
@@ -127,32 +128,29 @@ cmd open_with ${{
   mesg="$mime"$'\n'"$etiqueta"
 
   # listview pierde su relleno horizontal y element lo recupera: así el nombre de
-  # cada fila arranca a la misma altura que el prompt y el mensaje.
-  pick="$(print -r -- "${(F)apps}" |
-    rofi -dmenu -i -no-custom -p 'Abrir con' -mesg "$mesg" \
+  # cada fila arranca a la misma altura que el prompt y el mensaje. rofi devuelve
+  # el índice de la fila, no su texto: dos lanzadores pueden compartir nombre.
+  indice="$(print -r -- "${(F)apps}" |
+    rofi -dmenu -i -no-custom -format d -p 'Abrir con' -mesg "$mesg" \
       -theme ~/.config/rofi/themes/keybind-helper.rasi \
-      -theme-str "window{width:${width}px;} listview{lines:$rows;dynamic:true;padding:12px 0px;} element{padding:6px 12px;} mainbox{children:[inputbar,message,listview];} message{enabled:true;}")" || pick=""
+      -theme-str "window{width:${width}px;} listview{lines:$rows;dynamic:true;padding:12px 0px;} element{padding:6px 12px;} mainbox{children:[inputbar,message,listview];} message{enabled:true;}")" || indice=""
 
-  pick="${pick%$marca}"
-
-  if [[ -z $pick ]]; then
+  if [[ -z $indice ]] || (( indice < 1 || indice > ${#apps} )); then
     lf -remote "send $id echo 'Sin cambios'"
   else
-    # Se elige un nombre, así que hay que volver al lanzador que le corresponde.
-    desktop=""
-    for ((i = 1; i <= ${#apps}; i++)); do
-      if [[ ${apps[i]%$marca} == "$pick" ]]; then
-        desktop="${file_of[i]}"
-        break
-      fi
-    done
-
-    if [[ -z $desktop ]]; then
-      lf -remote "send $id echoerr No se encontró el lanzador de $pick"
-    elif gio launch "$desktop" "$target" >/dev/null 2>&1; then
-      lf -remote "send $id echo \"Abierto con $pick\""
+    # El mensaje va sin comillas: lf quita las emparejadas, también las simples.
+    aviso="${apps[indice]%$marca}"
+    if [[ -z ${file_of[indice]} ]]; then
+      lf -remote "send $id echoerr No se encontró el lanzador de $aviso"
+    elif error="$(gio launch "${file_of[indice]}" "$target" 2>&1)"; then
+      lf -remote "send $id echo Abierto con $aviso"
     else
-      lf -remote "send $id echoerr No se pudo abrir con $pick"
+      # El estado decide, no el texto: un aviso por stderr no es un fallo.
+      motivo="No se pudo abrir con $aviso"
+      if [[ -n $error ]]; then
+        motivo="$motivo: ${error//$'\n'/ }"
+      fi
+      lf -remote "send $id echoerr $motivo"
     fi
   fi
 }}

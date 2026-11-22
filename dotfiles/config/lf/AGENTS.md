@@ -67,9 +67,8 @@ Fuente: `dotfiles/config/lf/`, enlazado en `~/.config/lf`.
 
 - Persistencia: `lf -remote "send $id echo …"` deja el mensaje en la statline;
   `echoerr` lo marca como error
-- Caracteres: `;`, `%`, la comilla simple y la barra invertida llegan
-  intactos, pero la comilla doble se pierde, así que se sustituye antes de
-  enviar
+- Caracteres: `%` llega intacto, pero la comilla —simple o doble— y la barra
+  invertida no sobreviven al parser, y un `;` corta el mensaje
 - Recarga: lf relee el directorio al terminar un comando de shell; `load` relee
   lo modificado y `reload` vacía la caché
 - Salida: capturar el error y enviarlo a la statline antes que redirigirlo a
