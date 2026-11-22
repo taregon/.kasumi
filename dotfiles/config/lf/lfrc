@@ -28,7 +28,10 @@
   set period 3
   set previewer ~/.config/lf/lfpreview
   set cleaner ~/.config/lf/lfclean
-  set ratios 1:2:2
+  # Mismo reparto que la rama de 96 a 140 columnas de `resize`, que es la que usa
+  # una terminal normal. Para anchos extremos el primer fotograma no puede
+  # acertar: lf dibuja antes de que `on-init` surta efecto, aunque sea síncrono.
+  set ratios 2:4:4
 
 # ──「 COLUMNAS SEGÚN EL ANCHO 」─────────────────────────────
 # Ajuste, no atajo: el módulo define `resize` y su hook on-redraw, que ya lo
