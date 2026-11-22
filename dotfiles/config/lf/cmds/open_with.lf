@@ -41,7 +41,7 @@ cmd open_with ${{
 
   # Sin ninguna, el selector saldría con una fila vacía y sin nada que elegir.
   if (( $#ids == 0 )); then
-    lf -remote "send $id echo Sin aplicaciones registradas para $mime"
+    lf -remote "send $id echo \"Sin aplicaciones registradas para $mime\""
     exit 0
   fi
 
@@ -138,19 +138,24 @@ cmd open_with ${{
   if [[ -z $indice ]] || (( indice < 1 || indice > ${#apps} )); then
     lf -remote "send $id echo 'Sin cambios'"
   else
-    # El mensaje va sin comillas: lf quita las emparejadas, también las simples.
+    # El mensaje va entre comillas dobles, que lf quita pero que protegen el `;`
+    # y la barra invertida; fuera de ellas un `;` del nombre o del error lo corta.
+    # Una comilla doble dentro del texto cerraría el entrecomillado, así que se
+    # troca por simple.
     aviso="${apps[indice]%$marca}"
+    aviso="${aviso//\"/'}"
     if [[ -z ${file_of[indice]} ]]; then
-      lf -remote "send $id echoerr No se encontró el lanzador de $aviso"
+      lf -remote "send $id echoerr \"No se encontró el lanzador de $aviso\""
     elif error="$(gio launch "${file_of[indice]}" "$target" 2>&1)"; then
-      lf -remote "send $id echo Abierto con $aviso"
+      lf -remote "send $id echo \"Abierto con $aviso\""
     else
       # El estado decide, no el texto: un aviso por stderr no es un fallo.
+      error="${error//\"/'}"
       motivo="No se pudo abrir con $aviso"
       if [[ -n $error ]]; then
         motivo="$motivo: ${error//$'\n'/ }"
       fi
-      lf -remote "send $id echoerr $motivo"
+      lf -remote "send $id echoerr \"$motivo\""
     fi
   fi
 }}
