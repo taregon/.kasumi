@@ -295,6 +295,9 @@ install_app_cli_fm() {
     local pkgs
     pkgs=(
         atool               # Manejo de archivos comprimidos desde CLI
+        binutils            # `strings` para la vista previa de binarios en lf
+        chafa               # Dibuja imágenes en la terminal, vista previa de lf
+        file                # Identifica el tipo real de un archivo
         imagemagick         # Conversión y procesamiento de imágenes
         lf                  # Gestor de archivos en terminal (estilo VI)
         mediainfo           # Muestra metadatos de audio y video
