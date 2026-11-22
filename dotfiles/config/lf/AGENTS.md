@@ -25,7 +25,8 @@ Fuente: `dotfiles/config/lf/`, enlazado en `~/.config/lf`.
 ## Shell de los comandos
 
 - `errexit`: un comando que puede fallar va en condición de `if` o con `||`; de
-  lo contrario aborta el bloque
+  lo contrario aborta el bloque, y una asignación con sustitución cuenta como
+  comando, así que también necesita `|| true` fuera de una condición
 - `nounset`: `shellopts '-eu'` aborta el comando ante una variable sin definir
 - Aritmética: usar `x=$((x + 1))`; `((x++))` devuelve estado 1 con resultado 0 y
   el bloque termina
@@ -65,8 +66,10 @@ Fuente: `dotfiles/config/lf/`, enlazado en `~/.config/lf`.
 ## Mensajes
 
 - Persistencia: `lf -remote "send $id echo …"` deja el mensaje en la statline;
-  `echoerr` lo marca como error; una comilla doble o un `;` en el texto corta el
-  comando
+  `echoerr` lo marca como error
+- Caracteres: `;`, `%`, la comilla simple y la barra invertida llegan
+  intactos, pero la comilla doble se pierde, así que se sustituye antes de
+  enviar
 - Recarga: lf relee el directorio al terminar un comando de shell; `load` relee
   lo modificado y `reload` vacía la caché
 - Salida: capturar el error y enviarlo a la statline antes que redirigirlo a
