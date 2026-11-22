@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Vista previa para el selector de `restore_trash`: recibe la ruta del archivo
+# dentro de la papelera y muestra la imagen o su contenido de texto.
+#
+# fzf entrega el tamaño del panel en FZF_PREVIEW_COLUMNS y FZF_PREVIEW_LINES, así
+# que no hace falta calcularlo. Chafa dibuja en símbolos para que funcione en
+# cualquier terminal; el protocolo de gráficos de kitty no atraviesa el panel de
+# fzf.
+
+set -uo pipefail
+
+readonly file="${1:-}"
+readonly cols="${FZF_PREVIEW_COLUMNS:-80}"
+readonly rows="${FZF_PREVIEW_LINES:-24}"
+
+if [[ -z $file ]]; then
+    printf 'Sin archivo asociado en la papelera\n'
+    exit 0
+fi
+
+if [[ ! -e $file ]]; then
+    printf 'El archivo ya no está en la papelera\n'
+    exit 0
+fi
+
+if [[ -d $file ]]; then
+    ls -A --group-directories-first --indicator-style=slash "$file" 2>/dev/null | head -n "$rows"
+    exit 0
+fi
+
+mime="$(file -Lb --mime-type "$file" 2>/dev/null)"
+
+case $mime in
+    image/*)
+        chafa --format symbols --colors 256 --animate off \
+            --size "${cols}x$((rows > 2 ? rows - 1 : rows))" "$file" 2>/dev/null ||
+            printf '%s\n' "$mime"
+        ;;
+    text/* | application/json | application/xml | application/x-shellscript | inode/x-empty)
+        bat --style=plain --color=always --paging=never --terminal-width "$cols" \
+            --line-range ":$rows" "$file" 2>/dev/null || head -n "$rows" "$file"
+        ;;
+    *)
+        file -Lb "$file" 2>/dev/null
+        printf '\n'
+        # Los binarios sin mime de texto claro muestran solo sus cadenas legibles.
+        strings -n 6 "$file" 2>/dev/null | head -n "$rows"
+        ;;
+esac
