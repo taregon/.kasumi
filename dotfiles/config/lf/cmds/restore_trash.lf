@@ -11,7 +11,7 @@ cmd restore_trash ${{
   scope="$PWD"
 
   pick="$(trash-list 2>/dev/null | awk -v s="$scope/" 'substr($0, 21, length(s)) == s' |
-    sort -r | fzf --reverse --header="  Restaurar desde $scope")" || pick=""
+    sort -r | fzf --reverse --header="  Restaurar desde $scope")" || pick=""
 
   if [[ -z $pick ]]; then
     lf -remote "send $id echo 'Nada elegido; la papelera de $scope queda igual'"
