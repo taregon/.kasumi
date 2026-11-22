@@ -1,6 +1,6 @@
 ─────────────────────────< USO COMÚN >─────────────────────────
 y       copy                   c      clear
-r       rename                 M      move middle
+R       rename                 M      move middle
 d       cut                    v      invert
 s       sort                   w      shell
 p       paste                  u      unselect

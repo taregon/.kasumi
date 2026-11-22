@@ -51,6 +51,9 @@
 
 # ──「 ARCHIVOS Y DIRECTORIOS 」──────────────────────────────
   map . set hidden!
+  map R rename
+  # `r` queda libre como posible prefijo de un grupo futuro.
+  map r
   map X $lf-basenames-null <<< "$fx" | xargs -0 trash-put
   map aa push :create_folder<space>
   map as push :create_txt<space>
