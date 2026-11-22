@@ -15,7 +15,7 @@ gN      Ir a notas             gll        Seguir enlace
 yy      Copiar selección       yp         Copiar rutas
 yn      Copiar nombre sin ext.
 glp     Enlazar portapapeles   gxx        Vaciar papelera antigua
-gb      Restaurar (papelera)
+gu      Restaurar (papelera)
 gw      Poner fondo de pantalla
 ao      Abrir con (rofi)
 aa      Crear carpeta (1 nom.)  aza        Comprimir (tar.*)

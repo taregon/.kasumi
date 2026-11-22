@@ -78,7 +78,7 @@
   map gll follow_link
   map glp paste_link
   map gxx purge_old_trash
-  map gb restore_trash
+  map gu restore_trash
   map gw set_wallpaper
   map ao open_with
   map aza pack_any
