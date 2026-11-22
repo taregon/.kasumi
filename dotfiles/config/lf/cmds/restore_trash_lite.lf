@@ -1,0 +1,43 @@
+# vim: filetype=config
+# Variante sin vista previa, para cuando no hay `chafa` o el panel de fzf no
+# sirve. Define `restore_trash_lite` en vez de `restore_trash` para que las dos
+# versiones puedan cargarse a la vez; se activa comentando el `source` de
+# `restore_trash.lf`, descomentando el de este archivo y apuntando `gu` a
+# `restore_trash_lite` en `lfrc`.
+# Restaura de la papelera algo borrado dentro del directorio actual, elegido con
+# fzf. trash-restore acepta una ruta como alcance y la trata como prefijo, así
+# que aparecen también las rutas de sus subcarpetas. Se le pasa la ruta exacta
+# elegida y se responde 0 (la más reciente de esa ruta), porque el índice de la
+# lista no corresponde al del selector.
+# Lo que se muestra es la parte que cuelga del directorio actual, incluidas sus
+# subcarpetas, porque el encabezado ya cita la ruta y repetirla ocupa la línea
+# hasta dejar el nombre fuera de la vista.
+# `trash-list` no garantiza el orden de la lista, así que se ordena por la fecha
+# de la primera columna, de más reciente a más antigua.
+
+cmd restore_trash_lite ${{
+  scope="$PWD"
+
+  # La fecha ocupa 19 caracteres y le sigue un espacio; de ahí en adelante se
+  # quita el prefijo del alcance y se conserva lo que cuelga de él.
+  pick="$(trash-list 2>/dev/null |
+    awk -v s="$scope/" 'substr($0, 21, length(s)) == s {
+      print substr($0, 1, 20) substr($0, 21 + length(s))
+    }' |
+    sort -r | fzf --reverse --header="  Restaurar desde $scope")" || pick=""
+
+  if [[ -z $pick ]]; then
+    lf -remote "send $id echo 'Nada elegido; la papelera de $scope queda igual'"
+  else
+    # La variable no puede llamarse `path`: en zsh está atada a PATH y el comando
+    # dejaría de existir. Lo elegido es relativo al alcance, así que se rearma la
+    # ruta completa para pasarle a `trash-restore` la que se borró.
+    target="$scope/${pick:20}"
+    if printf '0\n' | trash-restore "$target" >/dev/null 2>&1; then
+      lf -remote "send $id load"
+      lf -remote "send $id echo \"Restaurado: $target\""
+    else
+      lf -remote "send $id echo \"No se pudo restaurar: $target\""
+    fi
+  fi
+}}

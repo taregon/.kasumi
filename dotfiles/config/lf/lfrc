@@ -108,6 +108,8 @@
   source ~/.config/lf/cmds/paste_link.lf
   source ~/.config/lf/cmds/purge_old_trash.lf
   source ~/.config/lf/cmds/restore_trash.lf
+  # INACTIVO: alternativa sin vista previa; ver cmds/restore_trash_lite.lf.
+  # source ~/.config/lf/cmds/restore_trash_lite.lf
   source ~/.config/lf/cmds/set_wallpaper.lf
   source ~/.config/lf/cmds/open_with.lf
   source ~/.config/lf/cmds/encrypt_age.lf
