@@ -4,12 +4,14 @@
 # que aparecen también las rutas de sus subcarpetas. Se le pasa la ruta exacta
 # elegida y se responde 0 (la más reciente de esa ruta), porque el índice de la
 # lista no corresponde al del selector.
+# `trash-list` no garantiza el orden de la lista, así que se ordena por la fecha
+# de la primera columna, de más reciente a más antigua.
 
 cmd restore_trash ${{
   scope="$PWD"
 
   pick="$(trash-list 2>/dev/null | awk -v s="$scope/" 'substr($0, 21, length(s)) == s' |
-    fzf --reverse --header="  Restaurar desde $scope")" || pick=""
+    sort -r | fzf --reverse --header="  Restaurar desde $scope")" || pick=""
 
   if [[ -z $pick ]]; then
     lf -remote "send $id echo 'Nada elegido; la papelera de $scope queda igual'"
