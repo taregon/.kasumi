@@ -5,19 +5,22 @@
 # nombre fuera de la vista.
 # `trash-list` no garantiza el orden de la lista, así que se ordena por la fecha
 # de la primera columna, de más reciente a más antigua.
-# Varias copias de la misma ruta borradas en el mismo segundo comparten clave en
-# el índice y apuntan a la misma, aunque en la lista sean filas distintas.
 
 cmd restore_trash ${{
   # La papelera guarda la ruta física, y `$PWD` puede quedar como la lógica
   # cuando lf entra en un enlace simbólico, así que se pide la resuelta.
-  scope="$(pwd -P)"
+  scope="$(pwd -P)" || true
   [[ $scope == / ]] && prefijo="/" || prefijo="$scope/"
 
   # Cada disco montado tiene su propia papelera y cada una guarda su índice en
   # `info/`, con la ruta original codificada en porcentaje. Se arma un índice de
   # ruta y fecha de borrado hacia el archivo de `files/`, que es el único que se
   # puede previsualizar; la lista no lo muestra.
+  # Las filas salen de `trash-list` y no de los `.trashinfo`: hay registros sin
+  # archivo en `files/`, y `trash-list` los descarta, mientras que listarlos
+  # daría filas imposibles de restaurar. Como no expone cuál es el `.trashinfo`
+  # de cada fila, dos copias de la misma ruta borradas en el mismo segundo
+  # comparten entrada en el índice y son indistinguibles.
   infos=()
   dirs=("${(@f)$(trash-list --trash-dirs 2>/dev/null || true)}")
   # Una salida vacía deja un elemento vacío, y `trash-list` puede no saber
@@ -30,7 +33,7 @@ cmd restore_trash ${{
 
   pick="$(trash-list 2>/dev/null |
     LC_ALL=C awk -v s="$prefijo" '
-      function decodificar(texto,   hexdig, i, c, n, fuera) {
+      function decodificar(texto,   hexdig, i, c, n, fuera, alto, bajo) {
         hexdig = "0123456789abcdef"
         fuera = ""
         while ((i = index(texto, "%")) > 0) {
@@ -117,7 +120,7 @@ cmd restore_trash ${{
     # sirve para reconstruirla. `printf` decodifica si cada `%` se vuelve `\x`,
     # y las barras invertidas se duplican para que las devuelva literales; el
     # `%` va escapado en el patrón porque sin escapar no reemplaza nada.
-    codificada="$(sed -n 's/^Path=//p' "$info")"
+    codificada="$(sed -n 's/^Path=//p' "$info" 2>/dev/null)" || true
     codificada="${codificada//\\/\\\\}"
     # `destino` y no `path`: en zsh esa variable está atada a PATH y el comando
     # dejaría de existir.
@@ -128,23 +131,46 @@ cmd restore_trash ${{
       [[ $raiz == */.Trash* ]] && destino="${raiz%/.Trash*}/$destino"
     fi
 
-    # `trash-restore` no sirve para esto: recibe la ruta como prefijo y numera
-    # las copias de más antigua a más reciente, así que su `0` es una copia
-    # distinta de la fila elegida, y con un directorio puede devolver un hijo.
-    # Restaurar es mover el archivo de vuelta y borrar su `.trashinfo`.
-    if [[ -z $trashed || ! -f $info || -z $destino ]]; then
-      lf -remote "send $id echo \"No se pudo leer la ruta original de $nombre\""
+    # Depende del diseño en disco de la papelera, que es lo que especifica
+    # freedesktop: la copia está en `files/` y su registro en `info/`, con el
+    # mismo nombre. Se mueve a mano porque `trash-restore` no acepta elegir una
+    # copia concreta: recibe una ruta como prefijo, numera de más antigua a más
+    # reciente, así que su `0` no es la fila elegida, y con un directorio puede
+    # devolver uno de sus hijos. Restaurar es mover el archivo y borrar el
+    # registro.
+    # Sin confirmación aparte: el encabezado y la fila ya forman el destino
+    # completo, y el movimiento no sobrescribe nada.
+    if [[ -z $trashed || ! -f $info || $destino != /* ]]; then
+      msg="No se pudo leer la ruta original de $nombre"
     elif [[ -e $destino || -L $destino ]]; then
-      lf -remote "send $id echo \"Ya existe algo en $destino\""
+      msg="Ya existe algo en $destino"
     elif [[ ! -e $trashed && ! -L $trashed ]]; then
-      lf -remote "send $id echo \"La copia ya no está en la papelera: $trashed\""
-    elif error="$({ mkdir -p "${destino:h}" &&
-        mv -- "$trashed" "$destino" &&
-        rm -f -- "$info"; } 2>&1)"; then
-      lf -remote "send $id load"
-      lf -remote "send $id echo \"Restaurado: $destino\""
+      msg="La copia ya no está en la papelera: $trashed"
     else
-      lf -remote "send $id echo \"No se pudo restaurar: ${error:-sin motivo}\""
+      # `mv -n` no sobrescribe si algo apareció en el destino, y devuelve éxito
+      # aunque se haya saltado el archivo, así que se confirma viendo que la
+      # copia ya no esté en `files/`.
+      # La asignación va suelta, así que `|| true` evita que `errexit` corte el
+      # bloque sin mensaje cuando `mkdir` o `mv` fallan; el motivo se informa
+      # abajo. `-T` impide que un directorio aparecido en el destino se trague
+      # el archivo como si fuera su carpeta contenedora.
+      error="$({ mkdir -p "${destino:h}" &&
+        mv -nT -- "$trashed" "$destino"; } 2>&1)" || true
+      if [[ -n $error || -e $trashed || -L $trashed ]]; then
+        msg="No se pudo restaurar: ${error:-apareció algo en el destino}"
+      else
+        # El registro se borra aparte: si falla, el archivo ya volvió y el
+        # mensaje no puede decir que no se restauró.
+        if rm -f -- "$info"; then
+          msg="Restaurado: $destino"
+        else
+          msg="Restaurado: $destino, pero quedó su registro en la papelera"
+        fi
+        lf -remote "send $id load"
+      fi
     fi
+    # La comilla doble se pierde al pasar por lf y se sustituye; el `;`, el `%`,
+    # la comilla simple y la barra invertida llegan intactos.
+    lf -remote "send $id echo \"${msg//\"/'}\""
   fi
 }}
