@@ -98,11 +98,13 @@ cmd open_with ${{
 
   # El nombre dispone de dos líneas y las parte el propio comando: si rofi tuviera
   # que envolver, gastaría la línea en los espacios y podría usar una tercera.
-  # Caben 40 caracteres por línea a 460 px, que son (ancho - 20) / 11.
-  cupo=$(( (width - 20) / 11 ))
+  # Con la ventana en su ancho mínimo el mensaje admite unos 39 caracteres por
+  # línea (9,9 px cada uno, 388 útiles), así que el cupo deja margen. La primera
+  # línea corta en el último espacio que quepa y la segunda recorta por el medio
+  # lo que sobra, para conservar el final, donde van la etiqueta y la extensión.
+  cupo=$(( (width - 80) / 11 ))
   name="${target##*/}"
   if (( ${#name} > cupo )); then
-    # Corte por el último espacio que quepa en la primera línea, o por el cupo.
     corte=$cupo
     for ((k = cupo; k > cupo / 2; k--)); do
       if [[ ${name[k]} == ' ' ]]; then corte=$k; break; fi
@@ -113,8 +115,6 @@ cmd open_with ${{
       primera="${name[1,corte]}"
     fi
     resto="${name[corte + 1,-1]}"
-    # La segunda línea tiene el mismo tope: lo que sobra se recorta por el medio y
-    # guarda 14 al final, donde van la extensión y la etiqueta del archivo.
     if (( ${#resto} > cupo )); then
       resto="${resto[1,cupo - 15]}…${resto[-14,-1]}"
     fi
