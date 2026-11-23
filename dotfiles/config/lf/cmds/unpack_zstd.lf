@@ -49,7 +49,7 @@ cmd unpack_zstd ${{
       if [ "$error" -eq 0 ]; then
         lf -remote "send $id echo Extracción completada"
       else
-        lf -remote "send $id echoerr Falló la extracción:$message"
+        lf -remote "send $id echoerr \"Falló la extracción: ${message//\"/'}\""
       fi
       ;;
   esac

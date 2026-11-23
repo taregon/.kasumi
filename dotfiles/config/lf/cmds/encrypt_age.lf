@@ -15,12 +15,14 @@ cmd encrypt_age %{{
   recipients="$trusted/recipients.txt"
   pubkey="$trusted/sahaquiel.pub"
   if [ ! -r "$recipients" ] || [ ! -r "$pubkey" ]; then
-    lf -remote "send $id echoerr Faltan los públicos de confianza en $trusted"
+    msg="Faltan los públicos de confianza en $trusted"
+    lf -remote "send $id echoerr \"${msg//\"/'}\""
     exit 1
   fi
   # Coincidencia exacta de línea: un pub distinto no debe pasar el filtro.
   if ! grep -qFx -f "$pubkey" "$recipients"; then
-    lf -remote "send $id echoerr Falta el destinatario propio en $recipients"
+    msg="Falta el destinatario propio en $recipients"
+    lf -remote "send $id echoerr \"${msg//\"/'}\""
     exit 1
   fi
 
@@ -45,10 +47,11 @@ cmd encrypt_age %{{
     fi
   done
 
-  msg="Cifrado: $encrypted, omitidos: $omitted, fallidos: $failed"
+  msg="Cifrado: $encrypted, omitidos: $omitted"
   if [ "$failed" -gt 0 ]; then
-    lf -remote "send $id echoerr $msg"
+    msg="$msg, fallidos: $failed"
+    lf -remote "send $id echoerr \"${msg//\"/'}\""
   else
-    lf -remote "send $id echo Cifrado: $encrypted, omitidos: $omitted"
+    lf -remote "send $id echo \"${msg//\"/'}\""
   fi
 }}

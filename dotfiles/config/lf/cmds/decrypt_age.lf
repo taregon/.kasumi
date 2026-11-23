@@ -41,10 +41,11 @@ cmd decrypt_age ${{
     fi
   done
 
-  msg="Descifrado: $decrypted, omitidos: $omitted, fallidos: $failed"
+  msg="Descifrado: $decrypted, omitidos: $omitted"
   if [ "$failed" -gt 0 ]; then
-    lf -remote "send $id echoerr $msg"
+    msg="$msg, fallidos: $failed"
+    lf -remote "send $id echoerr \"${msg//\"/'}\""
   else
-    lf -remote "send $id echo Descifrado: $decrypted, omitidos: $omitted"
+    lf -remote "send $id echo \"${msg//\"/'}\""
   fi
 }}

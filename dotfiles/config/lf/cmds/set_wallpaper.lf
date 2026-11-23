@@ -11,7 +11,8 @@ cmd set_wallpaper %{{
   if [[ ${mime%%/*} != image ]]; then
     lf -remote "send $id echo 'Eso no es una imagen'"
   elif awww img --transition-type fade --transition-duration 1 -- "$target" 2>/dev/null; then
-    lf -remote "send $id echo \"Fondo puesto: ${target##*/}\""
+    imagen="${target##*/}"
+    lf -remote "send $id echo \"Fondo puesto: ${imagen//\"/'}\""
   else
     lf -remote "send $id echoerr No se pudo cambiar el fondo"
   fi

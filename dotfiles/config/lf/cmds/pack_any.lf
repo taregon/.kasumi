@@ -33,7 +33,7 @@ cmd pack_any ${{
         message="$(printf '%s\n' "$output" |
           sed '/^Wide character in setenv/d;/^[[:space:]]*$/d' |
           head -n 2 | tr -d '"' | paste -sd ' ' -)"
-        lf -remote "send $id echoerr Falló el empaquetado: $message"
+        lf -remote "send $id echoerr \"Falló el empaquetado: ${message//\"/'}\""
       fi
       ;;
   esac

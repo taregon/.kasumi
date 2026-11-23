@@ -8,7 +8,7 @@ cmd purge_old_trash %{{
     # La última línea del error de trash-cli es la excepción concreta.
     message="$(printf '%s\n' "$listing" | grep -v '^[[:space:]]*$' |
       tail -n 1 | tr -d '"')"
-    lf -remote "send $id echoerr No se pudo revisar la papelera: $message"
+    lf -remote "send $id echoerr \"No se pudo revisar la papelera: $message\""
     exit 1
   fi
   pending="$(printf '%s\n' "$listing" | grep -c '/files/' || true)"

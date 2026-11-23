@@ -3,7 +3,7 @@
 
 cmd follow_link %{{
   if [ ! -L "$f" ]; then
-    lf -remote "send $id echoerr No es un enlace simbólico: $f"
+    lf -remote "send $id echoerr \"No es un enlace simbólico: ${f//\"/'}\""
     exit 1
   fi
 

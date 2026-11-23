@@ -35,9 +35,9 @@ cmd restore_trash_lite ${{
     target="$scope/${pick:20}"
     if printf '0\n' | trash-restore "$target" >/dev/null 2>&1; then
       lf -remote "send $id load"
-      lf -remote "send $id echo \"Restaurado: $target\""
+      lf -remote "send $id echo \"Restaurado: ${target//\"/'}\""
     else
-      lf -remote "send $id echo \"No se pudo restaurar: $target\""
+      lf -remote "send $id echo \"No se pudo restaurar: ${target//\"/'}\""
     fi
   fi
 }}

@@ -32,7 +32,7 @@ cmd pack_zip_win ${{
         message="$(printf '%s\n' "$output" |
           sed '/^[[:space:]]*$/d' |
           head -n 2 | tr -d '"' | paste -sd ' ' -)"
-        lf -remote "send $id echoerr Falló el empaquetado: $message"
+        lf -remote "send $id echoerr \"Falló el empaquetado: ${message//\"/'}\""
       fi
       ;;
   esac

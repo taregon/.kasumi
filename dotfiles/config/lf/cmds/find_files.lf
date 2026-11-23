@@ -18,7 +18,7 @@ cmd find_files ${{
   # vacío distingue ese caso del fallo real de fd.
   if [ -s "$errfile" ]; then
     message="$(head -n 1 "$errfile" | tr -d '"')"
-    lf -remote "send $id echoerr Búsqueda: $message"
+    lf -remote "send $id echoerr \"Búsqueda: ${message//\"/'}\""
   fi
 
   [ -z "$selected_path" ] && exit 0

@@ -15,9 +15,9 @@ cmd create_txt %{{
     [[ ${name:l} == *.txt ]] || name="$name.txt"
     if touch -- "$name"; then
       lf -remote "send $id load"
-      lf -remote "send $id echo \"Archivo creado: $name\""
+      lf -remote "send $id echo \"Archivo creado: ${name//\"/'}\""
     else
-      lf -remote "send $id echo \"No se pudo crear: $name\""
+      lf -remote "send $id echo \"No se pudo crear: ${name//\"/'}\""
     fi
   fi
 }}

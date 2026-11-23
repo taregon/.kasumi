@@ -22,7 +22,7 @@ cmd copy_stem %{{
     if (( ${#names} > 1 )); then
       lf -remote "send $id echo Nombres copiados: ${#names}"
     else
-      lf -remote "send $id echo Nombre copiado: ${names[1]}"
+      lf -remote "send $id echo \"Nombre copiado: ${names[1]//\"/'}\""
     fi
   else
     lf -remote "send $id echoerr No se pudo copiar al portapapeles"
