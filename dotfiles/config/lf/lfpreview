@@ -14,7 +14,7 @@ readonly PREVIEW_Y="$5"
 # Sangría de la vista previa: con `borderstyle outline` las columnas quedan
 # juntas y estos espacios marcan dónde empieza el contenido. `INDENT` gasta
 # ancho, así que se resta del panel para obtener el que queda.
-readonly INDENT=4
+readonly INDENT=2
 readonly TEXT_WIDTH=$((PREVIEW_WIDTH - INDENT))
 INDENT_SPACES="$(printf '%*s' "$INDENT" '')"
 readonly INDENT_SPACES
