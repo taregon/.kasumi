@@ -43,6 +43,11 @@ Fuente: `dotfiles/config/lf/`, enlazado en `~/.config/lf`.
   `command not found: <valor>`
 - Fzf: `{1}` y `{q}` llegan escapados por fzf; no envolverlos en comillas dentro
   del comando remoto
+- Sustituciones: dentro de comillas dobles `\'` conserva la barra, y
+  `${(s.:.)VAR}/sufijo` pega el sufijo solo al último elemento; para repartirlo
+  hace falta `${^array}/sufijo`
+- gio: las cabeceras de `gio mime` salen traducidas, así que se leen con
+  `LC_ALL=C`; la clave `standard::content-type` de `gio info` no se traduce
 
 ## Parser de configuración
 
@@ -52,6 +57,10 @@ Fuente: `dotfiles/config/lf/`, enlazado en `~/.config/lf`.
   asignaciones
 - Salida: `%` escribe en la statline mientras dura el comando; `$` pausa la
   interfaz y usa la terminal
+- Salida anticipada: `exit 0` dentro del bloque termina el comando, útil para
+  avisar y no seguir
+- Línea de orden: el `;` también separa órdenes en la línea que se escribe en
+  lf, así que un argumento con `;` no llega entero
 
 ## Atajos
 
@@ -75,7 +84,8 @@ Fuente: `dotfiles/config/lf/`, enlazado en `~/.config/lf`.
 - Recarga: lf relee el directorio al terminar un comando de shell; `load` relee
   lo modificado y `reload` vacía la caché
 - Salida: capturar el error y enviarlo a la statline antes que redirigirlo a
-  `/dev/null`
+  `/dev/null`; la forma `if error="$(orden 2>&1)"; then` deja decidir al estado,
+  porque el texto puede traer un aviso sin que la orden haya fallado
 
 ## Portapapeles
 
@@ -129,6 +139,10 @@ Fuente: `dotfiles/config/lf/`, enlazado en `~/.config/lf`.
 - Aislamiento: `LF_DATA_HOME` temporal con `lf/files` preparado
 - Diagnóstico: un `zsh` en `PATH` que registre `-c` revela el texto que lf
   entrega al intérprete
+- Sintaxis: extraer el cuerpo de cada `cmd X ${{ … }}` y pasarlo por `zsh -n`,
+  que un error de sintaxis solo se nota al ejecutar ese comando
+- Mensajes: probarlos con un nombre que lleve `;` y comilla doble, que son los
+  caracteres que el parser recorta
 - Color: con `a98.icc` de ghostscript, `magick compare -metric RMSE` entre el
   pipeline y la conversión con el orden invertido da ~0.05; el caso correcto
   mide 0.0034 en `icc/README.md`
