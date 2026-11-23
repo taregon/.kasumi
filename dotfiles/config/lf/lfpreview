@@ -11,6 +11,12 @@ readonly PREVIEW_WIDTH="$2"
 readonly PREVIEW_HEIGHT="$3"
 readonly PREVIEW_X="$4"
 readonly PREVIEW_Y="$5"
+# Sangría de la vista previa: con `borderstyle outline` las columnas quedan
+# juntas y estos espacios marcan dónde empieza el contenido. `INDENT` gasta
+# ancho, así que se resta del panel para obtener el que queda.
+readonly INDENT=4
+readonly TEXT_WIDTH=$((PREVIEW_WIDTH - INDENT))
+readonly INDENT_SPACES="$(printf '%*s' "$INDENT")"
 readonly THUMB_SIZE=800
 readonly CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/lf"
 readonly ICC_PROFILE="$HOME/.config/lf/icc/sRGB-v2-magic.icc"
@@ -85,7 +91,7 @@ lfpreview_create_thumb() {
 
 lfpreview_draw_ascii() {
     chafa \
-        -s "${PREVIEW_WIDTH}x${PREVIEW_HEIGHT}" \
+        -s "${TEXT_WIDTH}x${PREVIEW_HEIGHT}" \
         --animate off \
         --colors 240 \
         --work 4 \
@@ -99,19 +105,20 @@ lfpreview_draw_ascii() {
 lfpreview_draw_kitty() {
     local img="${1:-$FILE_PATH}"
     kitty +kitten icat --silent --stdin no --transfer-mode memory \
-        --place "${PREVIEW_WIDTH}x${PREVIEW_HEIGHT}@${PREVIEW_X}x${PREVIEW_Y}" "$img" < /dev/null > /dev/tty
+        --place "${TEXT_WIDTH}x${PREVIEW_HEIGHT}@$((PREVIEW_X + INDENT))x${PREVIEW_Y}" \
+        "$img" < /dev/null > /dev/tty
 }
 
 # ── Lógica intermedia ─────────────────────────────────────────────────
 
 lfpreview_epub() {
     pandoc -s -t markdown "$FILE_PATH" \
-        | bat -l markdown --color=always --paging=never --terminal-width="$PREVIEW_WIDTH"
+        | bat -l markdown --color=always --paging=never --terminal-width="$TEXT_WIDTH"
 }
 
 lfpreview_json() {
     jq -C "." "$FILE_PATH" 2> /dev/null \
-        || bat --color=always --paging=never --style=plain --terminal-width="$PREVIEW_WIDTH" "$FILE_PATH"
+        || bat --color=always --paging=never --style=plain --terminal-width="$TEXT_WIDTH" "$FILE_PATH"
 }
 
 lfpreview_pdf() {
@@ -148,7 +155,7 @@ lfpreview_image() {
 }
 
 lfpreview_text() {
-    bat --color=always --paging=never --style=plain --terminal-width="$PREVIEW_WIDTH" "$FILE_PATH"
+    bat --color=always --paging=never --style=plain --terminal-width="$TEXT_WIDTH" "$FILE_PATH"
 }
 
 lfpreview_video() {
@@ -213,7 +220,11 @@ lfpreview_main() {
 
 # ── Punto de entrada ──────────────────────────────────────────────────
 
-lfpreview_main "$@"
+# `s/^./…/` deja las líneas vacías sin espacios al final.
+# El estado del tubo se descarta: lf deja de leer en cuanto tiene sus líneas y
+# el escritor muere con SIGPIPE (141), y con `pipefail` eso cortaría el script
+# en `errexit` antes de llegar al `exit 1` que preserva el área.
+{ lfpreview_main "$@" | sed "s/^./${INDENT_SPACES}&/"; } || true
 
 # WARN: exit 1 es INTENCIONAL. lf usa el código de salida del previewer para
 # decidir si limpia el área de preview. Exit 0 → lf limpia y espera stdout.
