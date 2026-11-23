@@ -16,7 +16,8 @@ readonly PREVIEW_Y="$5"
 # ancho, así que se resta del panel para obtener el que queda.
 readonly INDENT=4
 readonly TEXT_WIDTH=$((PREVIEW_WIDTH - INDENT))
-readonly INDENT_SPACES="$(printf '%*s' "$INDENT")"
+INDENT_SPACES="$(printf '%*s' "$INDENT" '')"
+readonly INDENT_SPACES
 readonly THUMB_SIZE=800
 readonly CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/lf"
 readonly ICC_PROFILE="$HOME/.config/lf/icc/sRGB-v2-magic.icc"
