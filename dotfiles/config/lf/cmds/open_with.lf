@@ -48,6 +48,12 @@ cmd open_with ${{
   # El nombre visible está en Name= del grupo [Desktop Entry]; los demás grupos
   # del archivo tienen su propio Name y no describen al lanzador.
   apps=(); id_of=(); file_of=()
+  # Las rutas por omisión del estándar son `/usr/local/share/applications` y
+  # `/usr/share/applications`, y las dos figuran aquí. `XDG_DATA_DIRS` no se lee
+  # porque solo sirve para anteponer directorios a ese par, y recorrerla cuando
+  # no está definida no agrega nada. Snap tampoco: `snapd` no está instalado y
+  # su directorio no existe. Las dos de flatpak van explícitas para que sus
+  # aplicaciones aparezcan aunque la sesión no exporte el directorio.
   for app_id in "${ids[@]}"; do
     file=""
     for dir in "${XDG_DATA_HOME:-$HOME/.local/share}/applications" \
