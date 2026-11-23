@@ -18,6 +18,8 @@ Fuente: `dotfiles/config/rofi/`, enlazado en `~/.config/rofi`.
 - Entrada: lee un candidato por línea por stdin y devuelve por stdout la línea
   elegida, con salto final; recortar lo que se haya agregado solo para mostrar
 - Libre: sin `-no-custom` se acepta un texto escrito que no está en la lista
+- Salida: `-format` cambia lo que devuelve; `d` da el índice de la fila, de 1 a
+  N, que distingue dos candidatos con idéntico texto sin comparar cadenas
 - Prompts: `-p` titula el campo de escritura y `-mesg` es la línea de contexto
   que va debajo
 - Orden: se muestra el orden de entrada; dejar primero lo que conviene elegir
