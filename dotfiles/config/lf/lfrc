@@ -14,6 +14,9 @@
 # ──「 INTERFAZ Y BÚSQUEDA 」─────────────────────────────────
   set dircounts true
   set drawbox true
+  # Un solo contorno alrededor de todo: sin separadores verticales entre
+  # columnas, y el marco se lleva dos filas de alto.
+  set borderstyle outline
   # El borde hereda el color de texto de la terminal; se tiñe con el gris del
   # tema para que no compita con el contenido.
   set borderfmt "\033[38;2;130;143;150m"
