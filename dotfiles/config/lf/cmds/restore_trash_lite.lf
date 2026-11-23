@@ -1,43 +1,175 @@
 # vim: filetype=config
-# Variante sin vista previa, para cuando no hay `chafa` o el panel de fzf no
-# sirve. Define `restore_trash_lite` en vez de `restore_trash` para que las dos
-# versiones puedan cargarse a la vez; se activa comentando el `source` de
-# `restore_trash.lf`, descomentando el de este archivo y apuntando `gu` a
-# `restore_trash_lite` en `lfrc`.
-# Restaura de la papelera algo borrado dentro del directorio actual, elegido con
-# fzf. trash-restore acepta una ruta como alcance y la trata como prefijo, así
-# que aparecen también las rutas de sus subcarpetas. Se le pasa la ruta exacta
-# elegida y se responde 0 (la más reciente de esa ruta), porque el índice de la
-# lista no corresponde al del selector.
-# Lo que se muestra es la parte que cuelga del directorio actual, incluidas sus
-# subcarpetas, porque el encabezado ya cita la ruta y repetirla ocupa la línea
-# hasta dejar el nombre fuera de la vista.
-# `trash-list` no garantiza el orden de la lista, así que se ordena por la fecha
-# de la primera columna, de más reciente a más antigua.
+# Variante de `restore_trash` sin el panel de vista previa, para terminales o
+# sistemas donde `fzf` no lo dibuja bien o falta `chafa`. Define
+# `restore_trash_lite` y no `restore_trash` para que las dos versiones puedan
+# cargarse a la vez; se activa comentando el `source` de `restore_trash.lf`,
+# descomentando el de este archivo y apuntando `gu` a `restore_trash_lite` en
+# `lfrc`. La lógica es la misma que la de `restore_trash.lf` sin las opciones de
+# previsualización, así que un cambio en uno va también en el otro.
 
 cmd restore_trash_lite ${{
-  scope="$PWD"
+  # La papelera guarda la ruta física, y `$PWD` puede quedar como la lógica
+  # cuando lf entra en un enlace simbólico, así que se pide la resuelta.
+  scope="$(pwd -P)" || true
+  [[ $scope == / ]] && prefijo="/" || prefijo="$scope/"
 
-  # La fecha ocupa 19 caracteres y le sigue un espacio; de ahí en adelante se
-  # quita el prefijo del alcance y se conserva lo que cuelga de él.
+  # Cada disco montado tiene su propia papelera y cada una guarda su índice en
+  # `info/`, con la ruta original codificada en porcentaje. Se arma un índice de
+  # ruta y fecha de borrado hacia el archivo de `files/`, que es el que se mueve
+  # al restaurar; la lista no lo muestra.
+  # Las filas salen de `trash-list` y no de los `.trashinfo`: hay registros sin
+  # archivo en `files/`, y `trash-list` los descarta, mientras que listarlos
+  # daría filas imposibles de restaurar. Como no expone cuál es el `.trashinfo`
+  # de cada fila, dos copias de la misma ruta borradas en el mismo segundo
+  # comparten entrada en el índice y son indistinguibles.
+  infos=()
+  dirs=("${(@f)$(trash-list --trash-dirs 2>/dev/null || true)}")
+  # Una salida vacía deja un elemento vacío, y `trash-list` puede no saber
+  # enumerar las papeleras: en ambos casos se descarta y queda la del usuario.
+  dirs=("${(@)dirs:#}")
+  (( $#dirs )) || dirs=("${XDG_DATA_HOME:-$HOME/.local/share}/Trash")
+  for dir in "${dirs[@]}"; do
+    infos+=("$dir"/info/*.trashinfo(N))
+  done
+
   pick="$(trash-list 2>/dev/null |
-    awk -v s="$scope/" 'substr($0, 21, length(s)) == s {
-      print substr($0, 1, 20) substr($0, 21 + length(s))
-    }' |
-    sort -r | fzf --reverse --header="  Restaurar desde $scope")" || pick=""
+    LC_ALL=C awk -v s="$prefijo" '
+      function decodificar(texto,   hexdig, i, c, n, fuera, alto, bajo) {
+        hexdig = "0123456789abcdef"
+        fuera = ""
+        while ((i = index(texto, "%")) > 0) {
+          c = tolower(substr(texto, i + 1, 2))
+          alto = index(hexdig, substr(c, 1, 1)) - 1
+          bajo = index(hexdig, substr(c, 2, 1)) - 1
+          n = alto * 16 + bajo
+          if (length(c) == 2 && n >= 0) {
+            fuera = fuera substr(texto, 1, i - 1) sprintf("%c", n)
+            texto = substr(texto, i + 3)
+          } else {
+            fuera = fuera substr(texto, 1, i)
+            texto = substr(texto, i + 1)
+          }
+        }
+        return fuera texto
+      }
+      function guardar(ruta, fecha, archivo,   partes, n, nombre, base) {
+        n = split(archivo, partes, "/")
+        nombre = partes[n]
+        sub(/\.trashinfo$/, "", nombre)
+        base = archivo
+        sub(/\/info\/[^\/]+$/, "", base)
+        indice[ruta "|" fecha] = base "/files/" nombre
+      }
+      FILENAME != "-" {
+        if (FNR == 1) {
+          if (previo != "") guardar(p, d, previo)
+          previo = FILENAME
+          p = ""
+          d = ""
+          # La papelera de la raíz de un volumen guarda rutas relativas a esa
+          # raíz; la del usuario las guarda absolutas.
+          raiz = FILENAME
+          sub(/\/info\/[^\/]+$/, "", raiz)
+          if (raiz ~ /\/\.Trash/) sub(/\/\.Trash[^\/]*$/, "", raiz)
+          else raiz = ""
+        }
+        if ($0 ~ /^Path=/) {
+          p = decodificar(substr($0, 6))
+          if (raiz != "" && substr(p, 1, 1) != "/") p = raiz "/" p
+        } else if ($0 ~ /^DeletionDate=/) {
+          d = substr($0, 14)
+          gsub(/T/, " ", d)
+        }
+        next
+      }
+      {
+        # La fecha no lleva espacios y le sigue la ruta, así que el corte no
+        # depende de que la fecha conserve un ancho fijo.
+        if (!match($0, /^[0-9-]+ [0-9:]+ /)) next
+        fecha = substr($0, 1, RLENGTH - 1)
+        original = substr($0, RLENGTH + 1)
+        if (substr(original, 1, length(s)) != s) next
+        relativa = substr(original, length(s) + 1)
+        # El tabulador separa el campo oculto, así que no puede quedar en el
+        # nombre visible.
+        gsub(/\t/, " ", relativa)
+        clave = original "|" fecha
+        print fecha " " relativa "\t" (clave in indice ? indice[clave] : "")
+      }
+      END { if (previo != "") guardar(p, d, previo) }
+    ' "${infos[@]}" - |
+    sort -r |
+    fzf --reverse --delimiter='\t' --with-nth=1 \
+      --header="  Restaurar desde $scope")" || pick=""
 
   if [[ -z $pick ]]; then
     lf -remote "send $id echo 'Nada elegido; la papelera de $scope queda igual'"
   else
-    # La variable no puede llamarse `path`: en zsh está atada a PATH y el comando
-    # dejaría de existir. Lo elegido es relativo al alcance, así que se rearma la
-    # ruta completa para pasarle a `trash-restore` la que se borró.
-    target="$scope/${pick:20}"
-    if printf '0\n' | trash-restore "$target" >/dev/null 2>&1; then
-      lf -remote "send $id load"
-      lf -remote "send $id echo \"Restaurado: ${target//\"/'}\""
-    else
-      lf -remote "send $id echo \"No se pudo restaurar: ${target//\"/'}\""
+    # El nombre visible no lleva tabuladores, así que el primero separa el campo
+    # oculto.
+    trashed="${pick#*$'\t'}"
+
+    # La copia vive en `files/`, junto a su `.trashinfo` y con el mismo nombre.
+    nombre="${trashed##*/}"
+    carpeta="${trashed%/*}"
+    info="${carpeta%files}info/$nombre.trashinfo"
+
+    # La ruta se toma del `.trashinfo`, que la guarda completa, codificada en
+    # porcentaje: el nombre visible cambió sus tabuladores por espacios y no
+    # sirve para reconstruirla. `printf` decodifica si cada `%` se vuelve `\x`,
+    # y las barras invertidas se duplican para que las devuelva literales; el
+    # `%` va escapado en el patrón porque sin escapar no reemplaza nada.
+    codificada="$(sed -n 's/^Path=//p' "$info" 2>/dev/null)" || true
+    codificada="${codificada//\\/\\\\}"
+    # `destino` y no `path`: en zsh esa variable está atada a PATH y el comando
+    # dejaría de existir.
+    destino="$(printf '%b' "${codificada//\%/\\x}")"
+    # La papelera de la raíz de un volumen guarda rutas relativas a esa raíz.
+    if [[ $destino != /* ]]; then
+      raiz="${info%/info/*}"
+      [[ $raiz == */.Trash* ]] && destino="${raiz%/.Trash*}/$destino"
     fi
+
+    # Depende del diseño en disco de la papelera, que es lo que especifica
+    # freedesktop: la copia está en `files/` y su registro en `info/`, con el
+    # mismo nombre. Se mueve a mano porque `trash-restore` no acepta elegir una
+    # copia concreta: recibe una ruta como prefijo, numera de más antigua a más
+    # reciente, así que su `0` no es la fila elegida, y con un directorio puede
+    # devolver uno de sus hijos. Restaurar es mover el archivo y borrar el
+    # registro.
+    # Sin confirmación aparte: el encabezado y la fila ya forman el destino
+    # completo, y el movimiento no sobrescribe nada.
+    if [[ -z $trashed || ! -f $info || $destino != /* ]]; then
+      msg="No se pudo leer la ruta original de $nombre"
+    elif [[ -e $destino || -L $destino ]]; then
+      msg="Ya existe algo en $destino"
+    elif [[ ! -e $trashed && ! -L $trashed ]]; then
+      msg="La copia ya no está en la papelera: $trashed"
+    else
+      # `mv -n` no sobrescribe si algo apareció en el destino, y devuelve éxito
+      # aunque se haya saltado el archivo, así que se confirma viendo que la
+      # copia ya no esté en `files/`.
+      # La asignación va suelta, así que `|| true` evita que `errexit` corte el
+      # bloque sin mensaje cuando `mkdir` o `mv` fallan; el motivo se informa
+      # abajo. `-T` impide que un directorio aparecido en el destino se trague
+      # el archivo como si fuera su carpeta contenedora.
+      error="$({ mkdir -p "${destino:h}" &&
+        mv -nT -- "$trashed" "$destino"; } 2>&1)" || true
+      if [[ -n $error || -e $trashed || -L $trashed ]]; then
+        msg="No se pudo restaurar: ${error:-apareció algo en el destino}"
+      else
+        # El registro se borra aparte: si falla, el archivo ya volvió y el
+        # mensaje no puede decir que no se restauró.
+        if rm -f -- "$info"; then
+          msg="Restaurado: $destino"
+        else
+          msg="Restaurado: $destino, pero quedó su registro en la papelera"
+        fi
+        lf -remote "send $id load"
+      fi
+    fi
+    # La comilla doble se pierde al pasar por lf y se sustituye; el `;`, el `%`,
+    # la comilla simple y la barra invertida llegan intactos.
+    lf -remote "send $id echo \"${msg//\"/'}\""
   fi
 }}
