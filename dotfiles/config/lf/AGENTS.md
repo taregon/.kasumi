@@ -6,9 +6,9 @@ Fuente: `dotfiles/config/lf/`, enlazado en `~/.config/lf`.
 
 - Alta: crear `cmds/<nombre>.lf` y agregar su `source` en `lfrc`; probar en un
   cliente nuevo, porque lf lee la configuración al arrancar
-- GTK propio: `drag-gtk/gtk-4.0/gtk.css` se pasa como `XDG_CONFIG_HOME` a
-  ripdrag para subir la fuente de su ventana compacta sin tocar al resto de
-  aplicaciones GTK4
+- GTK propio: `drag-gtk/lista` y `drag-gtk/compacta` se pasan como
+  `XDG_CONFIG_HOME` a ripdrag (`drag_out` y `drag_all`) para agrandar la fuente
+  con su `gtk-4.0/gtk.css` sin tocar al resto de aplicaciones GTK4
 
 ## Nombres
 
@@ -41,9 +41,9 @@ Fuente: `dotfiles/config/lf/`, enlazado en `~/.config/lf`.
   comillas
 - Rutas: `$f` y `$fx` son absolutas; `${f%/*}` da el directorio y `${fx##*/}` el
   nombre
-- Reservadas: lf exporta `f`, `fx`, `id` y `sel`; reutilizar `id` en un bucle
-  deja `lf -remote "send $id …"` apuntando al último valor y responde
-  `command not found: <valor>`
+- Reservadas: lf exporta `f`, `fs`, `fv`, `fx` e `id`, y fija `PWD`, `OLDPWD` y
+  `LF_LEVEL`; reutilizar `id` en un bucle deja `lf -remote "send $id …"`
+  apuntando al último valor y responde `command not found: <valor>`
 - Fzf: `{1}` y `{q}` llegan escapados por fzf; no envolverlos en comillas dentro
   del comando remoto
 - Sustituciones: dentro de comillas dobles `\'` conserva la barra, y
@@ -82,8 +82,10 @@ Fuente: `dotfiles/config/lf/`, enlazado en `~/.config/lf`.
 
 ## Atajos
 
-- Prefijo: una tecla con comando propio no inicia una secuencia; `t` ejecuta
-  `tag-toggle` y bloquea cualquier atajo que empiece por `t`
+- Prefijo: una tecla con comando propio ejecuta ese comando y no inicia una
+  secuencia; para usarla como prefijo hay que vaciarla con `map` y la tecla
+  (`map r`, `map y`). `t` conserva `tag-toggle`, así que un atajo que empiece
+  por `t` no llega
 - Registro: todo atajo personalizado se anota en `shortcuts.txt` con su tecla y
   la columna alineada a las vecinas
 - Grupos: prefijo por dominio; `a` archivos, `A` cifrado
@@ -113,19 +115,33 @@ Fuente: `dotfiles/config/lf/`, enlazado en `~/.config/lf`.
 
 ## Vista previa
 
-- Orden: `-profile` antes de `-strip` convierte con el perfil de origen; el
-  `-profile` final solo etiqueta, porque `-strip` y `-thumbnail` ya quitaron el
-  ICC. Invertirlo reinterpreta una imagen AdobeRGB/P3 como sRGB
-- Settings: `-define jpeg:size` va antes de la entrada y `-filter` antes del
-  resize; `-quality`, `-sampling-factor` y `-define jpeg:optimize-coding` solo
-  preceden al archivo de salida
-- Operadores: `-auto-orient`, `-strip`, `-colorspace`, `-thumbnail` y `-profile`
-  se aplican donde aparecen
-- `-intent`: no agregarlo; los perfiles de `icc/` son matriz + curva sin tablas
-  A2B/B2A y el punto blanco coincide, así que los cuatro intent dan lo mismo
-- Duplicación: el orden canónico vive en el `NOTE` de `lfpreview`;
-  `icc/README.md` repite el pipeline con el porqué y las mediciones, así que
-  cambiar uno obliga al otro
+- Reparto: esta sección concentra las decisiones del pipeline; `lfpreview` las
+  implementa y `icc/README.md` documenta el porqué, las mediciones y las
+  referencias
+- Entrada: `-define jpeg:size` antes del archivo de entrada, para que el
+  decodificador reduzca la imagen sin leer el JPEG completo
+- Orientación: `-auto-orient` antes de `-strip`, porque el EXIF de orientación
+  desaparece al eliminar metadatos
+- Perfil de origen: `-profile` antes de `-strip`, para convertir desde el perfil
+  embebido; invertirlo reinterpreta una imagen AdobeRGB/P3 como sRGB (medición
+  en `icc/README.md`)
+- Perfil de salida: `-profile` al final, que solo etiqueta la salida sRGB porque
+  `-strip` ya quitó el ICC; sin él, un visor wide-gamut sobresatura
+- Eliminación: `-strip` descarta EXIF e ICC; `-thumbnail` también quita los
+  perfiles, así que el `-strip` explícito documenta la intención
+- Espacio de color: `-colorspace RGB` antes del resize y `-colorspace sRGB`
+  después, para procesar en luz lineal y volver al espacio de visualización
+- Remuestreo: `-filter Triangle` antes de `-thumbnail`; el sufijo `>` evita
+  ampliar una imagen menor que el límite
+- Codificación: `-quality 90`, `-sampling-factor 4:2:0` y
+  `-define jpeg:optimize-coding` antes del archivo de salida; el submuestreo
+  reduce el tamaño (medición en `icc/README.md`)
+- Intención: no agregar `-intent`; los perfiles de `icc/` son matriz + curva sin
+  tablas A2B/B2A y el punto blanco coincide, así que los cuatro intent dan el
+  mismo resultado
+- Referencias: documentación oficial de ImageMagick para el orden de settings y
+  operadores; `icc/README.md` para perfiles, mediciones y enlaces; `lfpreview`
+  para la implementación
 
 ## Cifrado
 
@@ -157,7 +173,7 @@ Fuente: `dotfiles/config/lf/`, enlazado en `~/.config/lf`.
 - Aislamiento: `LF_DATA_HOME` temporal con `lf/files` preparado
 - Diagnóstico: un `zsh` en `PATH` que registre `-c` revela el texto que lf
   entrega al intérprete
-- Sintaxis: extraer el cuerpo de cada `cmd X ${{ … }}` y pasarlo por `zsh -n`,
+- Sintaxis: extraer el cuerpo de cada bloque `{{ … }}` y pasarlo por `zsh -n`,
   que un error de sintaxis solo se nota al ejecutar ese comando
 - Mensajes: probarlos con un nombre que lleve `;` y comilla doble, que son los
   caracteres que el parser recorta

@@ -1,5 +1,9 @@
 # Perfiles ICC para lfpreview
 
+Este documento es la referencia técnica de los perfiles y del pipeline: el
+porqué, las mediciones y las fuentes. Las decisiones operativas y su orden viven
+en `AGENTS.md`, sección Vista previa.
+
 ## Perfiles disponibles
 
 | Perfil            | Tamaño    | Curva TRC  | Estado     |
@@ -30,8 +34,8 @@ mínimo. Técnicas de optimización aplicadas en [PhotoSauce][3]:
 
 ## Pipeline de procesamiento
 
-Orden del pipeline ImageMagick (settings → archivo → operadores en secuencia),
-según la [documentación oficial][6]:
+Pipeline que implementa las decisiones de `AGENTS.md` (settings → archivo →
+operadores en secuencia), en el orden de la [documentación oficial][6]:
 
 ```
 magick \

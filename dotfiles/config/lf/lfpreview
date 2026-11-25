@@ -58,18 +58,9 @@ lfpreview_create_cache_path() {
     printf '%s/thumb-%s' "$CACHE_DIR" "$cache_key"
 }
 
-# NOTE: ImageMagick procesa opciones en orden secuencial. El orden afecta el resultado:
-# 1. Settings (-define, -quality, -filter) persisten hasta que se resetean
-# 2. Operators (-auto-orient, -strip, -colorspace, -thumbnail, -profile) se aplican
-#    inmediatamente en el punto donde aparecen
-# 3. -profile antes de -strip: convierte con el perfil de origen (AdobeRGB/P3 →
-#    sRGB); si la imagen no trae perfil, solo asigna sRGB sin tocar los píxeles
-# 4. -strip después de esa conversión descarta EXIF e ICC; el -profile final los
-#    vuelve a incrustar
-# 5. -colorspace RGB antes del resize procesa en luz lineal y sRGB lo revierte
-# 6. Sin -intent: los perfiles son matriz + curva (sin tablas A2B/B2A) y el punto
-#    blanco coincide, así que los cuatro intent dan el mismo resultado
-# Ref: https://imagemagick.org/command-line-processing/
+# NOTE: El orden y los ajustes del pipeline se deciden en AGENTS.md, sección
+# Vista previa; este bloque los implementa. El porqué, las mediciones y las
+# referencias están en icc/README.md.
 
 lfpreview_create_thumb() {
     local cache_path="$1"
