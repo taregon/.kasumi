@@ -1,31 +1,61 @@
 # vim: filetype=config
-# Vaciar de la papelera solo lo que lleva más de 30 días, con confirmación.
+# Vacía de la papelera solo lo que lleva más de 15 días, con confirmación.
+# Solo la papelera de casa: sin --trash-dir, trash-empty recorre también las
+# papeleras de otros volúmenes (/tmp/.Trash-1000, el disco EXADATA, etc.).
+# El bloque es síncrono (${{ }}) porque necesita el terminal: así funcionan
+# clear/tput y el "read" lee de la entrada estándar (verificado con lf r42:
+# stdin es tty dentro de ${{ }} y no lo es dentro de %{{ }}, que canaliza
+# stdin/stdout a la statline).
 
-cmd purge_old_trash %{{
-  # --dry-run cuenta sin borrar; cada elemento imprime su archivo y su
-  # .trashinfo, por eso solo se cuentan las rutas de Trash/files.
-  if ! listing="$(trash-empty --dry-run 30 2>&1)"; then
-    # La última línea del error de trash-cli es la excepción concreta.
-    message="$(printf '%s\n' "$listing" | grep -v '^[[:space:]]*$' |
-      tail -n 1 | tr -d '"')"
-    lf -remote "send $id echoerr \"No se pudo revisar la papelera: $message\""
-    exit 1
-  fi
-  pending="$(printf '%s\n' "$listing" | grep -c '/files/' || true)"
-  if [ "$pending" -eq 0 ]; then
-    lf -remote "send $id echo Nada que vaciar con más de 30 días"
+cmd purge_old_trash ${{
+  # Misma precedencia que trash-cli/freedesktop para la papelera de casa.
+  trashdir="${XDG_DATA_HOME:-$HOME/.local/share}/Trash"
+
+  # -f es imprescindible: con un terminal (lo que lf da al comando) trash-empty
+  # pregunta "Proceed? (y/N)" en vez de listar y la cuenta saldría 0 siempre.
+  # El volcado se captura para no confundir un fallo con "nada que purgar".
+  if ! listing="$(trash-empty -f --dry-run 15 --trash-dir "$trashdir" 2>&1)"; then
+    message="$(printf '%s\n' "$listing" | grep -v '^[[:space:]]*$' | tail -n 1 | sed 's/["\\]//g' || true)"
+    lf -remote "send $id echoerr \"Fallo al revisar la papelera: $message\""
     exit 0
   fi
 
-  printf '¿Eliminar de la papelera %s elemento(s) con más de 30 días? [s/N] ' "$pending"
-  read -r answer
-  case "$answer" in
-    [sS])
-      if trash-empty 30; then
-        lf -remote "send $id echo Papelera vaciada hasta hace 30 días"
+  # --dry-run imprime dos líneas por elemento (fichero y .trashinfo), por eso
+  # solo se cuentan las de Trash/files, que son una por elemento.
+  # || true es obligatorio, no una precaución: el lfrc fija
+  # "set shellopts '-eu'" y los comandos corren con errexit y nounset activos
+  # (medido dentro de lf: shellopts=569Xeu). Sin él, grep -c con 0
+  # coincidencias (código 1) aborta el bloque en silencio.
+  pending="$(printf '%s\n' "$listing" | grep -c '/files/' || true)"
+  if [ "$pending" -eq 0 ]; then
+    lf -remote "send $id echo Nada que purgar con mas de 15 dias"
+    exit 0
+  fi
+
+  clear
+  tput sgr0
+  tput cup $(($(tput lines)/3))
+  tput bold
+  printf '\t¿Eliminar %s elemento(s) de mas de 15 dias? [s/N] ' "$pending"
+  reply=""
+  read -r reply || true
+  clear
+
+  case "$reply" in
+    [yYsS])
+      if out="$(trash-empty -f -v 15 --trash-dir "$trashdir" 2>&1)"; then
+        removed="$(printf '%s\n' "$out" | grep -c '^removing .*/files/' || true)"
+        lf -remote "send $id echo Papelera: $removed elemento(s) eliminado(s)"
       else
-        lf -remote "send $id echoerr No se pudo vaciar la papelera"
+        # La última línea del error de trash-cli es la excepción concreta.
+        # Se entrecomilla para lf (un ';' cortaría el mensaje) y se quitan
+        # comillas dobles y barras invertidas para no romper ese entrecomillado.
+        message="$(printf '%s\n' "$out" | grep -v '^[[:space:]]*$' | tail -n 1 | sed 's/["\\]//g' || true)"
+        lf -remote "send $id echoerr \"Fallo al vaciar la papelera: $message\""
       fi
+      ;;
+    *)
+      lf -remote "send $id echo Purga cancelada"
       ;;
   esac
 }}
