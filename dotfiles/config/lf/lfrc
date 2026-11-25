@@ -61,8 +61,10 @@
 # ──「 ARCHIVOS Y DIRECTORIOS 」──────────────────────────────
   map . set hidden!
   map R rename
-  # `r` queda libre como posible prefijo de un grupo futuro.
+  # `r` es prefijo del grupo de renombrado; sin el `map r` vacío, lf lo deja
+  # con su `rename` por defecto y `rr` nunca llega a la secuencia.
   map r
+  map rr rename_bulk
   map X $lf-basenames-null <<< "$fx" | xargs -0 trash-put
   map aa push :create_folder<space>
   map as push :create_txt<space>
@@ -106,6 +108,7 @@
   source ~/.config/lf/cmds/create_folder.lf
   source ~/.config/lf/cmds/create_txt.lf
   source ~/.config/lf/cmds/copy_stem.lf
+  source ~/.config/lf/cmds/rename_bulk.lf
   source ~/.config/lf/cmds/drag_out.lf
   source ~/.config/lf/cmds/drag_all.lf
   source ~/.config/lf/cmds/paste_link.lf

@@ -1,0 +1,94 @@
+# vim: filetype=config
+# Renombrado por lote: abre en $EDITOR la lista de nombres, uno por línea, y
+# aplica lo editado al guardar. Con archivos marcados renombra la selección; sin
+# marcas, todo el directorio, que es el caso del lote. Si cambia el número de
+# líneas no toca nada, y un destino que ya existe se salta con su aviso. Los
+# nombres viajan sin ruta: un nombre con `/` se rechaza.
+cmd rename_bulk ${{
+  tmp_old="$(mktemp)" || exit 1
+  tmp_new="$(mktemp)" || exit 1
+  trap 'rm -f -- "$tmp_old" "$tmp_new"' EXIT INT TERM
+
+  original=()
+  if [[ -n ${fs-} ]]; then
+    for file in ${(f)fs}; do
+      original+=("${file##*/}")
+    done
+  else
+    # Sin marcas no hay lote: la lista es el directorio, ocultos aparte.
+    for file in *(N); do
+      original+=("$file")
+    done
+  fi
+  if (( ${#original} == 0 )); then
+    lf -remote "send $id echoerr 'No hay archivos que renombrar'"
+    exit 0
+  fi
+  printf '%s\n' "${original[@]}" > "$tmp_old"
+  cp -- "$tmp_old" "$tmp_new" || exit 1
+
+  # EDITOR admite argumentos; `-e` convierte un editor que sale con error
+  # (nvim con :cq, por ejemplo) en un aviso en vez de un cierre silencioso.
+  editor=(${=EDITOR:-vi})
+  if ! "${editor[@]}" "$tmp_new"; then
+    lf -remote "send $id echoerr 'Edición cancelada, nada hecho'"
+    exit 0
+  fi
+
+  edited=()
+  while IFS= read -r line; do
+    edited+=("$line")
+  done < "$tmp_new"
+
+  # Una línea de menos desplaza todos los pares y renombraría el archivo
+  # equivocado en silencio, así que se aborta antes de tocar nada.
+  if (( ${#edited} != ${#original} )); then
+    lf -remote "send $id echoerr 'Cambio en el número de renglones, nada hecho'"
+    exit 0
+  fi
+
+  renamed=0
+  problems=()
+  for ((i = 1; i <= ${#original}; i++)); do
+    old_name="${original[i]}"
+    new_name="${edited[i]}"
+    if [[ $old_name == "$new_name" ]]; then
+      continue
+    fi
+    if [[ -z $new_name ]]; then
+      problems+=("línea $i vacía")
+      continue
+    fi
+    if [[ $new_name == */* || $new_name == . || $new_name == .. ]]; then
+      problems+=("ruta no admitida: $new_name")
+      continue
+    fi
+    # `-L` cubre el enlace colgante, que `-e` no ve y `mv` destruiría.
+    if [[ -e $new_name || -L $new_name ]]; then
+      problems+=("ya existe: $new_name")
+      continue
+    fi
+    # `mv -n` no pisa un destino que aparezca entre la comprobación y el
+    # movimiento; si se saltó, el nombre original sigue en su sitio.
+    if mv -n -- "$old_name" "$new_name" \
+      && [[ ! -e $old_name && ! -L $old_name ]]; then
+      renamed=$((renamed + 1))
+    else
+      problems+=("no se pudo: $old_name")
+    fi
+  done
+
+  summary="Renombrados: $renamed"
+  if (( ${#problems} )); then
+    failure="${#problems} con problema, primero ${problems[1]}"
+  fi
+  # Una comilla doble dentro del mensaje lo corta, así que se cambia por simple.
+  if [[ -n ${failure-} ]]; then
+    quote="'"
+    message="$summary; $failure"
+    message="${message//\"/$quote}"
+    lf -remote "send $id echoerr \"$message\""
+  else
+    lf -remote "send $id echo \"$summary\""
+  fi
+}}

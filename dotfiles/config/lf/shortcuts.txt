@@ -14,6 +14,7 @@ X       Enviar a papelera      Ctrl+g     Buscar contenido
 gN      Ir a notas             gll        Seguir enlace
 yy      Copiar selección       yp         Copiar rutas
 yn      Copiar nombre sin ext.
+rr      Renombrar en lote (editor)
 glp     Enlazar portapapeles   gxx        Vaciar papelera antigua
 gu      Restaurar (papelera)
 gw      Poner fondo de pantalla
