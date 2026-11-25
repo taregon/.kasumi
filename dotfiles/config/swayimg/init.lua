@@ -7,6 +7,13 @@
 --------------------------------------------------------------------------------
 -- General
 --------------------------------------------------------------------------------
+-- La API de swayimg llega como global en el entorno del fichero. Se liga a un
+-- local para que el servidor de lenguaje no marque como indefinida cada uno de
+-- sus usos (y siga avisando de una errata en el nombre); de ahí la única
+-- supresión, en la línea que lee el global.
+---@diagnostic disable-next-line: undefined-global
+local swayimg = swayimg
+
 swayimg.mode = "viewer"
 swayimg.antialiasing = true
 swayimg.exif_orientation = true
