@@ -30,6 +30,9 @@ Fuente: `dotfiles/config/lf/`, enlazado en `~/.config/lf`.
 - `nounset`: `shellopts '-eu'` aborta el comando ante una variable sin definir
 - Aritmética: usar `x=$((x + 1))`; `((x++))` devuelve estado 1 con resultado 0 y
   el bloque termina
+- Entrada: `read` va en `if` como cualquier orden que puede fallar; un EOF lo
+  deja en estado 1 y Ctrl-D no llega al bloque desde lf. Renglón vacío es
+  respuesta y EOF es cancelación, así que no se tratan igual
 - Variables reservadas: `path` está ligada a `PATH`; usarla como variable de
   bucle sobrescribe el PATH y deja el intérprete sin comandos
 - Contadores: leer la lista con `exec 3< archivo` y `<&3`; en zsh el pipe no
@@ -46,8 +49,22 @@ Fuente: `dotfiles/config/lf/`, enlazado en `~/.config/lf`.
 - Sustituciones: dentro de comillas dobles `\'` conserva la barra, y
   `${(s.:.)VAR}/sufijo` pega el sufijo solo al último elemento; para repartirlo
   hace falta `${^array}/sufijo`
+- Comilla en el texto: trocarla por simple necesita variable intermedia
+  (`quote="'"` y `${texto//\"/$quote}`), porque `\'` deja `b\'md`
 - gio: las cabeceras de `gio mime` salen traducidas, así que se leen con
   `LC_ALL=C`; la clave `standard::content-type` de `gio info` no se traduce
+
+## Renombrados
+
+- Enlaces: `[[ -e ]]` da falso en un enlace colgante y `mv` lo destruye; la
+  comprobación lleva `-L`
+- `mv -n`: devuelve 0 aunque se salte el movimiento, así que el éxito se mide
+  por la desaparición del origen y no por la creación del destino
+- Vacío: `mv archivo "${f%/*}/"` apunta al directorio, devuelve 0 y no mueve
+  nada
+- Permutaciones: validar todos los destinos antes de mover el primero y pasar
+  cada nombre por uno temporal, para que un intercambio o una cadena no fallen a
+  mitad
 
 ## Parser de configuración
 
@@ -55,8 +72,9 @@ Fuente: `dotfiles/config/lf/`, enlazado en `~/.config/lf`.
   una expansión o de un comentario, y no hay escape
 - Consecuencia: evitar `${a:-${b}}` y `}}` en comentarios; encadenar
   asignaciones
-- Salida: `%` escribe en la statline mientras dura el comando; `$` pausa la
-  interfaz y usa la terminal
+- Salida: `%` escribe en la statline mientras dura el comando, y el `printf` de
+  una pista se ve al teclear; `$` pausa la interfaz y usa la terminal, así que
+  lo tecleado no se ve
 - Salida anticipada: `exit 0` dentro del bloque termina el comando, útil para
   avisar y no seguir
 - Línea de orden: el `;` también separa órdenes en la línea que se escribe en
