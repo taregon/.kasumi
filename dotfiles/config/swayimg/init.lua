@@ -188,7 +188,11 @@ swayimg.gallery.hover = true
 -- Caché persistente de miniaturas: la segunda vez que abres una carpeta
 -- grande es mucho más rápida.
 swayimg.gallery.pstore = true
-swayimg.gallery.pstore_path = "~/.cache/swayimg/thumbnails.db"
+-- swayimg NO expande `~`: con esa forma crea un directorio literal `~/.cache/…`
+-- dentro del directorio desde el que se lanza (y las miniaturas acaban
+-- repartidas por cada carpeta que visitas). Se resuelve la ruta aquí.
+local cache_home = os.getenv("XDG_CACHE_HOME") or (os.getenv("HOME") .. "/.cache")
+swayimg.gallery.pstore_path = cache_home .. "/swayimg/thumbnails.db"
 swayimg.gallery.embedded_thumb = true
 swayimg.gallery.cache = 200
 
