@@ -1,0 +1,93 @@
+# vim: filetype=config
+# Cambio de texto en los nombres sin salir de lf: pide texto a buscar y
+# reemplazo, y lo aplica a los archivos marcados, o al actual si no hay marcas.
+# El reemplazo es literal, así que `*`, `.` y `$` no necesitan escape; para
+# reescribir los nombres completos está `rr`.
+# El bloque `%` deja ver la pista y lo tecleado en la statline, cosa que un
+# bloque `$` no hace porque suspende la interfaz.
+# `read` va en `if`: con `errexit` un EOF aborta sin avisar, y Ctrl-D no llega
+# al `read` desde lf; con `|| true` un EOF daría vacío y borraría el texto.
+cmd change_name %{{
+  printf 'Buscar: '
+  if ! read -r old_text; then
+    lf -remote "send $id echoerr 'Cancelado, nada hecho'"
+    exit 0
+  fi
+  if [[ -z $old_text ]]; then
+    lf -remote "send $id echoerr 'Búsqueda vacía, nada hecho'"
+    exit 0
+  fi
+  printf 'Reemplazar: '
+  if ! read -r new_text; then
+    lf -remote "send $id echoerr 'Cancelado, nada hecho'"
+    exit 0
+  fi
+
+  problems=()
+  old_paths=()
+  new_paths=()
+  # `fx` es la selección marcada o, sin marcas, el archivo actual.
+  for file in ${(f)fx}; do
+    name="${file##*/}"
+    # Comillas: patrón literal, no comodín.
+    new_name="${name//"$old_text"/"$new_text"}"
+    if [[ $new_name == "$name" ]]; then
+      continue
+    fi
+    # Sin nombre, `mv` al directorio devuelve 0 sin mover nada.
+    if [[ -z $new_name ]]; then
+      problems+=("nombre vacío en $name")
+      continue
+    fi
+    if [[ $new_name == */* || $new_name == . || $new_name == .. ]]; then
+      problems+=("ruta no admitida: $new_name")
+      continue
+    fi
+    new_path="${file%/*}/$new_name"
+    # `-L` cubre el enlace colgante, que `-e` no ve y `mv` destruiría.
+    if [[ -e $new_path || -L $new_path ]]; then
+      problems+=("ya existe: $new_name")
+      continue
+    fi
+    # Dos marcados pueden converger al mismo nombre.
+    if (( ${new_paths[(Ie)$new_path]} )); then
+      problems+=("repetido: $new_name")
+      continue
+    fi
+    old_paths+=("$file")
+    new_paths+=("$new_path")
+  done
+
+  # Los destinos se validan todos antes de mover el primero: si uno choca, no
+  # queda media selección renombrada.
+  if (( ${#problems} )); then
+    summary="Nada hecho, ${#problems} con problema, primero ${problems[1]}"
+  else
+    renamed=0
+    for ((i = 1; i <= ${#old_paths}; i++)); do
+      # `mv -n` evita pisar; la comprobación posterior detecta el salto.
+      if mv -n -- "${old_paths[i]}" "${new_paths[i]}" \
+        && [[ ! -e ${old_paths[i]} && ! -L ${old_paths[i]} ]]; then
+        renamed=$((renamed + 1))
+      else
+        problems+=("no se pudo: ${old_paths[i]##*/}")
+      fi
+    done
+    if (( ${#problems} )); then
+      summary="Renombrados: $renamed, ${#problems} con problema"
+      summary="$summary, primero ${problems[1]}"
+    elif (( renamed == 0 )); then
+      summary="Sin coincidencias, nada hecho"
+    else
+      summary="Renombrados: $renamed"
+    fi
+  fi
+
+  quote="'"
+  message="${summary//\"/$quote}"
+  if (( ${#problems} )); then
+    lf -remote "send $id echoerr \"$message\""
+  else
+    lf -remote "send $id echo \"$message\""
+  fi
+}}
