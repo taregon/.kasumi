@@ -2,8 +2,10 @@
 # Renombrado por lote: abre en $EDITOR la lista de nombres, uno por línea, y
 # aplica lo editado al guardar. Con archivos marcados renombra la selección; sin
 # marcas, todo el directorio, que es el caso del lote. Si cambia el número de
-# líneas no toca nada, y un destino que ya existe se salta con su aviso. Los
-# nombres viajan sin ruta: un nombre con `/` se rechaza.
+# líneas no toca nada, y valida todos los destinos antes de mover el primero,
+# así que un choque no deja media lista renombrada. Los intercambios y las
+# cadenas funcionan porque los nombres pasan por uno temporal. Los nombres
+# viajan sin ruta: un nombre con `/` se rechaza.
 cmd rename_bulk ${{
   tmp_old="$(mktemp)" || exit 1
   tmp_new="$(mktemp)" || exit 1
@@ -47,8 +49,17 @@ cmd rename_bulk ${{
     exit 0
   fi
 
-  renamed=0
   problems=()
+  old_names=()
+  new_names=()
+  # Sólo libera su nombre lo que de verdad se mueve: un destino que hoy ocupa
+  # otro archivo de la lista pero que se queda quieto sí es un choque.
+  moving=()
+  for ((j = 1; j <= ${#original}; j++)); do
+    if [[ ${original[j]} != "${edited[j]}" ]]; then
+      moving+=("${original[j]}")
+    fi
+  done
   for ((i = 1; i <= ${#original}; i++)); do
     old_name="${original[i]}"
     new_name="${edited[i]}"
@@ -64,31 +75,71 @@ cmd rename_bulk ${{
       continue
     fi
     # `-L` cubre el enlace colgante, que `-e` no ve y `mv` destruiría.
-    if [[ -e $new_name || -L $new_name ]]; then
+    if [[ -e $new_name || -L $new_name ]] \
+      && (( ! ${moving[(Ie)$new_name]} )); then
       problems+=("ya existe: $new_name")
       continue
     fi
-    # `mv -n` no pisa un destino que aparezca entre la comprobación y el
-    # movimiento; si se saltó, el nombre original sigue en su sitio.
-    if mv -n -- "$old_name" "$new_name" \
-      && [[ ! -e $old_name && ! -L $old_name ]]; then
-      renamed=$((renamed + 1))
-    else
-      problems+=("no se pudo: $old_name")
+    # Dos líneas editadas pueden quedar con el mismo nombre.
+    if (( ${new_names[(Ie)$new_name]} )); then
+      problems+=("repetido: $new_name")
+      continue
     fi
+    old_names+=("$old_name")
+    new_names+=("$new_name")
   done
 
-  summary="Renombrados: $renamed"
+  renamed=0
   if (( ${#problems} )); then
-    failure="${#problems} con problema, primero ${problems[1]}"
+    summary="Nada hecho, ${#problems} con problema, primero ${problems[1]}"
+  elif (( ${#old_names} == 0 )); then
+    summary="Sin cambios, nada hecho"
+  else
+    # Los nombres pasan por uno temporal: así b puede ocupar el sitio de a
+    # mientras a espera, y los intercambios dejan de ser un caso aparte.
+    staged=()
+    for ((i = 1; i <= ${#old_names}; i++)); do
+      staged_path="${old_names[i]}.renombrando-$$-$i"
+      if mv -n -- "${old_names[i]}" "$staged_path" \
+        && [[ ! -e ${old_names[i]} && ! -L ${old_names[i]} ]]; then
+        staged+=("$staged_path")
+      else
+        problems+=("no se pudo apartar: ${old_names[i]}")
+        break
+      fi
+    done
+    if (( ${#problems} )); then
+      # Devolver lo ya apartado para no dejar nombres temporales a la vista.
+      for ((i = 1; i <= ${#staged}; i++)); do
+        mv -n -- "${staged[i]}" "${old_names[i]}" || true
+      done
+      summary="Nada hecho, ${#problems} con problema, primero ${problems[1]}"
+    else
+      for ((i = 1; i <= ${#staged}; i++)); do
+        # `mv -n` no pisa y devuelve éxito al saltarse: si el temporal sigue
+        # ahí, el destino apareció durante la operación y hay que avisarlo.
+        if mv -n -- "${staged[i]}" "${new_names[i]}" \
+          && [[ ! -e ${staged[i]} && ! -L ${staged[i]} ]]; then
+          renamed=$((renamed + 1))
+        else
+          problems+=("quedó como ${staged[i]}")
+        fi
+      done
+      if (( ${#problems} )); then
+        summary="Renombrados: $renamed, ${#problems} con problema"
+        summary="$summary, primero ${problems[1]}"
+      else
+        summary="Renombrados: $renamed"
+      fi
+    fi
   fi
+
   # Una comilla doble dentro del mensaje lo corta, así que se cambia por simple.
-  if [[ -n ${failure-} ]]; then
-    quote="'"
-    message="$summary; $failure"
-    message="${message//\"/$quote}"
+  quote="'"
+  message="${summary//\"/$quote}"
+  if (( ${#problems} )); then
     lf -remote "send $id echoerr \"$message\""
   else
-    lf -remote "send $id echo \"$summary\""
+    lf -remote "send $id echo \"$message\""
   fi
 }}
