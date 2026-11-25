@@ -366,11 +366,11 @@ install_utils_files() {
         gvfs              # Sistema virtual de archivos (GVFS)
         gvfs-gphoto2      # Soporte cámaras PTP
         gvfs-mtp          # Soporte MTP (Android, etc.)
-        imv               # Visor de imágenes ligero
         mpv               # Reproductor multimedia
         nilfs-utils       # Herramientas para NILFS2
         ntfs-3g           # Soporte lectura/escritura NTFS
         playerctl         # Control de reproductores multimedia desde CLI
+        swayimg           # Visor de imágenes Wayland (configurable en Lua)
 
         # Optimización de imágenes
         jpegoptim     # Optimiza imágenes JPEG reduciendo peso con mínima pérdida.
