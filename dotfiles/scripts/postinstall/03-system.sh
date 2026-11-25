@@ -187,6 +187,7 @@ install_sys_wayland() {
         waybar       # Barra de estado altamente personalizable para Wayland
         wl-clipboard # Utilidades de portapapeles en Wayland
         wlogout      # Menú minimalista de cierre de sesión
+        wtype
     )
     install_pkgs "${pkgs[@]}"
 }
