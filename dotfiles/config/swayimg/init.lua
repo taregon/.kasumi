@@ -1,12 +1,10 @@
--- ╒══════════════════════════════════════════════════════════╕
--- │  swayimg · configuración (migración desde imv)           │
--- ╘══════════════════════════════════════════════════════════╛
+-- ╒═════════════════════════════════════════════════════════╕
+-- │      SWAYIMG · CONFIGURACIÓN (MIGRACIÓN DESDE IMV)      │
+-- ╘═════════════════════════════════════════════════════════╛
 -- Referencia completa: /usr/share/doc/swayimg/CONFIG.md
 -- Ejemplo con todos los valores por defecto: /usr/share/swayimg/example.lua
 
---------------------------------------------------------------------------------
--- General
---------------------------------------------------------------------------------
+-- ──「 GENERAL 」────────────────────────────────────────────
 -- La API de swayimg llega como global en el entorno del fichero. Se liga a un
 -- local para que el servidor de lenguaje no marque como indefinida cada uno de
 -- sus usos (y siga avisando de una errata en el nombre); de ahí la única
@@ -22,26 +20,22 @@ swayimg.exif_orientation = true
 -- del tamaño de la ventana que tenga el foco. Para comportarse como imv
 -- (ventana propia, regla de Sway con 70%) lo desactivamos.
 swayimg.overlay = false
-swayimg.decoration = true
+swayimg.decoration = false
 
---------------------------------------------------------------------------------
--- Lista de imágenes
---------------------------------------------------------------------------------
+-- ──「 LISTA DE IMÁGENES 」──────────────────────────────────
 -- adjacent = true reproduce el comportamiento de imv-dir: al abrir un fichero
 -- suelto desde el gestor de archivos se carga también el resto del directorio.
 swayimg.imagelist.adjacent = true
-swayimg.imagelist.order = "numeric"
+swayimg.imagelist.order = "mtime"
 swayimg.imagelist.fsmon = true
 
---------------------------------------------------------------------------------
--- Capa de texto (se muestra/oculta con "t")
---------------------------------------------------------------------------------
+-- ──「 CAPA DE TEXTO / SE MUESTRA/OCULTA CON T 」────────────
 swayimg.text.font = "JetBrainsMono Nerd Font"
 swayimg.text.size = 20
 swayimg.text.padding = 12
-swayimg.text.color = 0xffd0d0d0
-swayimg.text.background = 0xb3000000 -- fondo semitransparente, legible
-swayimg.text.shadow = 0x80000000
+swayimg.text.color = 0xF0CADBE0
+swayimg.text.background = 0xD622272B -- fondo semitransparente, legible
+swayimg.text.shadow = 0xD4637377
 swayimg.text.timeout = 4 -- ocultar sola a los 4s
 swayimg.text.status_timeout = 2
 
@@ -59,9 +53,7 @@ if swayimg.viewer.text then
 	}
 end
 
---------------------------------------------------------------------------------
--- Visor
---------------------------------------------------------------------------------
+-- ──「 VISOR 」──────────────────────────────────────────────
 swayimg.viewer.default_scale = "optimal"
 swayimg.viewer.default_position = "center"
 swayimg.viewer.loop = true
@@ -69,12 +61,10 @@ swayimg.viewer.preload = 1
 swayimg.viewer.history = 1
 swayimg.viewer.drag_button = "MouseLeft"
 
-swayimg.viewer.set_window_background(0xff101014)
+swayimg.viewer.set_window_background(0xFF171C20)
 swayimg.viewer.set_image_chessboard(16, 0xff2b2b31, 0xff3a3a42)
 
---------------------------------------------------------------------------------
--- Utilidades
---------------------------------------------------------------------------------
+-- ──「 UTILIDADES 」─────────────────────────────────────────
 -- Envía un fichero a la papelera (freedesktop, la misma que usa Nautilus).
 -- realpath guarda la ruta canónica en el .trashinfo: necesario porque
 -- ~/.config/swayimg es un symlink a los dotfiles y, sin canonicalizar,
@@ -95,9 +85,7 @@ local function basename(path)
 	return (path:match("([^/]+)$"))
 end
 
---------------------------------------------------------------------------------
--- Atajos
---------------------------------------------------------------------------------
+-- ──「 ATAJOS 」─────────────────────────────────────────────
 -- Espacio / Shift+Espacio: siguiente y anterior imagen
 swayimg.viewer.on_key("space", function()
 	swayimg.viewer.open("next")
@@ -122,9 +110,7 @@ swayimg.viewer.on_key("e", function()
 	end
 end)
 
---------------------------------------------------------------------------------
--- Atajos comunes al visor, al slideshow y a la galería
---------------------------------------------------------------------------------
+-- ──「 ATAJOS COMUNES AL VISOR, SLIDESHOW Y GALERÍA 」───────
 -- Los tres modos exponen `on_key` y `get_image` con la misma firma, así que los
 -- atajos se registran una sola vez por modo en vez de copiarlos.
 -- Delete no se reasigna: ya es el atajo nativo para sacar la imagen de la lista,
@@ -176,18 +162,14 @@ if swayimg.viewer.on_scroll then
 	end)
 end
 
---------------------------------------------------------------------------------
--- Presentación (slideshow)
---------------------------------------------------------------------------------
+-- ──「 PRESENTACIÓN / SLIDESHOW 」───────────────────────────
 swayimg.slideshow.timeout = 5
 swayimg.slideshow.default_scale = "fit"
 swayimg.slideshow.loop = true
 swayimg.slideshow.text = { topleft = { "{name}" } }
 swayimg.slideshow.set_window_background("auto")
 
---------------------------------------------------------------------------------
--- Galería (Return desde el visor)
---------------------------------------------------------------------------------
+-- ──「 GALERÍA / RETURN DESDE EL VISOR 」────────────────────
 swayimg.gallery.thumb_size = 200
 swayimg.gallery.padding_size = 6
 swayimg.gallery.border_size = 4
