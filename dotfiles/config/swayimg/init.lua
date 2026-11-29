@@ -34,8 +34,8 @@ swayimg.text.font = "JetBrainsMono Nerd Font"
 swayimg.text.size = 20
 swayimg.text.padding = 12
 swayimg.text.color = 0xF0CADBE0
-swayimg.text.background = 0xD622272B -- fondo semitransparente, legible
-swayimg.text.shadow = 0xD4637377
+swayimg.text.shadow = 0xF5637377
+swayimg.text.background = 0x9922272B -- fondo semitransparente, legible
 swayimg.text.timeout = 4 -- ocultar sola a los 4s
 swayimg.text.status_timeout = 2
 
