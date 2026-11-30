@@ -85,6 +85,56 @@ local function basename(path)
 	return (path:match("([^/]+)$"))
 end
 
+-- Cita para la shell, que es quien recibe el mandato de os.execute.
+local function shell_quote(s)
+	return "'" .. s:gsub("'", "'\\''") .. "'"
+end
+
+-- Cita para lf, que analiza el mandato por su cuenta: el escapado POSIX de
+-- comillas simples no existe para él ('a'\''b' se parte en dos órdenes), pero sí
+-- las comillas dobles con \\ y \" escapados. Sin comillas, un espacio o un
+-- punto y coma parten la orden y la marca no llega a su destino.
+local function lf_quote(s)
+	return '"' .. s:gsub("\\", "\\\\"):gsub('"', '\\"') .. '"'
+end
+
+-- lf lee el protocolo remoto por líneas: un salto de línea cortaría la orden.
+-- Además `lf -remote` devuelve 0 aunque no haya servidor (medido: con lf cerrado
+-- solo escribe el fallo en la salida de error), así que el éxito se decide por
+-- la salida: vacía si el servidor aceptó el mandato.
+local function lf_remote(command)
+	if command:find("[\r\n]") then
+		return false, "salto de línea en la orden"
+	end
+	local pipe = io.popen("lf -remote " .. shell_quote(command) .. " 2>&1")
+	if not pipe then
+		return false, "no se pudo ejecutar lf"
+	end
+	local out = pipe:read("a") or ""
+	pipe:close()
+	if out == "" then
+		return true
+	end
+	if out:find("connection refused") or out:find("no such file or directory") then
+		return false, "lf no está abierto"
+	end
+	return false, (out:gsub("%s+$", ""):match("([^\n]*)$") or "lf no responde")
+end
+
+-- lf no puede marcar una ruta con espacios ni tabuladores: `toggle` la parte en
+-- dos fichas fantasma aunque vaya entre comillas simples, dobles o con barra
+-- invertida (medido con lf r42). Mejor avisar que dejar la selección con rutas
+-- que no existen.
+local function lf_mark(path)
+	if path:find("[\r\n]") then
+		return false, "lf no admite saltos de línea en la ruta"
+	end
+	if path:find("%s") then
+		return false, "lf no admite espacios en la ruta"
+	end
+	return lf_remote("send toggle " .. lf_quote(path))
+end
+
 -- ──「 ATAJOS 」─────────────────────────────────────────────
 -- Espacio / Shift+Espacio: siguiente y anterior imagen
 swayimg.viewer.on_key("space", function()
@@ -143,6 +193,31 @@ end
 bind_common(swayimg.viewer)
 bind_common(swayimg.slideshow)
 bind_common(swayimg.gallery)
+
+-- ──「 MARCAR EN LF 」───────────────────────────────────────
+-- Insert conserva el icono de marca nativo y además marca el fichero en lf, de
+-- modo que los atajos de lf ya configurados (d, y, p, D…) trabajan sobre la
+-- selección. No se envía nada más: vaciar la selección es cosa de lf (`u`).
+-- El mandato va sin `$id`, así que se difunde a todos los clientes de lf.
+local function bind_marks(ctx)
+	ctx.on_key("Insert", function()
+		local img = ctx.get_image()
+		if not img then
+			return
+		end
+		ctx.mark_image()
+		local ok, why = lf_mark(img.path)
+		if ok then
+			swayimg.text.status = "lf: " .. basename(img.path)
+		else
+			swayimg.text.status = "Marcada solo aquí: " .. why
+		end
+	end)
+end
+
+bind_marks(swayimg.viewer)
+bind_marks(swayimg.slideshow)
+bind_marks(swayimg.gallery)
 
 -- Scroll: sin Ctrl mueve la imagen (por defecto), con Ctrl hace zoom sobre el
 -- puntero. (5.7+) `on_scroll` sustituye al manejador nativo, así que aquí se
