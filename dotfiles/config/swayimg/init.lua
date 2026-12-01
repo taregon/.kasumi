@@ -75,8 +75,8 @@ swayimg.gallery.pstore = true
 -- swayimg NO expande `~`: con esa forma crea un directorio literal `~/.cache/…`
 -- dentro del directorio desde el que se lanza (y las miniaturas acaban
 -- repartidas por cada carpeta que visitas). Se resuelve la ruta aquí.
-local cache_home = os.getenv("XDG_CACHE_HOME") or (os.getenv("HOME") .. "/.cache")
-swayimg.gallery.pstore_path = cache_home .. "/swayimg/thumbnails.db"
+local cache_dir = os.getenv("XDG_CACHE_HOME") or (os.getenv("HOME") .. "/.cache")
+swayimg.gallery.pstore_path = cache_dir .. "/swayimg/thumbnails.db"
 swayimg.gallery.embedded_thumb = true
 -- Con miniaturas pequeñas caben muchas por pantalla, así que una caché de 200
 -- se llena y al retroceder se regeneran; 600 cubre varias pantallas.
@@ -101,6 +101,15 @@ if swayimg.viewer.text then
 end
 
 -- ──「 UTILIDADES 」─────────────────────────────────────────
+local function succeeded(result)
+	return result == true or result == 0
+end
+
+-- Cita para la shell, que es quien recibe el mandato de os.execute.
+local function shell_quote(value)
+	return "'" .. value:gsub("'", "'\\''") .. "'"
+end
+
 -- Envía un fichero a la papelera (freedesktop, la misma que usa Nautilus).
 -- realpath guarda la ruta canónica en el .trashinfo: necesario porque
 -- ~/.config/swayimg es un symlink a los dotfiles y, sin canonicalizar,
@@ -108,30 +117,24 @@ end
 -- trash-put (trash-cli) se usa como primera opción: gio trash falla con
 -- ficheros de otro punto de montaje (USB, /tmp).
 local function trash_file(path)
-	local ok = os.execute(
+	return succeeded(os.execute(
 		string.format(
-			'f=$(realpath -- %q 2>/dev/null) && { trash-put -- "$f" 2>/dev/null || gio trash -- "$f"; }',
-			path
+			'target=$(realpath -- %s 2>/dev/null) && { trash-put -- "$target" 2>/dev/null || gio trash -- "$target"; }',
+			shell_quote(path)
 		)
-	)
-	return ok == true or ok == 0
+	))
 end
 
 local function basename(path)
 	return (path:match("([^/]+)$"))
 end
 
--- Cita para la shell, que es quien recibe el mandato de os.execute.
-local function shell_quote(s)
-	return "'" .. s:gsub("'", "'\\''") .. "'"
-end
-
 -- Cita para lf, que analiza el mandato por su cuenta: el escapado POSIX de
 -- comillas simples no existe para él ('a'\''b' se parte en dos órdenes), pero sí
 -- las comillas dobles con \\ y \" escapados. Sin comillas, un espacio o un
 -- punto y coma parten la orden y la marca no llega a su destino.
-local function lf_quote(s)
-	return '"' .. s:gsub("\\", "\\\\"):gsub('"', '\\"') .. '"'
+local function lf_quote(value)
+	return '"' .. value:gsub("\\", "\\\\"):gsub('"', '\\"') .. '"'
 end
 
 -- lf lee el protocolo remoto por líneas: un salto de línea cortaría la orden.
@@ -142,19 +145,19 @@ local function lf_remote(command)
 	if command:find("[\r\n]") then
 		return false, "salto de línea en la orden"
 	end
-	local pipe = io.popen("lf -remote " .. shell_quote(command) .. " 2>&1")
-	if not pipe then
+	local handle = io.popen("lf -remote " .. shell_quote(command) .. " 2>&1")
+	if not handle then
 		return false, "no se pudo ejecutar lf"
 	end
-	local out = pipe:read("a") or ""
-	pipe:close()
-	if out == "" then
+	local output = handle:read("a") or ""
+	handle:close()
+	if output == "" then
 		return true
 	end
-	if out:find("connection refused") or out:find("no such file or directory") then
+	if output:find("connection refused") or output:find("no such file or directory") then
 		return false, "lf no está abierto"
 	end
-	return false, (out:gsub("%s+$", ""):match("([^\n]*)$") or "lf no responde")
+	return false, (output:gsub("%s+$", ""):match("([^\n]*)$") or "lf no responde")
 end
 
 -- lf no puede marcar una ruta con espacios ni tabuladores: `toggle` la parte en
@@ -196,7 +199,7 @@ end
 -- en la galería (reinicia escala del visor), así que se usa para devolver el
 -- tamaño por defecto.
 local thumb_step = 10
-local thumb_min = 40
+local thumb_min_size = 40
 for _, key in ipairs({ "plus", "KP_Add" }) do
 	swayimg.gallery.on_key(key, function()
 		swayimg.gallery.thumb_size = swayimg.gallery.thumb_size + thumb_step
@@ -204,12 +207,71 @@ for _, key in ipairs({ "plus", "KP_Add" }) do
 end
 for _, key in ipairs({ "KP_Subtract" }) do
 	swayimg.gallery.on_key(key, function()
-		swayimg.gallery.thumb_size = math.max(swayimg.gallery.thumb_size - thumb_step, thumb_min)
+		local next_size = swayimg.gallery.thumb_size - thumb_step
+		swayimg.gallery.thumb_size = math.max(next_size, thumb_min_size)
 	end)
 end
 swayimg.gallery.on_key("backspace", function()
 	swayimg.gallery.thumb_size = 200
 end)
+
+-- Shift+y: copiar la imagen al portapapeles, no la ruta (`y`). JPEG y PNG se
+-- envían tal cual con su tipo MIME; el resto se convierte a PNG con
+-- `-auto-orient`, así que un GIF animado queda en un fotograma y un SVG se
+-- rasteriza. La conversión va a un temporal y solo se copia si magick terminó
+-- bien, para no anunciar una copia que no ocurrió.
+
+-- El tipo se decide por los primeros bytes, no por la extensión: un PNG
+-- renombrado a .jpg se anunciaría con un MIME falso y el pegado fallaría.
+local function mime_of(path)
+	local file = io.open(path, "rb")
+	if not file then
+		return nil
+	end
+	local header = file:read(12) or ""
+	file:close()
+	if header:sub(1, 3) == "\255\216\255" then
+		return "image/jpeg"
+	end
+	if header:sub(1, 4) == "\137PNG" then
+		return "image/png"
+	end
+	return nil
+end
+
+local function copy_image()
+	local image = swayimg.viewer.get_image()
+	if not image then
+		return
+	end
+	local mime = mime_of(image.path)
+	local copied
+	local detail = ""
+	if mime then
+		copied = succeeded(os.execute("wl-copy --type " .. mime .. " < " .. shell_quote(image.path)))
+	else
+		-- os.tmpname crea el fichero, así que se reutiliza en vez de añadirle
+		-- extensión y dejar el original huérfano; magick acepta `png:` explícito.
+		local temp_path = os.tmpname()
+		copied = succeeded(os.execute(string.format(
+			"magick %s -auto-orient %s 2>/dev/null",
+			shell_quote(image.path),
+			shell_quote("png:" .. temp_path)
+		)))
+		if copied then
+			copied = succeeded(os.execute("wl-copy --type image/png < " .. shell_quote(temp_path)))
+			detail = " (convertida a PNG)"
+		end
+		os.remove(temp_path)
+	end
+	if copied then
+		swayimg.text.status = "Imagen copiada: " .. basename(image.path) .. detail
+	else
+		swayimg.text.status = "No se pudo copiar: " .. basename(image.path)
+	end
+end
+
+swayimg.viewer.on_key("Shift+y", copy_image)
 
 -- Espacio / Shift+Espacio: siguiente y anterior imagen
 swayimg.viewer.on_key("space", function()
@@ -229,9 +291,9 @@ end)
 
 -- e: abrir la imagen en GIMP
 swayimg.viewer.on_key("e", function()
-	local img = swayimg.viewer.get_image()
-	if img then
-		os.execute(string.format("gimp %q &", img.path))
+	local image = swayimg.viewer.get_image()
+	if image then
+		os.execute(string.format("gimp %s &", shell_quote(image.path)))
 	end
 end)
 
@@ -248,23 +310,23 @@ local function bind_common(ctx)
 
 	-- Shift+Delete: a la papelera de verdad (trash-cli / gio, reversible)
 	ctx.on_key("Shift+Delete", function()
-		local img = ctx.get_image()
-		if img and trash_file(img.path) then
-			swayimg.imagelist.remove(img.path)
+		local image = ctx.get_image()
+		if image and trash_file(image.path) then
+			swayimg.imagelist.remove(image.path)
 			-- lf no puede desmarcar un fichero que ya no existe, así que deja la
 			-- ruta fantasma en su selección. Ni `reload` ni `renew` la recortan
 			-- (medido); solo lo hacen un `cd` a la misma carpeta, un `unselect`
 			-- o el temporizador de `set period`. No se toca desde aquí.
-			swayimg.text.status = "A la papelera: " .. basename(img.path)
+			swayimg.text.status = "A la papelera: " .. basename(image.path)
 		end
 	end)
 
 	-- y: copiar la ruta al portapapeles
 	ctx.on_key("y", function()
-		local img = ctx.get_image()
-		if img then
-			os.execute(string.format("printf '%%s' %q | wl-copy", img.path))
-			swayimg.text.status = "Copiada: " .. img.path
+		local image = ctx.get_image()
+		if image then
+			os.execute(string.format("printf '%%s' %s | wl-copy", shell_quote(image.path)))
+			swayimg.text.status = "Copiada: " .. image.path
 		end
 	end)
 end
@@ -280,16 +342,16 @@ bind_common(swayimg.gallery)
 -- El mandato va sin `$id`, así que se difunde a todos los clientes de lf.
 local function bind_marks(ctx)
 	ctx.on_key("Insert", function()
-		local img = ctx.get_image()
-		if not img then
+		local image = ctx.get_image()
+		if not image then
 			return
 		end
 		ctx.mark_image()
-		local ok, why = lf_mark(img.path)
-		if ok then
-			swayimg.text.status = "lf: " .. basename(img.path)
+		local marked, reason = lf_mark(image.path)
+		if marked then
+			swayimg.text.status = "lf: " .. basename(image.path)
 		else
-			swayimg.text.status = "Marcada solo aquí: " .. why
+			swayimg.text.status = "Marcada solo aquí: " .. reason
 		end
 	end)
 end
@@ -303,16 +365,16 @@ bind_marks(swayimg.gallery)
 -- puntero. (5.7+) `on_scroll` sustituye al manejador nativo, así que aquí se
 -- reimplementan ambos casos.
 if swayimg.viewer.on_scroll then
-	swayimg.viewer.on_scroll(function(kmods, horizontal, vertical)
-		if kmods == "Ctrl" then
+	swayimg.viewer.on_scroll(function(mods, horizontal, vertical)
+		if mods == "Ctrl" then
 			if vertical then
-				local mouse = swayimg.get_mouse_pos()
+				local pointer = swayimg.get_mouse_pos()
 				local scale = swayimg.viewer.scale
-				swayimg.viewer.set_abs_scale(scale - scale * vertical / 10.0, mouse.x, mouse.y)
+				swayimg.viewer.set_abs_scale(scale - scale * vertical / 10.0, pointer.x, pointer.y)
 			end
 		else
-			local pos = swayimg.viewer.get_position()
-			swayimg.viewer.set_abs_position(pos.x + math.floor(horizontal * 50), pos.y + math.floor(vertical * 50))
+			local position = swayimg.viewer.get_position()
+			swayimg.viewer.set_abs_position(position.x + math.floor(horizontal * 50), position.y + math.floor(vertical * 50))
 		end
 	end)
 end
