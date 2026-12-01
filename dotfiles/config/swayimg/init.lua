@@ -78,7 +78,12 @@ swayimg.gallery.pstore = true
 local cache_home = os.getenv("XDG_CACHE_HOME") or (os.getenv("HOME") .. "/.cache")
 swayimg.gallery.pstore_path = cache_home .. "/swayimg/thumbnails.db"
 swayimg.gallery.embedded_thumb = true
-swayimg.gallery.cache = 200
+-- Con miniaturas pequeñas caben muchas por pantalla, así que una caché de 200
+-- se llena y al retroceder se regeneran; 600 cubre varias pantallas.
+swayimg.gallery.cache = 600
+-- Genera por adelantado las miniaturas que aún no se ven: suaviza el
+-- desplazamiento a cambio de trabajo en segundo plano.
+swayimg.gallery.preload = true
 
 -- ──「 ESQUEMA DE TEXTO 」───────────────────────────────────
 -- (5.6+) Esquema del overlay por modo: mapa posición → lista de plantillas.
@@ -167,6 +172,45 @@ local function lf_mark(path)
 end
 
 -- ──「 ATAJOS 」─────────────────────────────────────────────
+-- Zoom: los atajos nativos están en las teclas `equal` y `minus`, y en esta
+-- distribución la tecla produce el keysym `plus`, que swayimg no enlaza y
+-- anuncia como «Unhandled key: plus». Se enlazan aquí, con el mismo paso del
+-- 10 % que usa la documentación, junto con los del teclado numérico.
+local function zoom(factor)
+	swayimg.viewer.scale = swayimg.viewer.scale * factor
+end
+
+for _, key in ipairs({ "plus", "KP_Add" }) do
+	swayimg.viewer.on_key(key, function()
+		zoom(1.1)
+	end)
+end
+for _, key in ipairs({ "KP_Subtract" }) do
+	swayimg.viewer.on_key(key, function()
+		zoom(1 / 1.1)
+	end)
+end
+
+-- Galería: el nativo está en `equal` y `minus` (10 px por pulsación), así que
+-- aquí van `plus` y el teclado numérico, con el mismo paso. Backspace no existe
+-- en la galería (reinicia escala del visor), así que se usa para devolver el
+-- tamaño por defecto.
+local thumb_step = 10
+local thumb_min = 40
+for _, key in ipairs({ "plus", "KP_Add" }) do
+	swayimg.gallery.on_key(key, function()
+		swayimg.gallery.thumb_size = swayimg.gallery.thumb_size + thumb_step
+	end)
+end
+for _, key in ipairs({ "KP_Subtract" }) do
+	swayimg.gallery.on_key(key, function()
+		swayimg.gallery.thumb_size = math.max(swayimg.gallery.thumb_size - thumb_step, thumb_min)
+	end)
+end
+swayimg.gallery.on_key("backspace", function()
+	swayimg.gallery.thumb_size = 200
+end)
+
 -- Espacio / Shift+Espacio: siguiente y anterior imagen
 swayimg.viewer.on_key("space", function()
 	swayimg.viewer.open("next")
