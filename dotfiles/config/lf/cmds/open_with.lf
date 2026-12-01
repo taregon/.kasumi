@@ -12,91 +12,92 @@ cmd open_with ${{
   # aplicaciones (shared-mime-info), mientras que `file` inventa tipos como
   # application/x-pie-executable, que no tiene ninguna registrada. Si el tipo
   # preciso se queda sin aplicaciones, se prueba el que ve `file`.
-  tipos=()
-  preciso="$(gio info -a standard::content-type -- "$target" 2>/dev/null |
+  mime_types=()
+  precise_type="$(gio info -a standard::content-type -- "$target" 2>/dev/null |
     sed -n 's/^ *standard::content-type: //p')"
-  [[ -n $preciso ]] && tipos+=("$preciso")
-  grosero="$(file -Lb --mime-type -- "$target" 2>/dev/null)"
-  [[ -n $grosero && $grosero != $preciso ]] && tipos+=("$grosero")
-  [[ $#tipos -eq 0 ]] && tipos=(application/octet-stream)
+  [[ -n $precise_type ]] && mime_types+=("$precise_type")
+  coarse_type="$(file -Lb --mime-type -- "$target" 2>/dev/null)"
+  if [[ -n $coarse_type && $coarse_type != $precise_type ]]; then
+    mime_types+=("$coarse_type")
+  fi
+  (( ${#mime_types} == 0 )) && mime_types=(application/octet-stream)
 
   # La predeterminada del tipo es la que responde a la tecla de abrir normal y
   # lleva delante un símbolo que es solo visual: se quita antes de lanzar.
   marker=""
-  marca=" $marker"     # el símbolo con su espacio, para pegarlo y recortarlo
+  marker_suffix=" $marker"
   # Se toma el primer tipo que tenga alguna aplicación registrada, y su
   # predeterminada es la que responde a la tecla de abrir normal.
-  ids=(); default_id=""
-  for mime in "${tipos[@]}"; do
-    ids=("${(@f)$(LC_ALL=C gio mime "$mime" 2>/dev/null |
+  app_ids=(); default_id=""
+  for mime_type in "${mime_types[@]}"; do
+    app_ids=("${(@f)$(LC_ALL=C gio mime "$mime_type" 2>/dev/null |
       sed -n '/^Registered applications:/,/^[A-Z]/p' |
       awk '/\.desktop$/ { sub(/\.desktop$/, ""); print $1 }')}")
-    ids=("${(@)ids:#}")
-    if (( $#ids )); then
-      default_id="$(LC_ALL=C gio mime "$mime" 2>/dev/null |
+    app_ids=("${(@)app_ids:#}")
+    if (( ${#app_ids} )); then
+      default_id="$(LC_ALL=C gio mime "$mime_type" 2>/dev/null |
         sed -n 's/^Default application for .*: //p')"
       break
     fi
   done
 
   # Sin ninguna, el selector saldría con una fila vacía y sin nada que elegir.
-  if (( $#ids == 0 )); then
-    lf -remote "send $id echo \"Sin aplicaciones registradas para $mime\""
+  if (( ${#app_ids} == 0 )); then
+    lf -remote "send $id echo \"Sin aplicaciones registradas para ${(j:, :)mime_types}\""
     exit 0
   fi
 
   # El nombre visible está en Name= del grupo [Desktop Entry]; los demás grupos
   # del archivo tienen su propio Name y no describen al lanzador.
-  apps=(); id_of=(); file_of=()
+  labels=(); files_by_row=()
   # Las rutas por omisión del estándar son `/usr/local/share/applications` y
   # `/usr/share/applications`, y las dos figuran aquí. `XDG_DATA_DIRS` no se lee
   # porque solo sirve para anteponer directorios a ese par, y recorrerla cuando
   # no está definida no agrega nada. Snap tampoco: `snapd` no está instalado y
   # su directorio no existe. Las dos de flatpak van explícitas para que sus
   # aplicaciones aparezcan aunque la sesión no exporte el directorio.
-  for app_id in "${ids[@]}"; do
-    file=""
-    for dir in "${XDG_DATA_HOME:-$HOME/.local/share}/applications" \
+  for app_id in "${app_ids[@]}"; do
+    desktop_file=""
+    for app_dir in "${XDG_DATA_HOME:-$HOME/.local/share}/applications" \
       /usr/local/share/applications /usr/share/applications \
       /var/lib/flatpak/exports/share/applications \
       "$HOME/.local/share/flatpak/exports/share/applications"; do
-      if [[ -f $dir/$app_id.desktop ]]; then
-        file="$dir/$app_id.desktop"
+      if [[ -f $app_dir/$app_id.desktop ]]; then
+        desktop_file="$app_dir/$app_id.desktop"
         break
       fi
     done
     label=""
-    if [[ -n $file ]]; then
-      label="$(awk '/^\[/ { grupo = ($0 == "[Desktop Entry]") }
-        grupo && /^Name=/ { sub(/^Name=/, ""); print; exit }' "$file" 2>/dev/null)"
+    if [[ -n $desktop_file ]]; then
+      label="$(awk '/^\[/ { group = ($0 == "[Desktop Entry]") }
+        group && /^Name=/ { sub(/^Name=/, ""); print; exit }' "$desktop_file" 2>/dev/null)"
     fi
     if [[ -z $label ]]; then label=$app_id; fi
     if [[ $app_id == "${default_id%.desktop}" ]]; then label="$label $marker"; fi
-    apps+=("$label")
-    id_of+=("$app_id")
-    file_of+=("$file")
+    labels+=("$label")
+    files_by_row+=("$desktop_file")
   done
 
   # La marcada pasa al principio para que un Enter sin más elija la predeterminada.
-  for ((i = 1; i <= ${#apps}; i++)); do
-    if [[ ${apps[i]} == *"$marca" ]]; then
-      marked_label="${apps[i]}"; marked_id="${id_of[i]}"; marked_file="${file_of[i]}"
-      apps[i]=(); id_of[i]=(); file_of[i]=()
-      apps=("$marked_label" "${apps[@]}")
-      id_of=("$marked_id" "${id_of[@]}")
-      file_of=("$marked_file" "${file_of[@]}")
+  for ((i = 1; i <= ${#labels}; i++)); do
+    if [[ ${labels[i]} == *"$marker_suffix" ]]; then
+      marked_label="${labels[i]}"
+      marked_file="${files_by_row[i]}"
+      labels[i]=(); files_by_row[i]=()
+      labels=("$marked_label" "${labels[@]}")
+      files_by_row=("$marked_file" "${files_by_row[@]}")
       break
     fi
   done
 
-  rows=${#apps}
+  rows=${#labels}
   if (( rows == 0 )); then rows=1; fi
 
   # Ancho según el nombre más largo: 13 px por carácter a esta escala, con un
   # mínimo que mantiene la proporción cuando las aplicaciones tienen nombres
   # cortos. Sin tocar los colores del tema compartido.
   longest=0
-  for app_name in "${apps[@]}"; do
+  for app_name in "${labels[@]}"; do
     if (( ${#app_name} > longest )); then longest=${#app_name}; fi
   done
   width=$(( longest * 13 + 70 ))
@@ -109,59 +110,59 @@ cmd open_with ${{
   # cada uno, 388 útiles); el cupo se queda en 34 para dejar margen. La primera
   # línea corta en el último espacio que quepa y la segunda recorta por el medio
   # lo que sobra, para conservar el final, donde van la etiqueta y la extensión.
-  cupo=$(( (width - 80) / 11 ))
-  name="${target##*/}"
-  if (( ${#name} > cupo )); then
-    corte=$cupo
-    for ((k = cupo; k > cupo / 2; k--)); do
-      if [[ ${name[k]} == ' ' ]]; then corte=$k; break; fi
+  name_columns=$(( (width - 80) / 11 ))
+  display_name="${target##*/}"
+  if (( ${#display_name} > name_columns )); then
+    split_at=$name_columns
+    for ((k = name_columns; k > name_columns / 2; k--)); do
+      if [[ ${display_name[k]} == ' ' ]]; then split_at=$k; break; fi
     done
-    if [[ ${name[corte]} == ' ' ]]; then
-      primera="${name[1,corte - 1]}"
+    if [[ ${display_name[split_at]} == ' ' ]]; then
+      first_line="${display_name[1,split_at - 1]}"
     else
-      primera="${name[1,corte]}"
+      first_line="${display_name[1,split_at]}"
     fi
-    resto="${name[corte + 1,-1]}"
-    if (( ${#resto} > cupo )); then
-      resto="${resto[1,cupo - 15]}…${resto[-14,-1]}"
+    second_line="${display_name[split_at + 1,-1]}"
+    if (( ${#second_line} > name_columns )); then
+      second_line="${second_line[1,name_columns - 15]}…${second_line[-14,-1]}"
     fi
-    name="$primera"$'\n'"$resto"
+    display_name="$first_line"$'\n'"$second_line"
   fi
   # rofi interpreta pango en -mesg, así que se escapan los caracteres de marcado.
-  etiqueta="${name//&/&amp;}"
-  etiqueta="${etiqueta//</&lt;}"
-  etiqueta="${etiqueta//>/&gt;}"
-  mesg="$mime"$'\n'"$etiqueta"
+  escaped_label="${display_name//&/&amp;}"
+  escaped_label="${escaped_label//</&lt;}"
+  escaped_label="${escaped_label//>/&gt;}"
+  mesg="$mime_type"$'\n'"$escaped_label"
 
   # listview pierde su relleno horizontal y element lo recupera: así el nombre de
   # cada fila arranca a la misma altura que el prompt y el mensaje. rofi devuelve
   # el índice de la fila, no su texto: dos lanzadores pueden compartir nombre.
-  indice="$(print -r -- "${(F)apps}" |
+  row_index="$(print -r -- "${(F)labels}" |
     rofi -dmenu -i -no-custom -format d -p 'Abrir con' -mesg "$mesg" \
       -theme ~/.config/rofi/themes/keybind-helper.rasi \
-      -theme-str "window{width:${width}px;} listview{lines:$rows;dynamic:true;padding:12px 0px;} element{padding:6px 12px;} mainbox{children:[inputbar,message,listview];} message{enabled:true;}")" || indice=""
+      -theme-str "window{width:${width}px;} listview{lines:$rows;dynamic:true;padding:12px 0px;} element{padding:6px 12px;} mainbox{children:[inputbar,message,listview];} message{enabled:true;}")" || row_index=""
 
-  if [[ -z $indice ]] || (( indice < 1 || indice > ${#apps} )); then
+  if [[ -z $row_index ]] || (( row_index < 1 || row_index > ${#labels} )); then
     lf -remote "send $id echo 'Sin cambios'"
   else
     # El mensaje va entre comillas dobles, que lf quita pero que protegen el `;`
     # y la barra invertida; fuera de ellas un `;` del nombre o del error lo corta.
     # Una comilla doble dentro del texto cerraría el entrecomillado, así que se
     # troca por simple.
-    aviso="${apps[indice]%$marca}"
-    aviso="${aviso//\"/'}"
-    if [[ -z ${file_of[indice]} ]]; then
-      lf -remote "send $id echoerr \"No se encontró el lanzador de $aviso\""
-    elif error="$(gio launch "${file_of[indice]}" "$target" 2>&1)"; then
-      lf -remote "send $id echo \"Abierto con $aviso\""
+    chosen_label="${labels[row_index]%$marker_suffix}"
+    chosen_label="${chosen_label//\"/'}"
+    if [[ -z ${files_by_row[row_index]} ]]; then
+      lf -remote "send $id echoerr \"No se encontró el lanzador de $chosen_label\""
+    elif error="$(gio launch "${files_by_row[row_index]}" "$target" 2>&1)"; then
+      lf -remote "send $id echo \"Abierto con $chosen_label\""
     else
       # El estado decide, no el texto: un aviso por stderr no es un fallo.
       error="${error//\"/'}"
-      motivo="No se pudo abrir con $aviso"
+      reason="No se pudo abrir con $chosen_label"
       if [[ -n $error ]]; then
-        motivo="$motivo: ${error//$'\n'/ }"
+        reason="$reason: ${error//$'\n'/ }"
       fi
-      lf -remote "send $id echoerr \"$motivo\""
+      lf -remote "send $id echoerr \"$reason\""
     fi
   fi
 }}

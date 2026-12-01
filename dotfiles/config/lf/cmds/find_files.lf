@@ -1,31 +1,34 @@
 # vim: filetype=config
-# Buscar archivos y directorios con fd y fzf usando las opciones de FZF_CTRL_T_COMMAND.
-# Cambiar al directorio elegido o seleccionar el archivo encontrado.
+# Buscar archivos y directorios con fd y fzf usando las opciones de
+# FZF_CTRL_T_COMMAND. Cambiar al directorio elegido o seleccionar el archivo
+# encontrado.
 
 cmd find_files ${{
   # La variable proviene de la integración de fzf en zsh; si falta, se usa un
   # fd equivalente. El reemplazo añade directorios a la búsqueda original.
-  fd_cmd="${FZF_CTRL_T_COMMAND:-fd --type f --follow --hidden --strip-cwd-prefix}"
-  fd_cmd="${fd_cmd/--type f/--type f --type d}"
+  fd_command="${FZF_CTRL_T_COMMAND:-fd --type f --follow --hidden --strip-cwd-prefix}"
+  fd_command="${fd_command/--type f/--type f --type d}"
 
-  errfile="$(mktemp)"
-  trap 'rm -f "$errfile"' EXIT INT TERM
-  if ! selected_path="$(eval "$fd_cmd" 2>"$errfile" |
-    fzf --reverse --header='  Buscar directorio o archivo' 2>>"$errfile")"; then
+  error_file="$(mktemp)"
+  trap 'rm -f "$error_file"' EXIT INT TERM
+  if ! selected_path="$(eval "$fd_command" 2>"$error_file" |
+    fzf --reverse --header='  Buscar directorio o archivo' 2>>"$error_file")"; then
     selected_path=""
   fi
   # Cancelar en fzf también devuelve un estado distinto de cero; el archivo no
   # vacío distingue ese caso del fallo real de fd.
-  if [ -s "$errfile" ]; then
-    message="$(head -n 1 "$errfile" | tr -d '"')"
+  if [[ -s $error_file ]]; then
+    message="$(head -n 1 "$error_file" | tr -d '"')"
     lf -remote "send $id echoerr \"Búsqueda: ${message//\"/'}\""
   fi
 
-  [ -z "$selected_path" ] && exit 0
+  if [[ -z $selected_path ]]; then exit 0; fi
 
-  if [ -d "$selected_path" ]; then
-    lf -remote "send $id cd \"$selected_path\""
+  if [[ -d $selected_path ]]; then
+    # ${(q)} deja la ruta en la forma que lf analiza; entre comillas dobles, un
+    # `"` del nombre cerraría el mensaje y el cd caería.
+    lf -remote "send $id cd ${(q)selected_path}"
   else
-    lf -remote "send $id select \"$selected_path\""
+    lf -remote "send $id select ${(q)selected_path}"
   fi
 }}
