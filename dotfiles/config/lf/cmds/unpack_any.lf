@@ -1,5 +1,7 @@
 # vim: filetype=config
 # Extraer los archivos comprimidos seleccionados con atool.
+# aunpack extrae primero a un directorio temporal y solo mueve el contenido si
+# no pisa nada; ante una colisión deja el resultado en un subdirectorio.
 
 cmd unpack_any ${{
   clear
@@ -8,24 +10,35 @@ cmd unpack_any ${{
   tput bold
   set -f
 
-  printf '%s\n' $fx
-  printf "\t¿Extraer? [s/N] "
+  if [[ -z ${fx-} ]]; then
+    lf -remote "send $id echoerr Nada seleccionado"
+    exit 0
+  fi
 
-  read -r reply
+  printf '%s\n' "${(@f)fx}"
+  printf "\t¿Extraer? [s/N] "
+  if ! read -r answer; then
+    clear
+    lf -remote "send $id echo 'Cancelado, nada extraído'"
+    exit 0
+  fi
   clear
-  case "$reply" in
+  case "$answer" in
     [yYsS])
       # -e extrae cada archivo: sin él, atool toma los demás como miembros del
       # primero. stdin desde /dev/null evita esperar un prompt que no se ve.
-      if output="$(aunpack -e ${(f)fx} </dev/null 2>&1)"; then
+      if command_output="$(aunpack -e "${(@f)fx}" </dev/null 2>&1)"; then
         lf -remote "send $id echo Extracción completada"
       else
         # Los avisos de locale de atool no describen el fallo.
-        message="$(printf '%s\n' "$output" |
+        failure_message="$(printf '%s\n' "$command_output" |
           sed '/^Wide character in setenv/d;/^[[:space:]]*$/d' |
           head -n 2 | tr -d '"' | paste -sd ' ' -)"
-        lf -remote "send $id echoerr \"Falló la extracción: ${message//\"/'}\""
+        lf -remote "send $id echoerr \"Falló la extracción: ${failure_message//\"/'}\""
       fi
+      ;;
+    *)
+      lf -remote "send $id echo 'Cancelado, nada extraído'"
       ;;
   esac
 }}

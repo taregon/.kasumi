@@ -8,13 +8,20 @@
 # la miniatura más el nombre más largo, porque los 400 px fijos dejaban un
 # lienzo vacío a la derecha. Ambos tienen tope para no desbordar la pantalla.
 # `%` deja lf usable mientras la ventana existe; el proceso termina al cerrarla.
+
 cmd drag_out %{{
-  names=(${(f)fs})
+  if [[ -z ${fs-} ]]; then
+    lf -remote "send $id echoerr Nada seleccionado"
+    exit 0
+  fi
+
+  names=("${(@f)fs}")
+  names=("${(@)names:#}")
   count=${#names}
   # ripdrag no acepta tamaño de letra: se lanza con un XDG_CONFIG_HOME propio
   # (drag-gtk/lista) que sube la etiqueta a 18 px, para que no quede diminuta
   # al lado de la miniatura. Ese CSS no alcanza al resto de apps GTK4.
-  gtk_home="$HOME/.config/lf/drag-gtk/lista"
+  gtk_config_home="$HOME/.config/lf/drag-gtk/lista"
   # Fila = miniatura + 10 px de relleno. Con 195 px por fila solo cabía un
   # archivo en una ventana de 200; ahora las filas aprietan el contenido.
   icon=128
@@ -30,11 +37,11 @@ cmd drag_out %{{
   # celdas: como en UTF-8 usan el doble de bytes que uno ASCII, el promedio
   # entre caracteres y bytes da la medida en celdas sin analizar cada rango.
   longest=0
-  for name in ${names}; do
-    base="${name##*/}"
-    cells=${#base}
-    if [[ $base == *[^[:ascii:]]* ]]; then
-      bytes=$(print -rn -- "$base" | wc -c)
+  for name in "${names[@]}"; do
+    base_name="${name##*/}"
+    cells=${#base_name}
+    if [[ $base_name == *[^[:ascii:]]* ]]; then
+      bytes=$(print -rn -- "$base_name" | wc -c)
       cells=$(( (cells + bytes) / 2 ))
     fi
     if (( cells > longest )); then
@@ -63,8 +70,9 @@ cmd drag_out %{{
     width=620
   fi
 
-  # Los nombres base se resuelven contra el directorio actual; ripdrag los
-  # muestra con -b y los recibe por stdin con -I.
-  lf-basenames <<< "$fs" |
-    XDG_CONFIG_HOME="$gtk_home" ripdrag -W "$width" -H "$height" -s "$icon" -b -I
+  # Las marcas sobreviven al cambio de directorio, así que se pasan las rutas
+  # completas: con solo el nombre base, ripdrag las resolvería en el directorio
+  # actual y arrastraría otro archivo o ninguno. -b solo cambia la etiqueta.
+  printf '%s\n' "${names[@]}" |
+    XDG_CONFIG_HOME="$gtk_config_home" ripdrag -W "$width" -H "$height" -s "$icon" -b -I
 }}

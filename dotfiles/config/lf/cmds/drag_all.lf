@@ -7,9 +7,17 @@
 # propio (drag-gtk/) que solo cambia la fuente de esta ventana: con la fuente
 # por defecto el rótulo quedaba diminuto y costaba agarrarlo con el ratón.
 # Conviven ambas teclas para comparar: o = lista con vistas, O = compacto.
-cmd drag_all %{{
-  gtk_home="$HOME/.config/lf/drag-gtk/compacta"
 
-  lf-basenames <<< "$fs" |
-    XDG_CONFIG_HOME="$gtk_home" ripdrag -A -W 340 -H 128 -I
+cmd drag_all %{{
+  if [[ -z ${fs-} ]]; then
+    lf -remote "send $id echoerr Nada seleccionado"
+    exit 0
+  fi
+
+  gtk_config_home="$HOME/.config/lf/drag-gtk/compacta"
+
+  # Rutas completas: las marcas pueden venir de otro directorio y ripdrag
+  # resolvería un nombre base contra el actual.
+  printf '%s\n' "${(@f)fs}" |
+    XDG_CONFIG_HOME="$gtk_config_home" ripdrag -A -W 340 -H 128 -I
 }}
