@@ -37,10 +37,16 @@ Fuente: `dotfiles/config/lf/`, enlazado en `~/.config/lf`.
   bucle sobrescribe el PATH y deja el intérprete sin comandos
 - Contadores: leer la lista con `exec 3< archivo` y `<&3`; en zsh el pipe no
   pierde los contadores, pero un `read` interno consumiría la lista
-- Selección: partir `$fx` con `${(f)fx}`, porque zsh no divide parámetros sin
-  comillas
-- Rutas: `$f` y `$fx` son absolutas; `${f%/*}` da el directorio y `${fx##*/}` el
-  nombre
+- Temporales: `trap` de `EXIT` no se ejecuta si zsh muere por una señal; para no
+  dejar el archivo, registrar también `INT TERM HUP` con `exit 130`
+- Selección: partir `$fx` con `"${(@f)fx}"`, porque zsh no divide parámetros sin
+  comillas y la forma entrecomillada conserva los elementos vacíos
+- Rutas: `$f`, `$fs` y `$fx` son absolutas; `${f%/*}` da el directorio y
+  `${fx##*/}` el nombre
+- Marcas: `$fs` contiene solo las marcas y `$fx` cae al archivo actual; las
+  marcas sobreviven al cambio de directorio
+- Directorio: una operación que asume un solo directorio resuelve las rutas de
+  la selección o aborta si abarca varios
 - Reservadas: lf exporta `f`, `fs`, `fv`, `fx` e `id`, y fija `PWD`, `OLDPWD` y
   `LF_LEVEL`; reutilizar `id` en un bucle deja `lf -remote "send $id …"`
   apuntando al último valor y responde `command not found: <valor>`
@@ -66,6 +72,17 @@ Fuente: `dotfiles/config/lf/`, enlazado en `~/.config/lf`.
   cada nombre por uno temporal, para que un intercambio o una cadena no fallen a
   mitad
 
+## Empaquetado
+
+- `aunpack`: no sobrescribe; extrae a un temporal y, si existe el archivo local,
+  deja el resultado en un subdirectorio con el nombre del archivo; el estado
+  sigue siendo 0
+- `apack`: no consume `--`; un nombre que empieza por guion se pasa como
+  `./nombre`
+- `tar -k`: rechaza los miembros que ya existen y devuelve estado 2
+- `zstd` sin `-f`: con terminal pregunta antes de pisar; con la entrada cerrada
+  no sobrescribe
+
 ## Parser de configuración
 
 - Bloques: `{{ … }}` cierran en el primer `}}` del texto, aunque esté dentro de
@@ -75,6 +92,8 @@ Fuente: `dotfiles/config/lf/`, enlazado en `~/.config/lf`.
 - Salida: `%` escribe en la statline mientras dura el comando, y el `printf` de
   una pista se ve al teclear; `$` pausa la interfaz y usa la terminal, así que
   lo tecleado no se ve
+- Statline: el `printf` de un bloque `%` sigue visible al terminar el comando;
+  lo reemplaza el siguiente mensaje o un evento que redibuje
 - Salida anticipada: `exit 0` dentro del bloque termina el comando, útil para
   avisar y no seguir
 - Línea de orden: el `;` también separa órdenes en la línea que se escribe en
@@ -106,6 +125,32 @@ Fuente: `dotfiles/config/lf/`, enlazado en `~/.config/lf`.
 - Salida: capturar el error y enviarlo a la statline antes que redirigirlo a
   `/dev/null`; la forma `if error="$(orden 2>&1)"; then` deja decidir al estado,
   porque el texto puede traer un aviso sin que la orden haya fallado
+
+## Protocolo remoto
+
+- Alcance: `lf -remote "send …"` sin `$id` difunde el mandato a todos los
+  clientes, y la orden la analiza el cliente, no el servidor
+- Rutas con espacios: `toggle` parte la ruta en dos fichas fantasma aunque vaya
+  entre comillas simples, dobles o con barra invertida; medido con `sp ace.jpg`,
+  que deja `/dir/sp` y `ace.jpg` en la selección, así que no hay forma remota de
+  marcar un nombre con espacios ni con tabuladores
+- Comillas del nombre: `select` conserva `"` y `'` dentro del nombre, pero el
+  espacio lo parte igual que en `toggle`
+- `cd`: acepta comillas simples, dobles con `\"` y espacios escapados, también
+  con comilla o apóstrofo en el nombre; medido con los cuatro casos
+- `cmd` propio: recibe los argumentos en `$@` con las comillas ya resueltas
+- Caracteres: el `;` y la barra invertida se marcan bien entre comillas dobles
+  con `"` y `\` escapados; el apóstrofo pasa incluso sin comillas
+- Cadena: el `;` también corta la orden remota; una primera orden fallida deja
+  sin ejecutar el resto, y por eso un nombre con `;` no llega a ejecutar una
+  orden ajena
+- Código de salida: `lf -remote` devuelve 0 aunque no haya servidor y deja el
+  fallo solo en la salida de error, así que el éxito se decide leyendo esa
+  salida, no el estado
+- Ruta borrada: `toggle` no quita de la selección un fichero que ya no existe, y
+  ni `reload` ni `renew` recortan la ficha fantasma; solo la podan un `cd` a la
+  misma carpeta, un `unselect` o el temporizador de `set period`, medido con uno
+  y tres segundos
 
 ## Portapapeles
 
@@ -169,6 +214,11 @@ Fuente: `dotfiles/config/lf/`, enlazado en `~/.config/lf`.
 
 ## Verificación
 
+- Clientes: comprobar `lf -remote 'list'` antes de sacar conclusiones de un
+  envío; con dos clientes vivos, un volcado escrito por ambos deja ganar al
+  último y atribuye al mandato un estado que no es el suyo
+- Volcado: `cmd dump_sel ${{ printf '%s\n' $fs }}` a un archivo da la selección
+  real; `$fx` cae al fichero actual y no distingue una selección vacía
 - Terminal: lf exige tty; usar tmux con `send-keys` y `capture-pane`
 - Aislamiento: `LF_DATA_HOME` temporal con `lf/files` preparado
 - Diagnóstico: un `zsh` en `PATH` que registre `-c` revela el texto que lf
