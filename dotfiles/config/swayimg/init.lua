@@ -32,7 +32,7 @@ swayimg.imagelist.fsmon = true
 -- ──「 CAPA DE TEXTO / SE MUESTRA/OCULTA CON T 」────────────
 swayimg.text.font = "JetBrainsMono Nerd Font"
 swayimg.text.size = 20
-swayimg.text.padding = 12
+swayimg.text.padding = 16
 swayimg.text.color = 0xF0CADBE0
 swayimg.text.shadow = 0xF5637377
 swayimg.text.background = 0x9922272B -- fondo semitransparente, legible
@@ -57,8 +57,8 @@ end
 swayimg.viewer.default_scale = "optimal"
 swayimg.viewer.default_position = "center"
 swayimg.viewer.loop = true
-swayimg.viewer.preload = 1
-swayimg.viewer.history = 1
+swayimg.viewer.preload = 2
+swayimg.viewer.history = 10
 swayimg.viewer.drag_button = "MouseLeft"
 
 swayimg.viewer.set_window_background(0xFF171C20)
@@ -176,6 +176,10 @@ local function bind_common(ctx)
 		local img = ctx.get_image()
 		if img and trash_file(img.path) then
 			swayimg.imagelist.remove(img.path)
+			-- lf no puede desmarcar un fichero que ya no existe, así que deja la
+			-- ruta fantasma en su selección. Ni `reload` ni `renew` la recortan
+			-- (medido); solo lo hacen un `cd` a la misma carpeta, un `unselect`
+			-- o el temporizador de `set period`. No se toca desde aquí.
 			swayimg.text.status = "A la papelera: " .. basename(img.path)
 		end
 	end)
@@ -238,18 +242,18 @@ if swayimg.viewer.on_scroll then
 end
 
 -- ──「 PRESENTACIÓN / SLIDESHOW 」───────────────────────────
-swayimg.slideshow.timeout = 5
-swayimg.slideshow.default_scale = "fit"
+swayimg.slideshow.timeout = 4
+swayimg.slideshow.default_scale = "height"
 swayimg.slideshow.loop = true
 swayimg.slideshow.text = { topleft = { "{name}" } }
 swayimg.slideshow.set_window_background("auto")
 
 -- ──「 GALERÍA / RETURN DESDE EL VISOR 」────────────────────
 swayimg.gallery.thumb_size = 200
-swayimg.gallery.padding_size = 6
-swayimg.gallery.border_size = 4
+swayimg.gallery.padding_size = 8
+swayimg.gallery.border_size = 6
 swayimg.gallery.border_color = 0xff89b4fa
-swayimg.gallery.selected_color = 0xff313244
+swayimg.gallery.selected_color = 0xEBFFCF94
 swayimg.gallery.unselected_color = 0xff1e1e2e
 swayimg.gallery.window_color = 0xff11111b
 swayimg.gallery.hover = true
