@@ -29,7 +29,8 @@ swayimg.imagelist.adjacent = true
 swayimg.imagelist.order = "mtime"
 swayimg.imagelist.fsmon = true
 
--- ──「 CAPA DE TEXTO / SE MUESTRA/OCULTA CON T 」────────────
+-- ──「 CAPA DE TEXTO 」──────────────────────────────────────
+-- Se alterna con `t`.
 swayimg.text.font = "JetBrainsMono Nerd Font"
 swayimg.text.size = 20
 swayimg.text.padding = 16
@@ -39,6 +40,47 @@ swayimg.text.background = 0x9922272B -- fondo semitransparente, legible
 swayimg.text.timeout = 4 -- ocultar sola a los 4s
 swayimg.text.status_timeout = 2
 
+-- ──「 VISOR 」──────────────────────────────────────────────
+swayimg.viewer.default_scale = "optimal"
+swayimg.viewer.default_position = "center"
+swayimg.viewer.loop = true
+swayimg.viewer.preload = 2
+swayimg.viewer.history = 10
+swayimg.viewer.drag_button = "MouseLeft"
+
+swayimg.viewer.set_window_background(0xFF171C20)
+swayimg.viewer.set_image_chessboard(16, 0xff2b2b31, 0xff3a3a42)
+
+-- ──「 PRESENTACIÓN / SLIDESHOW 」───────────────────────────
+swayimg.slideshow.timeout = 4
+swayimg.slideshow.default_scale = "height"
+swayimg.slideshow.loop = true
+swayimg.slideshow.text = { topleft = { "{name}" } }
+swayimg.slideshow.set_window_background("auto")
+
+-- ──「 GALERÍA / RETURN DESDE EL VISOR 」────────────────────
+swayimg.gallery.thumb_size = 200
+swayimg.gallery.padding_size = 8
+swayimg.gallery.border_size = 6
+swayimg.gallery.border_color = 0xff89b4fa
+swayimg.gallery.selected_color = 0xEBFFCF94
+swayimg.gallery.unselected_color = 0xff1e1e2e
+swayimg.gallery.window_color = 0xff11111b
+swayimg.gallery.hover = true
+
+-- ──「 CACHÉ DE MINIATURAS 」────────────────────────────────
+-- Caché persistente de miniaturas: la segunda vez que abres una carpeta
+-- grande es mucho más rápida.
+swayimg.gallery.pstore = true
+-- swayimg NO expande `~`: con esa forma crea un directorio literal `~/.cache/…`
+-- dentro del directorio desde el que se lanza (y las miniaturas acaban
+-- repartidas por cada carpeta que visitas). Se resuelve la ruta aquí.
+local cache_home = os.getenv("XDG_CACHE_HOME") or (os.getenv("HOME") .. "/.cache")
+swayimg.gallery.pstore_path = cache_home .. "/swayimg/thumbnails.db"
+swayimg.gallery.embedded_thumb = true
+swayimg.gallery.cache = 200
+
+-- ──「 ESQUEMA DE TEXTO 」───────────────────────────────────
 -- (5.6+) Esquema del overlay por modo: mapa posición → lista de plantillas.
 if swayimg.viewer.text then
 	swayimg.viewer.text = {
@@ -52,17 +94,6 @@ if swayimg.viewer.text then
 		},
 	}
 end
-
--- ──「 VISOR 」──────────────────────────────────────────────
-swayimg.viewer.default_scale = "optimal"
-swayimg.viewer.default_position = "center"
-swayimg.viewer.loop = true
-swayimg.viewer.preload = 2
-swayimg.viewer.history = 10
-swayimg.viewer.drag_button = "MouseLeft"
-
-swayimg.viewer.set_window_background(0xFF171C20)
-swayimg.viewer.set_image_chessboard(16, 0xff2b2b31, 0xff3a3a42)
 
 -- ──「 UTILIDADES 」─────────────────────────────────────────
 -- Envía un fichero a la papelera (freedesktop, la misma que usa Nautilus).
@@ -160,7 +191,7 @@ swayimg.viewer.on_key("e", function()
 	end
 end)
 
--- ──「 ATAJOS COMUNES AL VISOR, SLIDESHOW Y GALERÍA 」───────
+-- ──「 ATAJOS COMUNES 」─────────────────────────────────────
 -- Los tres modos exponen `on_key` y `get_image` con la misma firma, así que los
 -- atajos se registran una sola vez por modo en vez de copiarlos.
 -- Delete no se reasigna: ya es el atajo nativo para sacar la imagen de la lista,
@@ -223,6 +254,7 @@ bind_marks(swayimg.viewer)
 bind_marks(swayimg.slideshow)
 bind_marks(swayimg.gallery)
 
+-- ──「 DESPLAZAMIENTO 」─────────────────────────────────────
 -- Scroll: sin Ctrl mueve la imagen (por defecto), con Ctrl hace zoom sobre el
 -- puntero. (5.7+) `on_scroll` sustituye al manejador nativo, así que aquí se
 -- reimplementan ambos casos.
@@ -240,32 +272,3 @@ if swayimg.viewer.on_scroll then
 		end
 	end)
 end
-
--- ──「 PRESENTACIÓN / SLIDESHOW 」───────────────────────────
-swayimg.slideshow.timeout = 4
-swayimg.slideshow.default_scale = "height"
-swayimg.slideshow.loop = true
-swayimg.slideshow.text = { topleft = { "{name}" } }
-swayimg.slideshow.set_window_background("auto")
-
--- ──「 GALERÍA / RETURN DESDE EL VISOR 」────────────────────
-swayimg.gallery.thumb_size = 200
-swayimg.gallery.padding_size = 8
-swayimg.gallery.border_size = 6
-swayimg.gallery.border_color = 0xff89b4fa
-swayimg.gallery.selected_color = 0xEBFFCF94
-swayimg.gallery.unselected_color = 0xff1e1e2e
-swayimg.gallery.window_color = 0xff11111b
-swayimg.gallery.hover = true
-
--- Caché persistente de miniaturas: la segunda vez que abres una carpeta
--- grande es mucho más rápida.
-swayimg.gallery.pstore = true
--- swayimg NO expande `~`: con esa forma crea un directorio literal `~/.cache/…`
--- dentro del directorio desde el que se lanza (y las miniaturas acaban
--- repartidas por cada carpeta que visitas). Se resuelve la ruta aquí.
-local cache_home = os.getenv("XDG_CACHE_HOME") or (os.getenv("HOME") .. "/.cache")
-swayimg.gallery.pstore_path = cache_home .. "/swayimg/thumbnails.db"
-swayimg.gallery.embedded_thumb = true
-swayimg.gallery.cache = 200
--- Los atajos comunes (q, Shift+Delete, y) ya se registran con bind_common.
