@@ -7,51 +7,71 @@
 # copias de los públicos que haya en el directorio age del invocante.
 #
 # Temporales: se crean con mktemp junto al destino, que da nombre
-# imprevisible y permisos 600, y se publican con rename atómico.
+# imprevisible y permisos 600, y se publican con rename atómico. Un
+# temporizador de salida los borra si el comando se interrumpe.
 
 cmd encrypt_age %{{
   # root:root, directorio 755 y archivos 644: solo lectura para el invocante.
-  trusted=/etc/age
-  recipients="$trusted/recipients.txt"
-  pubkey="$trusted/sahaquiel.pub"
-  if [ ! -r "$recipients" ] || [ ! -r "$pubkey" ]; then
-    msg="Faltan los públicos de confianza en $trusted"
-    lf -remote "send $id echoerr \"${msg//\"/'}\""
+  trusted_dir=/etc/age
+  recipients_file="$trusted_dir/recipients.txt"
+  public_key_file="$trusted_dir/sahaquiel.pub"
+  if [[ ! -r $recipients_file || ! -r $public_key_file ]]; then
+    message="Faltan los públicos de confianza en $trusted_dir"
+    lf -remote "send $id echoerr \"${message//\"/'}\""
     exit 1
   fi
   # Coincidencia exacta de línea: un pub distinto no debe pasar el filtro.
-  if ! grep -qFx -f "$pubkey" "$recipients"; then
-    msg="Falta el destinatario propio en $recipients"
-    lf -remote "send $id echoerr \"${msg//\"/'}\""
+  if ! grep -qFx -f "$public_key_file" "$recipients_file"; then
+    message="Falta el destinatario propio en $recipients_file"
+    lf -remote "send $id echoerr \"${message//\"/'}\""
     exit 1
   fi
 
-  encrypted=0 omitted=0 failed=0
-  for file in ${(f)fx}; do
-    tmp=''
-    out="$file.age"
-    if [ ! -f "$file" ]; then
-      failed=$((failed + 1))
-    elif [ -e "$out" ]; then
-      omitted=$((omitted + 1))
+  if [[ -z ${fx-} ]]; then
+    lf -remote "send $id echoerr Nada seleccionado"
+    exit 0
+  fi
+
+  encrypted_count=0
+  omitted_count=0
+  failed_count=0
+  temp_file=''
+  cleanup_temp() {
+    [[ -z $temp_file ]] || rm -f -- "$temp_file"
+  }
+  trap cleanup_temp EXIT
+  # Sin esta trampa, zsh no ejecuta la de EXIT cuando muere por una señal.
+  trap 'cleanup_temp; exit 130' INT TERM HUP
+
+  for selected_path in "${(@f)fx}"; do
+    temp_file=''
+    output_path="$selected_path.age"
+    if [[ ! -f $selected_path ]]; then
+      failed_count=$((failed_count + 1))
+    # `-L` cubre el enlace colgante, que `-e` no ve y `mv` destruiría.
+    elif [[ -e $output_path || -L $output_path ]]; then
+      omitted_count=$((omitted_count + 1))
     # Mismo directorio que el destino: mktemp fija 600 y mv es atómico.
-    elif tmp=$(mktemp "${out}.tmp.XXXXXX" 2>/dev/null) &&
-      age -e -R "$recipients" -o "$tmp" "$file" &&
-      mv -- "$tmp" "$out"; then
-      encrypted=$((encrypted + 1))
+    # `mv -n` no pisa si el destino apareció después de la comprobación; el
+    # temporal restante se borra y el archivo cuenta como fallido.
+    elif temp_file=$(mktemp "${output_path}.tmp.XXXXXX" 2>/dev/null) &&
+      age -e -R "$recipients_file" -o "$temp_file" "$selected_path" &&
+      mv -n -- "$temp_file" "$output_path" &&
+      [[ ! -e $temp_file && ! -L $temp_file ]]; then
+      encrypted_count=$((encrypted_count + 1))
     else
-      if [ -n "$tmp" ]; then
-        rm -f -- "$tmp"
+      if [[ -n $temp_file ]]; then
+        rm -f -- "$temp_file" || true
       fi
-      failed=$((failed + 1))
+      failed_count=$((failed_count + 1))
     fi
   done
 
-  msg="Cifrado: $encrypted, omitidos: $omitted"
-  if [ "$failed" -gt 0 ]; then
-    msg="$msg, fallidos: $failed"
-    lf -remote "send $id echoerr \"${msg//\"/'}\""
+  message="Cifrado: $encrypted_count, omitidos: $omitted_count"
+  if (( failed_count > 0 )); then
+    message="$message, fallidos: $failed_count"
+    lf -remote "send $id echoerr \"${message//\"/'}\""
   else
-    lf -remote "send $id echo \"${msg//\"/'}\""
+    lf -remote "send $id echo \"${message//\"/'}\""
   fi
 }}
