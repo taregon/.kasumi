@@ -1,5 +1,7 @@
 # vim: filetype=config
 # Extraer archivos zstd, que atool no reconoce; el resto va con unpack_any.
+# La extracción no sobrescribe: `tar -k` rechaza los archivos existentes y el
+# `.zst` suelto comprueba su destino antes de descomprimir.
 
 cmd unpack_zstd ${{
   clear
@@ -14,42 +16,52 @@ cmd unpack_zstd ${{
     exit 0
   fi
 
-  printf '%s\n' $fx
+  printf '%s\n' "${(@f)fx}"
   printf "\t¿Extraer zstd? [s/N] "
-  read -r reply
+  if ! read -r answer; then
+    clear
+    lf -remote "send $id echo 'Cancelado, nada extraído'"
+    exit 0
+  fi
   clear
-  case "$reply" in
+  case "$answer" in
     [yYsS])
-      error=0
-      message=""
+      failures=0
+      failed_names=""
       # here-string: el bucle corre en este shell y los contadores sobreviven.
-      while IFS= read -r f; do
-        case "$f" in
+      while IFS= read -r archive_path; do
+        case "$archive_path" in
           *.tar.zst|*.tzst)
-            if tar --zstd -xf "$f" 2>&1; then :; else
-              error=$((error+1)); message="${message:+$message }${f##*/}"
+            # `-k` no pisa: si algún miembro ya existe, tar falla y no lo cambia.
+            if tar --zstd -x -k -f "$archive_path" 2>/dev/null; then :; else
+              failures=$((failures + 1)); failed_names="${failed_names:+$failed_names }${archive_path##*/}"
             fi ;;
           *.zst)
             # .zst suelto o tarball zstd: el probe pasa por stdin porque GNU
             # tar trata como vacío un archivo en disco de menos de 512 bytes.
-            if unzstd -c "$f" 2>/dev/null | tar -tf - >/dev/null 2>&1; then
-              if tar --zstd -xf "$f" 2>&1; then :; else
-                error=$((error+1)); message="${message:+$message }${f##*/}"
+            if unzstd -c "$archive_path" 2>/dev/null | tar -tf - >/dev/null 2>&1; then
+              if tar --zstd -x -k -f "$archive_path" 2>/dev/null; then :; else
+                failures=$((failures + 1)); failed_names="${failed_names:+$failed_names }${archive_path##*/}"
               fi
             else
-              if zstd -d -f "$f" >/dev/null 2>&1; then :; else
-                error=$((error+1)); message="${message:+$message }${f##*/}"
+              output_path="${archive_path%.zst}"
+              # zstd sin `-f` pregunta antes de pisar; con la comprobación
+              # previa y stdin cerrado, un destino existente se omite.
+              if [[ -e $output_path || -L $output_path ]]; then
+                failures=$((failures + 1)); failed_names="${failed_names:+$failed_names }${archive_path##*/}"
+              elif zstd -d -o "$output_path" "$archive_path" </dev/null 2>/dev/null; then :; else
+                failures=$((failures + 1)); failed_names="${failed_names:+$failed_names }${archive_path##*/}"
               fi
             fi ;;
           *)
             # Nada que hacer con extensiones que no son zstd: se informa.
-            error=$((error+1)); message="${message:+$message }${f##*/}" ;;
+            failures=$((failures + 1)); failed_names="${failed_names:+$failed_names }${archive_path##*/}" ;;
         esac
       done <<<"${(F)fx}"
-      if [ "$error" -eq 0 ]; then
+      if [ "$failures" -eq 0 ]; then
         lf -remote "send $id echo Extracción completada"
       else
-        lf -remote "send $id echoerr \"Falló la extracción: ${message//\"/'}\""
+        lf -remote "send $id echoerr \"Falló la extracción: ${failed_names//\"/'}\""
       fi
       ;;
   esac

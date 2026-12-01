@@ -9,25 +9,30 @@
 
 cmd purge_old_trash ${{
   # Misma precedencia que trash-cli/freedesktop para la papelera de casa.
-  trashdir="${XDG_DATA_HOME:-$HOME/.local/share}/Trash"
+  trash_dir="${XDG_DATA_HOME:-$HOME/.local/share}/Trash"
 
+  # LC_ALL=C fija el texto que se parsea y se muestra: "would remove" y
+  # "removing" no dependen del idioma de la sesión.
   # -f es imprescindible: con un terminal (lo que lf da al comando) trash-empty
   # pregunta "Proceed? (y/N)" en vez de listar y la cuenta saldría 0 siempre.
   # El volcado se captura para no confundir un fallo con "nada que purgar".
-  if ! listing="$(trash-empty -f --dry-run 15 --trash-dir "$trashdir" 2>&1)"; then
-    message="$(printf '%s\n' "$listing" | grep -v '^[[:space:]]*$' | tail -n 1 | sed 's/["\\]//g' || true)"
+  if ! dry_run_output="$(LC_ALL=C trash-empty -f --dry-run 15 --trash-dir "$trash_dir" 2>&1)"; then
+    message="$(printf '%s\n' "$dry_run_output" | grep -v '^[[:space:]]*$' | tail -n 1 | sed 's/["\\]//g' || true)"
     lf -remote "send $id echoerr \"Fallo al revisar la papelera: $message\""
     exit 0
   fi
 
+  # Se muestra lo que se borrará, no solo cuántos: el número no distingue un
+  # elemento esperado de otro que no debería estar ahí.
   # --dry-run imprime dos líneas por elemento (fichero y .trashinfo), por eso
-  # solo se cuentan las de Trash/files, que son una por elemento.
-  # || true es obligatorio, no una precaución: el lfrc fija
-  # "set shellopts '-eu'" y los comandos corren con errexit y nounset activos
-  # (medido dentro de lf: shellopts=569Xeu). Sin él, grep -c con 0
-  # coincidencias (código 1) aborta el bloque en silencio.
-  pending="$(printf '%s\n' "$listing" | grep -c '/files/' || true)"
-  if [ "$pending" -eq 0 ]; then
+  # solo se conservan las de Trash/files, que son una por elemento.
+  pending_items="$(printf '%s\n' "$dry_run_output" |
+    awk -v prefix="$trash_dir/files/" '
+      index($0, "would remove " prefix) == 1 {
+        print substr($0, length("would remove " prefix) + 1)
+      }')"
+  pending_count="$(printf '%s\n' "$pending_items" | grep -c . || true)"
+  if (( pending_count == 0 )); then
     lf -remote "send $id echo Nada que purgar con mas de 15 dias"
     exit 0
   fi
@@ -36,21 +41,23 @@ cmd purge_old_trash ${{
   tput sgr0
   tput cup $(($(tput lines)/3))
   tput bold
-  printf '\t¿Eliminar %s elemento(s) de mas de 15 dias? [s/N] ' "$pending"
-  reply=""
-  read -r reply || true
+  printf 'Se eliminarán:\n%s\n\n' "$pending_items"
+  printf '\t¿Eliminar %s elemento(s) de mas de 15 dias? [s/N] ' "$pending_count"
+  answer=""
+  # EOF deja la respuesta vacía y el `case` la trata como cancelación.
+  read -r answer || true
   clear
 
-  case "$reply" in
+  case "$answer" in
     [yYsS])
-      if out="$(trash-empty -f -v 15 --trash-dir "$trashdir" 2>&1)"; then
-        removed="$(printf '%s\n' "$out" | grep -c '^removing .*/files/' || true)"
-        lf -remote "send $id echo Papelera: $removed elemento(s) eliminado(s)"
+      if purge_output="$(LC_ALL=C trash-empty -f -v 15 --trash-dir "$trash_dir" 2>&1)"; then
+        removed_count="$(printf '%s\n' "$purge_output" | grep -c '^removing .*/files/' || true)"
+        lf -remote "send $id echo Papelera: $removed_count elemento(s) eliminado(s)"
       else
         # La última línea del error de trash-cli es la excepción concreta.
         # Se entrecomilla para lf (un ';' cortaría el mensaje) y se quitan
         # comillas dobles y barras invertidas para no romper ese entrecomillado.
-        message="$(printf '%s\n' "$out" | grep -v '^[[:space:]]*$' | tail -n 1 | sed 's/["\\]//g' || true)"
+        message="$(printf '%s\n' "$purge_output" | grep -v '^[[:space:]]*$' | tail -n 1 | sed 's/["\\]//g' || true)"
         lf -remote "send $id echoerr \"Fallo al vaciar la papelera: $message\""
       fi
       ;;

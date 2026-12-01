@@ -1,50 +1,71 @@
 # vim: filetype=config
 # Renombrado por lote: abre en $EDITOR la lista de nombres, uno por línea, y
 # aplica lo editado al guardar. Con archivos marcados renombra la selección; sin
-# marcas, todo el directorio, que es el caso del lote. Si cambia el número de
-# líneas no toca nada, y valida todos los destinos antes de mover el primero,
-# así que un choque no deja media lista renombrada. Los intercambios y las
-# cadenas funcionan porque los nombres pasan por uno temporal. Los nombres
-# viajan sin ruta: un nombre con `/` se rechaza.
+# marcas, todo el directorio, que es el caso del lote. La selección debe caber
+# en un solo directorio, porque la lista muestra solo nombres y el movimiento se
+# hace allí. Si cambia el número de líneas no toca nada, y valida todos los
+# destinos antes de mover el primero, así que un choque no deja media lista
+# renombrada. Los intercambios y las cadenas funcionan porque los nombres pasan
+# por uno temporal. Los nombres viajan sin ruta: un nombre con `/` se rechaza.
 cmd rename_bulk ${{
-  tmp_old="$(mktemp)" || exit 1
-  tmp_new="$(mktemp)" || exit 1
-  trap 'rm -f -- "$tmp_old" "$tmp_new"' EXIT INT TERM
+  tmp_original="$(mktemp)" || exit 1
+  tmp_edited="$(mktemp)" || exit 1
+  trap 'rm -f -- "$tmp_original" "$tmp_edited"' EXIT INT TERM
 
-  original=()
+  # Las marcas de lf sobreviven al cambio de directorio. Como el editor solo ve
+  # nombres, se exige un directorio común para que ningún `mv` caiga sobre un
+  # homónimo del directorio actual.
   if [[ -n ${fs-} ]]; then
-    for file in ${(f)fs}; do
-      original+=("${file##*/}")
+    selected_paths=("${(@f)fs}")
+    selected_paths=("${(@)selected_paths:#}")
+    work_dir="${selected_paths[1]:h}"
+    for selected_path in "${selected_paths[@]}"; do
+      if [[ ${selected_path:h} != "$work_dir" ]]; then
+        lf -remote "send $id echoerr 'La selección abarca varios directorios; nada hecho'"
+        exit 0
+      fi
+    done
+  else
+    selected_paths=()
+    work_dir="$PWD"
+  fi
+
+  original_names=()
+  if (( ${#selected_paths} )); then
+    for selected_path in "${selected_paths[@]}"; do
+      original_names+=("${selected_path:t}")
     done
   else
     # Sin marcas no hay lote: la lista es el directorio, ocultos aparte.
-    for file in *(N); do
-      original+=("$file")
+    for entry_name in *(N); do
+      original_names+=("$entry_name")
     done
   fi
-  if (( ${#original} == 0 )); then
+  if (( ${#original_names} == 0 )); then
     lf -remote "send $id echoerr 'No hay archivos que renombrar'"
     exit 0
   fi
-  printf '%s\n' "${original[@]}" > "$tmp_old"
-  cp -- "$tmp_old" "$tmp_new" || exit 1
+  printf '%s\n' "${original_names[@]}" > "$tmp_original"
+  cp -- "$tmp_original" "$tmp_edited" || exit 1
 
   # EDITOR admite argumentos; `-e` convierte un editor que sale con error
   # (nvim con :cq, por ejemplo) en un aviso en vez de un cierre silencioso.
   editor=(${=EDITOR:-vi})
-  if ! "${editor[@]}" "$tmp_new"; then
+  if ! "${editor[@]}" "$tmp_edited"; then
     lf -remote "send $id echoerr 'Edición cancelada, nada hecho'"
     exit 0
   fi
 
-  edited=()
-  while IFS= read -r line; do
-    edited+=("$line")
-  done < "$tmp_new"
+  edited_names=()
+  # `|| [[ -n $line ]]` conserva la última línea si el editor quitó el salto
+  # final; sin él, el conteo descuadra y se aborta un cambio válido.
+  while IFS= read -r line || [[ -n $line ]]; do
+    edited_names+=("$line")
+  done < "$tmp_edited"
 
   # Una línea de menos desplaza todos los pares y renombraría el archivo
   # equivocado en silencio, así que se aborta antes de tocar nada.
-  if (( ${#edited} != ${#original} )); then
+  if (( ${#edited_names} != ${#original_names} )); then
     lf -remote "send $id echoerr 'Cambio en el número de renglones, nada hecho'"
     exit 0
   fi
@@ -54,15 +75,15 @@ cmd rename_bulk ${{
   new_names=()
   # Sólo libera su nombre lo que de verdad se mueve: un destino que hoy ocupa
   # otro archivo de la lista pero que se queda quieto sí es un choque.
-  moving=()
-  for ((j = 1; j <= ${#original}; j++)); do
-    if [[ ${original[j]} != "${edited[j]}" ]]; then
-      moving+=("${original[j]}")
+  moving_names=()
+  for ((i = 1; i <= ${#original_names}; i++)); do
+    if [[ ${original_names[i]} != "${edited_names[i]}" ]]; then
+      moving_names+=("${original_names[i]}")
     fi
   done
-  for ((i = 1; i <= ${#original}; i++)); do
-    old_name="${original[i]}"
-    new_name="${edited[i]}"
+  for ((i = 1; i <= ${#original_names}; i++)); do
+    old_name="${original_names[i]}"
+    new_name="${edited_names[i]}"
     if [[ $old_name == "$new_name" ]]; then
       continue
     fi
@@ -75,8 +96,9 @@ cmd rename_bulk ${{
       continue
     fi
     # `-L` cubre el enlace colgante, que `-e` no ve y `mv` destruiría.
-    if [[ -e $new_name || -L $new_name ]] \
-      && (( ! ${moving[(Ie)$new_name]} )); then
+    new_path="$work_dir/$new_name"
+    if [[ -e $new_path || -L $new_path ]] \
+      && (( ! ${moving_names[(Ie)$new_name]} )); then
       problems+=("ya existe: $new_name")
       continue
     fi
@@ -97,12 +119,12 @@ cmd rename_bulk ${{
   else
     # Los nombres pasan por uno temporal: así b puede ocupar el sitio de a
     # mientras a espera, y los intercambios dejan de ser un caso aparte.
-    staged=()
+    staged_paths=()
     for ((i = 1; i <= ${#old_names}; i++)); do
-      staged_path="${old_names[i]}.renombrando-$$-$i"
-      if mv -n -- "${old_names[i]}" "$staged_path" \
-        && [[ ! -e ${old_names[i]} && ! -L ${old_names[i]} ]]; then
-        staged+=("$staged_path")
+      staged_path="$work_dir/${old_names[i]}.renombrando-$$-$i"
+      if mv -n -- "$work_dir/${old_names[i]}" "$staged_path" \
+        && [[ ! -e "$work_dir/${old_names[i]}" && ! -L "$work_dir/${old_names[i]}" ]]; then
+        staged_paths+=("$staged_path")
       else
         problems+=("no se pudo apartar: ${old_names[i]}")
         break
@@ -110,19 +132,19 @@ cmd rename_bulk ${{
     done
     if (( ${#problems} )); then
       # Devolver lo ya apartado para no dejar nombres temporales a la vista.
-      for ((i = 1; i <= ${#staged}; i++)); do
-        mv -n -- "${staged[i]}" "${old_names[i]}" || true
+      for ((i = 1; i <= ${#staged_paths}; i++)); do
+        mv -n -- "${staged_paths[i]}" "$work_dir/${old_names[i]}" || true
       done
       summary="Nada hecho, ${#problems} con problema, primero ${problems[1]}"
     else
-      for ((i = 1; i <= ${#staged}; i++)); do
+      for ((i = 1; i <= ${#staged_paths}; i++)); do
         # `mv -n` no pisa y devuelve éxito al saltarse: si el temporal sigue
         # ahí, el destino apareció durante la operación y hay que avisarlo.
-        if mv -n -- "${staged[i]}" "${new_names[i]}" \
-          && [[ ! -e ${staged[i]} && ! -L ${staged[i]} ]]; then
+        if mv -n -- "${staged_paths[i]}" "$work_dir/${new_names[i]}" \
+          && [[ ! -e "${staged_paths[i]}" && ! -L "${staged_paths[i]}" ]]; then
           renamed=$((renamed + 1))
         else
-          problems+=("quedó como ${staged[i]}")
+          problems+=("quedó como ${staged_paths[i]##*/}")
         fi
       done
       if (( ${#problems} )); then
@@ -135,8 +157,8 @@ cmd rename_bulk ${{
   fi
 
   # Una comilla doble dentro del mensaje lo corta, así que se cambia por simple.
-  quote="'"
-  message="${summary//\"/$quote}"
+  single_quote="'"
+  message="${summary//\"/$single_quote}"
   if (( ${#problems} )); then
     lf -remote "send $id echoerr \"$message\""
   else
