@@ -1,6 +1,8 @@
 # vim: filetype=config
 # Empaquetar los elementos seleccionados en un archivo comprimido.
 # El formato se deduce de la extensión; si falta, usa .tar.gz.
+# La selección debe caber en un solo directorio; el archivo sale en el actual
+# y nunca pisa uno existente.
 
 cmd pack_any ${{
   clear
@@ -9,31 +11,77 @@ cmd pack_any ${{
   tput bold
   set -f
 
-  printf '%s\n' $fx
+  if [[ -z ${fx-} ]]; then
+    lf -remote "send $id echoerr Nada seleccionado"
+    exit 0
+  fi
+
+  # Las marcas de lf sobreviven al cambio de directorio, así que los nombres
+  # base se resuelven en su directorio y no en el actual.
+  selected_paths=("${(@f)fx}")
+  selected_paths=("${(@)selected_paths:#}")
+  work_dir="${selected_paths[1]:h}"
+  member_names=()
+  for selected_path in "${selected_paths[@]}"; do
+    if [[ ${selected_path:h} != "$work_dir" ]]; then
+      lf -remote "send $id echoerr 'La selección abarca varios directorios; nada hecho'"
+      exit 0
+    fi
+    member_names+=("${selected_path:t}")
+  done
+
+  printf '%s\n' "${(@)selected_paths}"
   printf "\t¿Empaquetar? [s/N] "
-  read -r reply
+  if ! read -r answer; then
+    clear
+    lf -remote "send $id echo 'Cancelado, nada empaquetado'"
+    exit 0
+  fi
   clear
-  case "$reply" in
+  case "$answer" in
     [yYsS])
       printf 'Nombre del archivo: '
-      read -r name
+      if ! read -r archive_name; then
+        clear
+        lf -remote "send $id echo 'Cancelado, nada empaquetado'"
+        exit 0
+      fi
       clear
-      [ -z "$name" ] && exit 0
+      [[ -z $archive_name ]] && exit 0
       # ?*.* exige al menos un carácter antes del punto: un nombre como
       # .copia no es una extensión válida para atool.
-      case "$name" in
+      case "$archive_name" in
         ?*.*) ;;
-        *) name="$name.tar.gz" ;;
+        *) archive_name="$archive_name.tar.gz" ;;
       esac
+      if [[ $archive_name == /* ]]; then
+        archive_path="$archive_name"
+      else
+        archive_path="$PWD/$archive_name"
+      fi
+      if [[ -e $archive_path || -L $archive_path ]]; then
+        lf -remote "send $id echoerr \"Ya existe: ${archive_name//\"/'}\""
+        exit 0
+      fi
+      # atool no consume `--` como separador de opciones, así que los nombres
+      # que empiezan por guion se relativizan para que no parezcan opciones.
+      atool_names=()
+      for member_name in "${member_names[@]}"; do
+        [[ $member_name == -* ]] && member_name="./$member_name"
+        atool_names+=("$member_name")
+      done
+      # `cd` en la subshell resuelve los nombres base en su directorio; el
+      # archivo se abre por ruta absoluta y queda en el actual.
       # stdin desde /dev/null evita un prompt de sobrescritura invisible.
-      if output="$(apack "$name" ${${(f)fx}##*/} </dev/null 2>&1)"; then
+      if command_output="$(cd -- "$work_dir" &&
+        apack "$archive_path" "${atool_names[@]}" </dev/null 2>&1)"; then
         lf -remote "send $id echo Empaquetado completado"
       else
         # Los avisos de locale de atool no describen el fallo.
-        message="$(printf '%s\n' "$output" |
+        failure_message="$(printf '%s\n' "$command_output" |
           sed '/^Wide character in setenv/d;/^[[:space:]]*$/d' |
           head -n 2 | tr -d '"' | paste -sd ' ' -)"
-        lf -remote "send $id echoerr \"Falló el empaquetado: ${message//\"/'}\""
+        lf -remote "send $id echoerr \"Falló el empaquetado: ${failure_message//\"/'}\""
       fi
       ;;
   esac

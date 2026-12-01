@@ -2,6 +2,8 @@
 # Crear un zip para compartir con Windows. Se usa el programa 7-Zip con
 # -tzip: el resultado es un ZIP normal, pero con los nombres en UTF-8 y la
 # marca Unicode que Windows Explorer necesita (Info-ZIP de Arch no la pone).
+# La selección debe caber en un solo directorio; el archivo sale en el actual
+# y nunca pisa uno existente.
 
 cmd pack_zip_win ${{
   clear
@@ -10,29 +12,68 @@ cmd pack_zip_win ${{
   tput bold
   set -f
 
-  printf '%s\n' $fx
+  if [[ -z ${fx-} ]]; then
+    lf -remote "send $id echoerr Nada seleccionado"
+    exit 0
+  fi
+
+  # Las marcas de lf sobreviven al cambio de directorio, así que los nombres
+  # base se resuelven en su directorio y no en el actual.
+  selected_paths=("${(@f)fx}")
+  selected_paths=("${(@)selected_paths:#}")
+  work_dir="${selected_paths[1]:h}"
+  member_names=()
+  for selected_path in "${selected_paths[@]}"; do
+    if [[ ${selected_path:h} != "$work_dir" ]]; then
+      lf -remote "send $id echoerr 'La selección abarca varios directorios; nada hecho'"
+      exit 0
+    fi
+    member_names+=("${selected_path:t}")
+  done
+
+  printf '%s\n' "${(@)selected_paths}"
   printf "\t¿Crear zip para Windows? [s/N] "
-  read -r reply
+  if ! read -r answer; then
+    clear
+    lf -remote "send $id echo 'Cancelado, nada empaquetado'"
+    exit 0
+  fi
   clear
-  case "$reply" in
+  case "$answer" in
     [yYsS])
       printf 'Nombre del archivo: '
-      read -r name
+      if ! read -r archive_name; then
+        clear
+        lf -remote "send $id echo 'Cancelado, nada empaquetado'"
+        exit 0
+      fi
       clear
-      [ -z "$name" ] && exit 0
+      [[ -z $archive_name ]] && exit 0
       # Este comando solo produce zip: cualquier otra extensión se corrige.
-      case "$name" in
+      case "$archive_name" in
         *.zip) ;;
-        *) name="$name.zip" ;;
+        *) archive_name="$archive_name.zip" ;;
       esac
+      if [[ $archive_name == /* ]]; then
+        archive_path="$archive_name"
+      else
+        archive_path="$PWD/$archive_name"
+      fi
+      if [[ -e $archive_path || -L $archive_path ]]; then
+        lf -remote "send $id echoerr \"Ya existe: ${archive_name//\"/'}\""
+        exit 0
+      fi
+      # `cd` en la subshell resuelve los nombres base en su directorio; el
+      # archivo se abre por ruta absoluta y queda en el actual.
       # stdin desde /dev/null evita un prompt de sobrescritura invisible.
-      if output="$(7z a -tzip "$name" ${${(f)fx}##*/} </dev/null 2>&1)"; then
+      if command_output="$(cd -- "$work_dir" &&
+        7z a -tzip "$archive_path" -- "${member_names[@]}" </dev/null 2>&1)"; then
         lf -remote "send $id echo Empaquetado completado"
       else
-        message="$(printf '%s\n' "$output" |
+        failure_message="$(printf '%s\n' "$command_output" |
           sed '/^[[:space:]]*$/d' |
           head -n 2 | tr -d '"' | paste -sd ' ' -)"
-        lf -remote "send $id echoerr \"Falló el empaquetado: ${message//\"/'}\""
+        lf -remote "send $id echoerr \"Falló el empaquetado: ${failure_message//\"/'}\""
       fi
       ;;
   esac

@@ -9,53 +9,53 @@
 # al `read` desde lf; con `|| true` un EOF daría vacío y borraría el texto.
 cmd change_name %{{
   printf 'Buscar: '
-  if ! read -r old_text; then
+  if ! read -r search_text; then
     lf -remote "send $id echoerr 'Cancelado, nada hecho'"
     exit 0
   fi
-  if [[ -z $old_text ]]; then
+  if [[ -z $search_text ]]; then
     lf -remote "send $id echoerr 'Búsqueda vacía, nada hecho'"
     exit 0
   fi
   printf 'Reemplazar: '
-  if ! read -r new_text; then
+  if ! read -r replacement_text; then
     lf -remote "send $id echoerr 'Cancelado, nada hecho'"
     exit 0
   fi
 
   problems=()
-  old_paths=()
-  new_paths=()
+  source_paths=()
+  target_paths=()
   # `fx` es la selección marcada o, sin marcas, el archivo actual.
-  for file in ${(f)fx}; do
-    name="${file##*/}"
+  for selected_path in "${(@f)fx}"; do
+    old_name="${selected_path:t}"
     # Comillas: patrón literal, no comodín.
-    new_name="${name//"$old_text"/"$new_text"}"
-    if [[ $new_name == "$name" ]]; then
+    new_name="${old_name//"$search_text"/"$replacement_text"}"
+    if [[ $new_name == "$old_name" ]]; then
       continue
     fi
     # Sin nombre, `mv` al directorio devuelve 0 sin mover nada.
     if [[ -z $new_name ]]; then
-      problems+=("nombre vacío en $name")
+      problems+=("nombre vacío en $old_name")
       continue
     fi
     if [[ $new_name == */* || $new_name == . || $new_name == .. ]]; then
       problems+=("ruta no admitida: $new_name")
       continue
     fi
-    new_path="${file%/*}/$new_name"
+    target_path="${selected_path%/*}/$new_name"
     # `-L` cubre el enlace colgante, que `-e` no ve y `mv` destruiría.
-    if [[ -e $new_path || -L $new_path ]]; then
+    if [[ -e $target_path || -L $target_path ]]; then
       problems+=("ya existe: $new_name")
       continue
     fi
     # Dos marcados pueden converger al mismo nombre.
-    if (( ${new_paths[(Ie)$new_path]} )); then
+    if (( ${target_paths[(Ie)$target_path]} )); then
       problems+=("repetido: $new_name")
       continue
     fi
-    old_paths+=("$file")
-    new_paths+=("$new_path")
+    source_paths+=("$selected_path")
+    target_paths+=("$target_path")
   done
 
   # Los destinos se validan todos antes de mover el primero: si uno choca, no
@@ -64,13 +64,13 @@ cmd change_name %{{
     summary="Nada hecho, ${#problems} con problema, primero ${problems[1]}"
   else
     renamed=0
-    for ((i = 1; i <= ${#old_paths}; i++)); do
+    for ((i = 1; i <= ${#source_paths}; i++)); do
       # `mv -n` evita pisar; la comprobación posterior detecta el salto.
-      if mv -n -- "${old_paths[i]}" "${new_paths[i]}" \
-        && [[ ! -e ${old_paths[i]} && ! -L ${old_paths[i]} ]]; then
+      if mv -n -- "${source_paths[i]}" "${target_paths[i]}" \
+        && [[ ! -e ${source_paths[i]} && ! -L ${source_paths[i]} ]]; then
         renamed=$((renamed + 1))
       else
-        problems+=("no se pudo: ${old_paths[i]##*/}")
+        problems+=("no se pudo: ${source_paths[i]##*/}")
       fi
     done
     if (( ${#problems} )); then
@@ -83,8 +83,8 @@ cmd change_name %{{
     fi
   fi
 
-  quote="'"
-  message="${summary//\"/$quote}"
+  single_quote="'"
+  message="${summary//\"/$single_quote}"
   if (( ${#problems} )); then
     lf -remote "send $id echoerr \"$message\""
   else
