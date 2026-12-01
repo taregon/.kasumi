@@ -9,8 +9,9 @@
 cmd restore_trash ${{
   # La papelera guarda la ruta física, y `$PWD` puede quedar como la lógica
   # cuando lf entra en un enlace simbólico, así que se pide la resuelta.
-  scope="$(pwd -P)" || true
-  [[ $scope == / ]] && prefijo="/" || prefijo="$scope/"
+  scope_dir="$(pwd -P)" || true
+  # La raíz también lleva barra final, para que el filtro compare prefijos.
+  scope_prefix="${scope_dir%/}/"
 
   # Cada disco montado tiene su propia papelera y cada una guarda su índice en
   # `info/`, con la ruta original codificada en porcentaje. Se arma un índice de
@@ -21,114 +22,121 @@ cmd restore_trash ${{
   # daría filas imposibles de restaurar. Como no expone cuál es el `.trashinfo`
   # de cada fila, dos copias de la misma ruta borradas en el mismo segundo
   # comparten entrada en el índice y son indistinguibles.
-  infos=()
-  dirs=("${(@f)$(trash-list --trash-dirs 2>/dev/null || true)}")
+  info_files=()
+  trash_dirs=("${(@f)$(trash-list --trash-dirs 2>/dev/null || true)}")
   # Una salida vacía deja un elemento vacío, y `trash-list` puede no saber
   # enumerar las papeleras: en ambos casos se descarta y queda la del usuario.
-  dirs=("${(@)dirs:#}")
-  (( $#dirs )) || dirs=("${XDG_DATA_HOME:-$HOME/.local/share}/Trash")
-  for dir in "${dirs[@]}"; do
-    infos+=("$dir"/info/*.trashinfo(N))
+  trash_dirs=("${(@)trash_dirs:#}")
+  (( $#trash_dirs )) || trash_dirs=("${XDG_DATA_HOME:-$HOME/.local/share}/Trash")
+  for trash_dir in "${trash_dirs[@]}"; do
+    info_files+=("$trash_dir"/info/*.trashinfo(N))
   done
 
-  pick="$(trash-list 2>/dev/null |
-    LC_ALL=C awk -v s="$prefijo" '
-      function decodificar(texto,   hexdig, i, c, n, fuera, alto, bajo) {
-        hexdig = "0123456789abcdef"
-        fuera = ""
-        while ((i = index(texto, "%")) > 0) {
-          c = tolower(substr(texto, i + 1, 2))
-          alto = index(hexdig, substr(c, 1, 1)) - 1
-          bajo = index(hexdig, substr(c, 2, 1)) - 1
-          n = alto * 16 + bajo
-          if (length(c) == 2 && n >= 0) {
-            fuera = fuera substr(texto, 1, i - 1) sprintf("%c", n)
-            texto = substr(texto, i + 3)
+  selection="$(trash-list 2>/dev/null |
+    LC_ALL=C awk -v prefix="$scope_prefix" '
+      function decode_percent(text,   hex_digits, pos, pair, code, decoded, high, low) {
+        hex_digits = "0123456789abcdef"
+        decoded = ""
+        while ((pos = index(text, "%")) > 0) {
+          pair = tolower(substr(text, pos + 1, 2))
+          high = index(hex_digits, substr(pair, 1, 1)) - 1
+          low = index(hex_digits, substr(pair, 2, 1)) - 1
+          code = high * 16 + low
+          if (length(pair) == 2 && code >= 0) {
+            decoded = decoded substr(text, 1, pos - 1) sprintf("%c", code)
+            text = substr(text, pos + 3)
           } else {
-            fuera = fuera substr(texto, 1, i)
-            texto = substr(texto, i + 1)
+            decoded = decoded substr(text, 1, pos)
+            text = substr(text, pos + 1)
           }
         }
-        return fuera texto
+        return decoded text
       }
-      function guardar(ruta, fecha, archivo,   partes, n, nombre, base) {
-        n = split(archivo, partes, "/")
-        nombre = partes[n]
-        sub(/\.trashinfo$/, "", nombre)
-        base = archivo
-        sub(/\/info\/[^\/]+$/, "", base)
-        indice[ruta "|" fecha] = base "/files/" nombre
+      function record_entry(path, date, info_file,   parts, part_count, name, trash_dir) {
+        part_count = split(info_file, parts, "/")
+        name = parts[part_count]
+        sub(/\.trashinfo$/, "", name)
+        trash_dir = info_file
+        sub(/\/info\/[^\/]+$/, "", trash_dir)
+        files_by_key[path "|" date] = trash_dir "/files/" name
       }
       FILENAME != "-" {
         if (FNR == 1) {
-          if (previo != "") guardar(p, d, previo)
-          previo = FILENAME
-          p = ""
-          d = ""
+          if (previous_info != "") record_entry(path, date, previous_info)
+          previous_info = FILENAME
+          path = ""
+          date = ""
           # La papelera de la raíz de un volumen guarda rutas relativas a esa
           # raíz; la del usuario las guarda absolutas.
-          raiz = FILENAME
-          sub(/\/info\/[^\/]+$/, "", raiz)
-          if (raiz ~ /\/\.Trash/) sub(/\/\.Trash[^\/]*$/, "", raiz)
-          else raiz = ""
+          volume_root = FILENAME
+          sub(/\/info\/[^\/]+$/, "", volume_root)
+          if (volume_root ~ /\/\.Trash/) sub(/\/\.Trash[^\/]*$/, "", volume_root)
+          else volume_root = ""
         }
         if ($0 ~ /^Path=/) {
-          p = decodificar(substr($0, 6))
-          if (raiz != "" && substr(p, 1, 1) != "/") p = raiz "/" p
+          path = decode_percent(substr($0, 6))
+          if (volume_root != "" && substr(path, 1, 1) != "/") path = volume_root "/" path
         } else if ($0 ~ /^DeletionDate=/) {
-          d = substr($0, 14)
-          gsub(/T/, " ", d)
+          date = substr($0, 14)
+          gsub(/T/, " ", date)
         }
         next
       }
-      {
-        # La fecha no lleva espacios y le sigue la ruta, así que el corte no
-        # depende de que la fecha conserve un ancho fijo.
-        if (!match($0, /^[0-9-]+ [0-9:]+ /)) next
-        fecha = substr($0, 1, RLENGTH - 1)
-        original = substr($0, RLENGTH + 1)
-        if (substr(original, 1, length(s)) != s) next
-        relativa = substr(original, length(s) + 1)
-        # El tabulador separa el campo oculto, así que no puede quedar en el
-        # nombre visible.
-        gsub(/\t/, " ", relativa)
-        clave = original "|" fecha
-        print fecha " " relativa "\t" (clave in indice ? indice[clave] : "")
+      # El índice se completa en END, porque el último `.trashinfo` solo se
+      # registra ahí, así que las filas de `trash-list` se guardan y se emiten
+      # después; emitirlas al leerlas dejaría sin archivo a ese último registro.
+      { list_lines[++list_line_total] = $0 }
+      END {
+        if (previous_info != "") record_entry(path, date, previous_info)
+        for (list_line_index = 1; list_line_index <= list_line_total; list_line_index++) {
+          line = list_lines[list_line_index]
+          # La fecha no lleva espacios y le sigue la ruta, así que el corte no
+          # depende de que la fecha conserve un ancho fijo.
+          if (!match(line, /^[0-9-]+ [0-9:]+ /)) continue
+          key_date = substr(line, 1, RLENGTH - 1)
+          original_path = substr(line, RLENGTH + 1)
+          if (substr(original_path, 1, length(prefix)) != prefix) continue
+          relative_path = substr(original_path, length(prefix) + 1)
+          # El tabulador separa el campo oculto, así que no puede quedar en el
+          # nombre visible.
+          gsub(/\t/, " ", relative_path)
+          key = original_path "|" key_date
+          print key_date " " relative_path "\t" (key in files_by_key ? files_by_key[key] : "")
+        }
       }
-      END { if (previo != "") guardar(p, d, previo) }
-    ' "${infos[@]}" - |
+    ' "${info_files[@]}" - |
     sort -r |
     fzf --reverse --delimiter='\t' --with-nth=1 \
-      --header="  Restaurar desde $scope" \
+      --header="  Restaurar desde $scope_dir" \
       --preview="$HOME/.config/lf/lfpreview_trash {2..}" \
-      --preview-window='right:55%')" || pick=""
+      --preview-window='right:55%')" || selection=""
 
-  if [[ -z $pick ]]; then
-    lf -remote "send $id echo 'Nada elegido; la papelera de $scope queda igual'"
+  if [[ -z $selection ]]; then
+    lf -remote "send $id echo 'Nada elegido; la papelera de $scope_dir queda igual'"
   else
     # El nombre visible no lleva tabuladores, así que el primero separa el campo
     # oculto.
-    trashed="${pick#*$'\t'}"
+    trashed_path="${selection#*$'\t'}"
 
     # La copia vive en `files/`, junto a su `.trashinfo` y con el mismo nombre.
-    nombre="${trashed##*/}"
-    carpeta="${trashed%/*}"
-    info="${carpeta%files}info/$nombre.trashinfo"
+    entry_name="${trashed_path##*/}"
+    files_dir="${trashed_path%/*}"
+    info_path="${files_dir%files}info/$entry_name.trashinfo"
 
     # La ruta se toma del `.trashinfo`, que la guarda completa, codificada en
     # porcentaje: el nombre visible cambió sus tabuladores por espacios y no
     # sirve para reconstruirla. `printf` decodifica si cada `%` se vuelve `\x`,
     # y las barras invertidas se duplican para que las devuelva literales; el
     # `%` va escapado en el patrón porque sin escapar no reemplaza nada.
-    codificada="$(sed -n 's/^Path=//p' "$info" 2>/dev/null)" || true
-    codificada="${codificada//\\/\\\\}"
-    # `destino` y no `path`: en zsh esa variable está atada a PATH y el comando
-    # dejaría de existir.
-    destino="$(printf '%b' "${codificada//\%/\\x}")"
+    encoded_path="$(sed -n 's/^Path=//p' "$info_path" 2>/dev/null)" || true
+    encoded_path="${encoded_path//\\/\\\\}"
+    # `target_path` y no `path`: en zsh esa variable está atada a PATH y el
+    # comando dejaría de existir.
+    target_path="$(printf '%b' "${encoded_path//\%/\\x}")"
     # La papelera de la raíz de un volumen guarda rutas relativas a esa raíz.
-    if [[ $destino != /* ]]; then
-      raiz="${info%/info/*}"
-      [[ $raiz == */.Trash* ]] && destino="${raiz%/.Trash*}/$destino"
+    if [[ $target_path != /* ]]; then
+      volume_root="${info_path%/info/*}"
+      [[ $volume_root == */.Trash* ]] && target_path="${volume_root%/.Trash*}/$target_path"
     fi
 
     # Depende del diseño en disco de la papelera, que es lo que especifica
@@ -140,12 +148,12 @@ cmd restore_trash ${{
     # registro.
     # Sin confirmación aparte: el encabezado y la fila ya forman el destino
     # completo, y el movimiento no sobrescribe nada.
-    if [[ -z $trashed || ! -f $info || $destino != /* ]]; then
-      msg="No se pudo leer la ruta original de $nombre"
-    elif [[ -e $destino || -L $destino ]]; then
-      msg="Ya existe algo en $destino"
-    elif [[ ! -e $trashed && ! -L $trashed ]]; then
-      msg="La copia ya no está en la papelera: $trashed"
+    if [[ -z $trashed_path || ! -f $info_path || $target_path != /* ]]; then
+      message="No se pudo leer la ruta original de $entry_name"
+    elif [[ -e $target_path || -L $target_path ]]; then
+      message="Ya existe algo en $target_path"
+    elif [[ ! -e $trashed_path && ! -L $trashed_path ]]; then
+      message="La copia ya no está en la papelera: $trashed_path"
     else
       # `mv -n` no sobrescribe si algo apareció en el destino, y devuelve éxito
       # aunque se haya saltado el archivo, así que se confirma viendo que la
@@ -154,23 +162,23 @@ cmd restore_trash ${{
       # bloque sin mensaje cuando `mkdir` o `mv` fallan; el motivo se informa
       # abajo. `-T` impide que un directorio aparecido en el destino se trague
       # el archivo como si fuera su carpeta contenedora.
-      error="$({ mkdir -p "${destino:h}" &&
-        mv -nT -- "$trashed" "$destino"; } 2>&1)" || true
-      if [[ -n $error || -e $trashed || -L $trashed ]]; then
-        msg="No se pudo restaurar: ${error:-apareció algo en el destino}"
+      move_error="$({ mkdir -p "${target_path:h}" &&
+        mv -nT -- "$trashed_path" "$target_path"; } 2>&1)" || true
+      if [[ -n $move_error || -e $trashed_path || -L $trashed_path ]]; then
+        message="No se pudo restaurar: ${move_error:-apareció algo en el destino}"
       else
         # El registro se borra aparte: si falla, el archivo ya volvió y el
         # mensaje no puede decir que no se restauró.
-        if rm -f -- "$info"; then
-          msg="Restaurado: $destino"
+        if rm -f -- "$info_path"; then
+          message="Restaurado: $target_path"
         else
-          msg="Restaurado: $destino, pero quedó su registro en la papelera"
+          message="Restaurado: $target_path, pero quedó su registro en la papelera"
         fi
         lf -remote "send $id load"
       fi
     fi
     # La comilla doble se pierde al pasar por lf y se sustituye; el `;`, el `%`,
     # la comilla simple y la barra invertida llegan intactos.
-    lf -remote "send $id echo \"${msg//\"/'}\""
+    lf -remote "send $id echo \"${message//\"/'}\""
   fi
 }}
