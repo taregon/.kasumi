@@ -42,7 +42,7 @@ cmd restore_trash ${{
           high = index(hex_digits, substr(pair, 1, 1)) - 1
           low = index(hex_digits, substr(pair, 2, 1)) - 1
           code = high * 16 + low
-          if (length(pair) == 2 && code >= 0) {
+          if (length(pair) == 2 && high >= 0 && low >= 0) {
             decoded = decoded substr(text, 1, pos - 1) sprintf("%c", code)
             text = substr(text, pos + 3)
           } else {
@@ -67,11 +67,16 @@ cmd restore_trash ${{
           path = ""
           date = ""
           # La papelera de la raíz de un volumen guarda rutas relativas a esa
-          # raíz; la del usuario las guarda absolutas.
+          # raíz; la del usuario las guarda absolutas. El diseño nuevo usa
+          # `.Trash-<uid>` y el antiguo `.Trash/<uid>`; ambos se reducen a la
+          # raíz del volumen.
           volume_root = FILENAME
           sub(/\/info\/[^\/]+$/, "", volume_root)
-          if (volume_root ~ /\/\.Trash/) sub(/\/\.Trash[^\/]*$/, "", volume_root)
-          else volume_root = ""
+          if (volume_root ~ /\/\.Trash(-[^\/]*)?(\/[^\/]+)?$/) {
+            sub(/\/\.Trash(-[^\/]*)?(\/[^\/]+)?$/, "", volume_root)
+          } else {
+            volume_root = ""
+          }
         }
         if ($0 ~ /^Path=/) {
           path = decode_percent(substr($0, 6))
