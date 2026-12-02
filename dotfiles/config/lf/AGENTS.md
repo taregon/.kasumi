@@ -92,8 +92,8 @@ Fuente: `dotfiles/config/lf/`, enlazado en `~/.config/lf`.
 - Salida: `%` escribe en la statline mientras dura el comando, y el `printf` de
   una pista se ve al teclear; `$` pausa la interfaz y usa la terminal, así que
   lo tecleado no se ve
-- Statline: el `printf` de un bloque `%` sigue visible al terminar el comando;
-  lo reemplaza el siguiente mensaje o un evento que redibuje
+- Avisos: en un bloque `%`, el `printf` desaparece al terminar el comando; el
+  aviso que debe quedar se envía con `lf -remote`
 - Salida anticipada: `exit 0` dentro del bloque termina el comando, útil para
   avisar y no seguir
 - Línea de orden: el `;` también separa órdenes en la línea que se escribe en
@@ -134,10 +134,9 @@ Fuente: `dotfiles/config/lf/`, enlazado en `~/.config/lf`.
   entre comillas simples, dobles o con barra invertida; medido con `sp ace.jpg`,
   que deja `/dir/sp` y `ace.jpg` en la selección, así que no hay forma remota de
   marcar un nombre con espacios ni con tabuladores
-- Comillas del nombre: `select` conserva `"` y `'` dentro del nombre, pero el
-  espacio lo parte igual que en `toggle`
-- `cd`: acepta comillas simples, dobles con `\"` y espacios escapados, también
-  con comilla o apóstrofo en el nombre; medido con los cuatro casos
+- Comillas: `select` acepta comillas simples y dobles y conserva espacios y
+  comillas del nombre; `cd` descarta las simples y una comilla doble del nombre
+  rompe el mensaje, así que su ruta se pasa con `${(q)ruta}`
 - `cmd` propio: recibe los argumentos en `$@` con las comillas ya resueltas
 - Caracteres: el `;` y la barra invertida se marcan bien entre comillas dobles
   con `"` y `\` escapados; el apóstrofo pasa incluso sin comillas
