@@ -13,11 +13,13 @@ cmd create_txt %{{
   else
     # Si ya lo escribieron con .txt no se duplica la extensión.
     [[ ${name:l} == *.txt ]] || name="$name.txt"
-    if touch -- "$name"; then
+    if [[ -e $name || -L $name ]]; then
+      lf -remote "send $id echo \"Ya existe: ${name//\"/'}\""
+    elif touch -- "$name"; then
       lf -remote "send $id load"
       lf -remote "send $id echo \"Archivo creado: ${name//\"/'}\""
     else
-      lf -remote "send $id echo \"No se pudo crear: ${name//\"/'}\""
+      lf -remote "send $id echoerr \"No se pudo crear: ${name//\"/'}\""
     fi
   fi
 }}

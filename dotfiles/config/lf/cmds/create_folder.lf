@@ -11,10 +11,12 @@ cmd create_folder %{{
   name="${name%%[[:space:]]#}"
   if [[ -z $name ]]; then
     lf -remote "send $id echo 'Falta el nombre de la carpeta'"
+  elif [[ -e $name || -L $name ]]; then
+    lf -remote "send $id echo \"Ya existe: ${name//\"/'}\""
   elif mkdir -p -- "$name"; then
     lf -remote "send $id load"
     lf -remote "send $id echo \"Carpeta creada: ${name//\"/'}\""
   else
-    lf -remote "send $id echo \"No se pudo crear: ${name//\"/'}\""
+    lf -remote "send $id echoerr \"No se pudo crear: ${name//\"/'}\""
   fi
 }}

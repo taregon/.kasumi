@@ -2,17 +2,22 @@
 # Pone como fondo la imagen seleccionada con el demonio awww, el mismo que rota
 # los fondos desde sway. El cambio es temporal a propósito: el rotador
 # system-wallpaper sustituye la imagen en su siguiente vuelta (~20 s) y nada se
-# guarda en disco, así que tras reiniciar sesión vuelve a elegir al azar. Solo se
-# acepta un archivo de tipo imagen.
+# guarda en disco, así que tras reiniciar sesión vuelve a elegir al azar. Solo
+# se acepta un archivo de tipo imagen.
 
 cmd set_wallpaper %{{
   target="$f"
-  mime="$(file -Lb --mime-type -- "$target" 2>/dev/null)"
-  if [[ ${mime%%/*} != image ]]; then
+  # Un fallo de file deja la variable vacía; se distingue de un tipo que no es
+  # imagen para no acusar al archivo de no serlo.
+  if ! mime="$(file -Lb --mime-type -- "$target" 2>/dev/null)" ||
+    [[ -z $mime ]]; then
+    lf -remote "send $id echoerr \"No se pudo leer el tipo: ${target##*/}\""
+  elif [[ ${mime%%/*} != image ]]; then
     lf -remote "send $id echo 'Eso no es una imagen'"
-  elif awww img --transition-type fade --transition-duration 1 -- "$target" 2>/dev/null; then
-    imagen="${target##*/}"
-    lf -remote "send $id echo \"Fondo puesto: ${imagen//\"/'}\""
+  elif awww img --transition-type fade --transition-duration 1 \
+    -- "$target" 2>/dev/null; then
+    image_name="${target##*/}"
+    lf -remote "send $id echo \"Fondo puesto: ${image_name//\"/'}\""
   else
     lf -remote "send $id echoerr No se pudo cambiar el fondo"
   fi
