@@ -192,6 +192,10 @@ def toe(x):
 
 # Oklab cartesiano con a/b escalados x2 (dEOK2, Ottosson); la ligereza pasa
 # por toe (dEOKr2). El dE es la distancia euclidea en este espacio.
+# Implementacion paralela a _kzpalette-nearest (zsh): si cambias toe/K1/K2/K3
+# o el escalado x2 de a/b, sincroniza ambos. Aqui no se delega al helper
+# porque el muestreo de la rejilla necesita cada distancia, no solo el indice
+# del mas cercano.
 def to_lab(l, c, h):
     rad = math.radians(h)
     return toe(l), 2 * c * math.cos(rad), 2 * c * math.sin(rad)

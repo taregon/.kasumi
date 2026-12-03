@@ -262,7 +262,11 @@ fi
 
 if [[ "$lview" == 'block' ]]; then
     # dEOKr2 identifica el paso mas cercano al base. Ante empate exacto gana
-    # el primero en el orden de la rampa.
+    # el primero en el orden de la rampa. El autoload perezoso cubre shells
+    # abiertas antes de que existiera el helper.
+    if ! whence -w _kzpalette-nearest > /dev/null 2>&1; then
+        autoload -Uz _kzpalette-nearest 2> /dev/null || true
+    fi
     closest="$(_kzpalette-nearest "$base" "${hexes[@]}")" || {
         printf '%s>>FAIL no se pudo identificar el color mas cercano al base.%s\n' "$C_RED" "$C_RST" >&2
         return 1

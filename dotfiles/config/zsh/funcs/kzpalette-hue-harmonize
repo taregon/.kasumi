@@ -363,7 +363,11 @@ if ((${#lchs[@]} != ${#angles[@]})); then
 fi
 
 # dEOKr2 (interno, no impreso) identifica la rotacion mas cercana al base.
-# Ante empate exacto gana la primera en el orden de angulos.
+# Ante empate exacto gana la primera en el orden de angulos. El autoload
+# perezoso cubre shells abiertas antes de que existiera el helper.
+if ! whence -w _kzpalette-nearest > /dev/null 2>&1; then
+    autoload -Uz _kzpalette-nearest 2> /dev/null || true
+fi
 closest="$(_kzpalette-nearest "$base" "${hexs[@]}")" || {
     printf '%s>>FAIL no se pudo identificar el color mas cercano al base.%s\n' "$C_RED" "$C_RST" >&2
     return 1

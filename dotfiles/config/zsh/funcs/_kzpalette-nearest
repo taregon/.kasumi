@@ -7,6 +7,10 @@
 #
 # Salida: indice 1-based del color mas cercano; ante empate gana el primero.
 # Requiere: pastel, bc (GNU). Retorno: 0 exito; 1 sin calculo; 2 uso invalido.
+#
+# Implementacion paralela en kzpalette-cluster (Python): necesita el valor de
+# cada distancia para el muestreo de la rejilla, el umbral y el orden. Si
+# cambias toe/K1/K2/K3 o el escalado x2 de a/b, sincroniza ambos.
 
 emulate -L zsh
 setopt localoptions noksharrays
