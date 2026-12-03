@@ -23,9 +23,15 @@ setopt localoptions noksharrays
 local mode='nearest' from_stdin=0
 while (($#)); do
     case "$1" in
-        --distances) mode='distances'; shift ;;
-        --oklab-stdin) from_stdin=1; shift ;;
-        --) shift; break ;;
+        --distances)
+            mode='distances'; shift
+            ;;
+        --oklab-stdin)
+            from_stdin=1; shift
+            ;;
+        --)
+            shift; break
+            ;;
         -*) return 2 ;;
         *) break ;;
     esac
@@ -33,6 +39,7 @@ done
 
 local -a candidate_colors oklab_lines
 if ((from_stdin)); then
+    (($# == 0)) || return 2
     oklab_lines=("${(@f)$(cat)}")
     ((${#oklab_lines[@]} >= 2)) || return 2
     candidate_colors=("${(@)oklab_lines[2,-1]}")
