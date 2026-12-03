@@ -29,17 +29,16 @@ if [[ "$color1" == "-h" || "$color1" == "--help" ]]; then
     printf '  :: Argumentos\n'
     printf '      <color>     Color de origen\n'
     printf '      <color2>    Color de destino\n'
-    printf '      [pasos]     Numero de pasos, entero >= 2 (defecto: 10)\n'
+    printf '      [pasos]     Entero >= 2 (defecto: 10)\n'
     printf '      [espacio]   hsl|lch|rgb|lab|oklab|all (defecto: all)\n'
     printf '      [vista]     block|set (defecto: block en terminal, set en pipe)\n'
     printf '  :: Vistas\n'
     printf '      block       Bloques con color; all compara los cinco espacios\n'
-    printf '      set         Tabla: hex; all emite una columna por espacio\n'
+    printf '      set         Tabla parseable: hex; all emite una columna por espacio\n'
     printf '                  Cabecera: >>INFO Columnas y >>INFO Espacio.\n'
     printf '  :: Notas\n'
-    printf '      Sin espacio, all interpola y compara hsl, lch, rgb, lab y oklab.\n'
-    printf '      Con un espacio explicito, ambas vistas usan solo ese espacio.\n'
-    printf '      -h, --help  Muestra esta ayuda\n'
+    printf '      all interpola y compara hsl, lch, rgb, lab y oklab; con un espacio\n'
+    printf '      explicito, ambas vistas usan solo ese.\n'
     return 0
 fi
 
