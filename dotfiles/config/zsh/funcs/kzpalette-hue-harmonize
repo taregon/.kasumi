@@ -138,6 +138,8 @@ for _arg in "$@"; do
 done
 local base="${_pos[1]:-}"
 local detail="${_pos[2]:-base}"
+local -r NAME_HELPER='_kzcolor-color-name'
+local -r NEAREST_HELPER='_kzpalette-nearest'
 local angles=(
     # -180° y 180° son equivalentes (mismo color resultante);
     # se incluyen ambos para cubrir la notación simétrica.
@@ -177,7 +179,7 @@ if [[ "$base" == "-h" || "$base" == "--help" ]]; then
     printf '      -180 y 180 producen el mismo color; se incluyen ambos por notacion.\n'
     printf '      score_oklab = 100*(0.6*L + 0.4*C) en OkLab; indice interno.\n'
     printf '      Pts = score_oklab redondeado a 2 decimales; aparece solo en base.\n'
-    printf '      full y data usan _kzpalette-nearest; sin el, full degrada\n'
+    printf '      full y data usan %s; sin el, full degrada\n' "$NEAREST_HELPER"
     printf '      (>>WARN, se omite de_okr2) y data falla (no hay dato).\n'
     printf '      de_okr2 es la distancia perceptual al base (toe(L), a/b x2,\n'
     printf '      CSS Color 4 seccion 20.5), medida sobre el hex generado.\n'
@@ -224,7 +226,7 @@ esac
 
 # pastel rotate exige una llamada por angulo, pero format acepta varios
 # colores: se agrupan las conversiones en pocos procesos y el score se
-# calcula en un unico bc. dEOKr2 lo resuelve _kzpalette-nearest.
+# calcula en un unico bc. dEOKr2 lo resuelve el helper centralizado.
 local i lab degrees pct sv base_hex name_suffix de_disp marker
 local hsl hsl_base hsl_note h_col rot_col de_col
 local -a hslb hslv cols hexs hsls oklabs scores pcts rows xyz fields
@@ -249,11 +251,11 @@ fi
 # que una cantidad distinta desalinearia los nombres.
 color_names=()
 if ((show_names)); then
-    if ! whence -w _kzcolor-color-name > /dev/null 2>&1; then
-        autoload -Uz _kzcolor-color-name 2> /dev/null || true
+    if ! whence -w "$NAME_HELPER" > /dev/null 2>&1; then
+        autoload -Uz "$NAME_HELPER" 2> /dev/null || true
     fi
     # Un helper ausente falla en la llamada; el conteo lo trata como degradacion.
-    color_names=("${(@f)$(_kzcolor-color-name "${hexs[@]}" 2> /dev/null)}")
+    color_names=("${(@f)$("$NAME_HELPER" "${hexs[@]}" 2> /dev/null)}")
     if ((${#color_names[@]} != ${#hexs[@]})); then
         color_names=()
         show_names=0
@@ -262,7 +264,7 @@ if ((show_names)); then
 fi
 
 # oklab: representacion cartesiana (L, a, b) de cada hex para el score.
-# El dEOKr2 al base se delega en _kzpalette-nearest, unico punto de calculo.
+# El dEOKr2 al base se delega en el helper, unico punto de calculo.
 oklabs=("${(@f)$(pastel format oklab "${hexs[@]}")}")
 if ((${#oklabs[@]} != ${#angles[@]})); then
     printf '%s>>FAIL no se pudieron leer las coordenadas de los colores.%s\n' "$C_RED" "$C_RST" >&2
@@ -307,24 +309,26 @@ for i in {1..$#rows}; do
     pcts+=("${fields[2]}")
 done
 
-# dEOKr2: calculo unico en _kzpalette-nearest, y solo donde se usa. La vista
+# dEOKr2: calculo unico en el helper, y solo donde se usa. La vista
 # base no imprime de_okr2, asi que no depende del helper: sigue saliendo en
 # cron, scripts y zsh -f con fpath sin funcs.
-local de_state='ok'   # ok | ausente | fallo
+local de_state='ok' # ok | ausente | fallo
 if [[ "$detail" == 'full' || "$detail" == 'data' ]]; then
     # 'autoload +X' carga el helper sin ejecutarlo: si el archivo no esta en
     # fpath el stub queda sin resolver y functions_source vacio. Eso separa
     # 'ausente' de un fallo real de calculo; el whence solo no lo distingue.
-    autoload +X -Uz _kzpalette-nearest 2> /dev/null || true
-    if [[ -z "${functions_source[_kzpalette-nearest]:-}" ]]; then
+    # shfmt reescribe el subindice literal como aritmetica y parte el guion;
+    # la constante centralizada mantiene el nombre intacto tras formatear.
+    autoload +X -Uz "$NEAREST_HELPER" 2> /dev/null || true
+    if [[ -z "${functions_source[$NEAREST_HELPER]:-}" ]]; then
         de_state='ausente'
     else
-        distances=("${(@f)$(_kzpalette-nearest --distances "$base" "${hexs[@]}" 2> /dev/null)}")
+        distances=("${(@f)$("$NEAREST_HELPER" --distances "$base" "${hexs[@]}" 2> /dev/null)}")
         ((${#distances[@]} == ${#hexs[@]})) || de_state='fallo'
     fi
     local de_hint
     if [[ "$de_state" == 'ausente' ]]; then
-        de_hint='helper _kzpalette-nearest no disponible'
+        de_hint="helper $NEAREST_HELPER no disponible"
     else
         de_hint='no se pudo calcular dEOKr2'
     fi
