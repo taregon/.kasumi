@@ -143,6 +143,7 @@ local angles=(
     # -180° y 180° son equivalentes (mismo color resultante);
     # se incluyen ambos para cubrir la notación simétrica.
     -180 -165 -150 -137.508 -135 -120 -105 -90 -75 -68.754 -60 -45 -30 -22.5 -15 -10 -7.5 -5 -2.5
+    0
     2.5 5 7.5 10 15 22.5 30 45 60 68.754 75 90 105 120 135 137.508 150 165 180
 )
 
@@ -164,7 +165,7 @@ if [[ "$base" == "-h" || "$base" == "--help" ]]; then
     printf '      [--names]  Muestra el nombre de color.pizza (instancia local) por color.\n'
     printf '  :: Detalle\n'
     printf '      base       Pts y muestra cromatica\n'
-    printf '      full       L, C y angulo de rotacion\n'
+    printf '      full       H y angulo; S/L en cabecera (solo block)\n'
     printf '  :: Vistas\n'
     printf '      block      Muestra coloreada por armonia (defecto en terminal)\n'
     printf '      set        Tabla para consumo agentico\n'
@@ -174,10 +175,15 @@ if [[ "$base" == "-h" || "$base" == "--help" ]]; then
     printf '                 base omite rotate_deg; full lo agrega.\n'
     printf '  :: Notas\n'
     printf '      Rota solo el matiz en HSL; luminosidad y croma perceptuales\n'
-    printf '      no se conservan. Angulos: -180..180 en 38 pasos.\n'
-    printf '      En full, L y C se miden del hex generado, no son valores HSL.\n'
+    printf '      no se conservan. Angulos: -180..180 en %s pasos.\n' "${#angles[@]}"
+    printf '      En full, H se mide del hex generado; S y L van una vez en\n'
+    printf '      cabecera porque son constantes: solo se rota el matiz.\n'
+    printf '      H en grados; S y L en %% (la unidad viene en el valor).\n'
+    printf '      H es absoluto: H = (H_base + RotateHSL) mod 360; RotateHSL es\n'
+    printf '      el delta de entrada, por eso -180 y 180 caen en el mismo H.\n'
+    printf '      La cuantizacion a 8 bits del hex puede mover H hasta 1 grado.\n'
     printf '      Pts = 100*(0.6*L + 0.4*C) en OkLab; indice interno.\n'
-    printf '      [*] en block marca el color mas cercano al base por dEOKr2 (sin umbral).\n'
+    printf '      [*] en base block marca la rotacion 0, que es el color base.\n'
     return 0
 fi
 
@@ -236,8 +242,9 @@ esac
 # pastel rotate exige una llamada por angulo, pero format acepta varios
 # colores: se agrupan las conversiones en pocos procesos y el score se
 # calcula en un unico bc.
-local i lab degrees color oklab_score_pct sv base_hex closest marker lch name_suffix
-local -a cols hexs lchs oklabs scores pcts rows xyz fields lchv
+local i lab degrees color oklab_score_pct sv base_hex marker lch name_suffix
+local hslv hsl_base hsl_note h_col rot_col
+local -a cols hexs hsls oklabs scores pcts rows xyz fields hslb
 for degrees in "${angles[@]}"; do
     cols+=("$(pastel rotate -- "$degrees" "$base")")
 done
@@ -265,10 +272,9 @@ if ((show_names)); then
     fi
 fi
 
-# Representaciones del color en espacios perceptuales:
-# - oklch: representación polar (L = luminosidad, C = croma, h = matiz)
-# - oklab: representación cartesiana (L, a, b) para el score y el marcador
-# La distancia dEOKr2 al base la resuelve _kzpalette-nearest.
+# Representaciones del color:
+# - oklab: representación cartesiana (L, a, b) para el score
+# - hsl: coordenadas HSL del hex generado, lo que describe la rotación
 oklabs=("${(@f)$(pastel format oklab "${hexs[@]}")}")
 if ((${#oklabs[@]} != ${#angles[@]})); then
     printf '%s>>FAIL no se pudieron leer las coordenadas de los colores.%s\n' "$C_RED" "$C_RST" >&2
@@ -355,48 +361,59 @@ if [[ "$lview" == 'set' ]]; then
     return 0
 fi
 
-# Solo block muestra la representacion polar completa.
-lchs=("${(@f)$(pastel format oklch "${hexs[@]}")}")
-if ((${#lchs[@]} != ${#angles[@]})); then
-    printf '%s>>FAIL no se pudo leer OkLCh de los colores.%s\n' "$C_RED" "$C_RST" >&2
+# Solo block muestra las coordenadas HSL del hex generado (H, S, L).
+hsls=("${(@f)$(pastel format hsl "${hexs[@]}")}")
+if ((${#hsls[@]} != ${#angles[@]})); then
+    printf '%s>>FAIL no se pudo leer HSL de los colores.%s\n' "$C_RED" "$C_RST" >&2
     return 1
 fi
 
-# dEOKr2 (interno, no impreso) identifica la rotacion mas cercana al base.
-# Ante empate exacto gana la primera en el orden de angulos. El autoload
-# perezoso cubre shells abiertas antes de que existiera el helper.
-if ! whence -w _kzpalette-nearest > /dev/null 2>&1; then
-    autoload -Uz _kzpalette-nearest 2> /dev/null || true
-fi
-closest="$(_kzpalette-nearest "$base" "${hexs[@]}")" || {
-    printf '%s>>FAIL no se pudo identificar el color mas cercano al base.%s\n' "$C_RED" "$C_RST" >&2
-    return 1
-}
+# El marcador [*] solo vive en la vista base: ahi las filas no muestran H, asi
+# que la fila del base no es identificable sin el. En full el angulo ya lo
+# delata (RotateHSL: 0°), por lo que el marcador seria redundante. No necesita
+# dEOKr2 ni _kzpalette-nearest: la rotacion 0 es la identidad.
 
 # Pts solo existe en la vista por defecto; full muestra las metricas
-# desglosadas.
+# desglosadas. En block, S y L son invariantes bajo la rotacion HSL (solo se
+# gira el matiz), asi que van una vez en cabecera en lugar de por fila.
 if [[ "$detail" == 'base' ]]; then
     printf '>>INFO Pts: 0-100; mas alto = color mas claro y vivo.\n'
+else
+    hsl_base="${hsls[1]}"
+    hsl_base="${hsl_base#'hsl('}"
+    hsl_base="${hsl_base%')'}"
+    hsl_base="${hsl_base//, / }"
+    hslb=(${=hsl_base})
+    hsl_note=''
+    [[ "${hslb[2]}" == 0.0% ]] && hsl_note='; acromatico: H no gira'
+    printf '>>INFO HSL: S %s L %s (constantes en las %s rotaciones%s)\n' \
+        "${hslb[2]}" "${hslb[3]}" "${#angles[@]}" "$hsl_note"
 fi
 
 for i in {1..$#hexs}; do
     color="${hexs[i]}"
     degrees="${angles[i]}"
     oklab_score_pct="${pcts[i]}"
-    lch="${lchs[i]}"
-    lch="${lch#'OkLCh('}"
-    lch="${lch%')'}"
-    lch="${lch//, / }"
-    lchv=(${=lch})
+    hsl="${hsls[i]}"
+    hsl="${hsl#'hsl('}"
+    hsl="${hsl%')'}"
+    # pastel ya emite el signo % de S y L: se conserva en lugar de añadirlo
+    # (${hsl//%/} no sustituye nada en zsh y duplicaria la unidad).
+    hsl="${hsl//, / }"
+    hslv=(${=hsl})
     marker=''
-    ((i == closest)) && marker=' [*]'
+    [[ "$detail" == 'base' && "$degrees" == '0' ]] && marker=' [*]'
+    # Columnas de ancho fijo: H ocupa 1-3 digitos y RotateHSL 2-9 chars, asi
+    # que sin pad el separador '· nombre' y el marcador derivan entre filas.
+    printf -v h_col '%4s' "${hslv[1]}°"
+    printf -v rot_col '%9s' "${degrees}°"
     if ((show_names)); then
         name_suffix=''
-        [[ -n "${color_names[i]:-}" ]] && name_suffix=" ── ${color_names[i]}"
+        [[ -n "${color_names[i]:-}" ]] && name_suffix=" · ${color_names[i]}"
         case "$detail" in
             full)
                 pastel paint "$color" \
-                    "$color ◖████◗ ─ L: ${lchv[1]} ─ C: ${lchv[2]} ─ RotateHSL: ${degrees}°${name_suffix}${marker}"
+                    "$color ◖████◗ H: ${h_col} RotateHSL: ${rot_col}${name_suffix}${marker}"
                 ;;
             base)
                 pastel paint "$color" \
@@ -407,7 +424,7 @@ for i in {1..$#hexs}; do
         case "$detail" in
             full)
                 pastel paint "$color" \
-                    "$color ◖████◗ ─ L: ${lchv[1]} ─ C: ${lchv[2]} ─ RotateHSL: ${degrees}°${marker}"
+                    "$color ◖████◗ H: ${h_col} RotateHSL: ${rot_col}${marker}"
                 ;;
             base)
                 pastel paint "$color" \
