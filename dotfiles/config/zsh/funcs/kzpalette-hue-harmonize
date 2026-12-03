@@ -169,24 +169,23 @@ if [[ "$base" == "-h" || "$base" == "--help" ]]; then
     printf '      [--names]  Muestra el nombre de color.pizza (instancia local) por color.\n'
     printf '  :: Detalles\n'
     printf '      base       Muestra coloreada con Pts; [*] marca la rotacion 0.\n'
-    printf '      full       Muestra coloreada con H, angulo y dEOKr2 al base.\n'
-    printf '      data       Tabla parseable para consumo agentico; unico\n'
-    printf '                 destino con todos los valores centralizados.\n'
-    printf '                 Columnas: hex score_oklab rotate_deg de_okr2 [name].\n'
-    printf '                 hex #rrggbb; score_oklab y de_okr2 4 decimales;\n'
-    printf '                 rotate_deg hasta 3 decimales; name va al final y\n'
-    printf '                 puede tener espacios (es el resto de la linea).\n'
-    printf '      base/full  Vista humana; NO parsear (llevan swatch y [*]).\n'
+    printf '      full       Muestra coloreada con H, angulo y dEOKr2 bajo JND.\n'
+    printf '      data       Tabla parseable para consumo agentico.\n'
+    printf '                 Columnas: hex score_oklab rotate_deg [name].\n'
+    printf '                 hex #rrggbb; score_oklab 4 decimales; rotate_deg\n'
+    printf '                 hasta 3 decimales; name va al final y puede tener\n'
+    printf '                 espacios (es el resto de la linea).\n'
+    printf '      base/full  Vista humana; NO parsear (swatch; [*] solo en base).\n'
     printf '  :: Notas\n'
     printf '      Rota solo el matiz en HSL; luminosidad y croma perceptuales\n'
     printf '      no se conservan. Angulos: -180..180 en %s pasos.\n' "${#angles[@]}"
     printf '      -180 y 180 producen el mismo color; se incluyen ambos por notacion.\n'
-    printf '      score_oklab = 100*(0.6*L + 0.4*C) en OkLab; indice interno.\n'
-    printf '      Pts = score_oklab redondeado a 2 decimales; aparece solo en base.\n'
-    printf '      full y data usan %s; sin el, full degrada\n' "$NEAREST_HELPER"
-    printf '      (>>WARN, se omite de_okr2) y data falla (no hay dato).\n'
-    printf '      de_okr2 es la distancia perceptual al base (toe(L), a/b x2,\n'
-    printf '      CSS Color 4 seccion 20.5), medida sobre el hex generado.\n'
+    printf '      score_oklab = 0.6*L + 0.4*C en OkLab (0-1); indice interno.\n'
+    printf '      Pts = 100*score_oklab truncado a 2 decimales; solo en base.\n'
+    printf '      full usa %s para dEOKr2; sin el, degrada\n' "$NEAREST_HELPER"
+    printf '      (>>WARN, se omite la columna). data no incluye dEOKr2.\n'
+    printf '      En full, dEOKr2 se imprime solo bajo JND 0.02 (CSS Color 4\n'
+    printf '      seccion 20.5): toe(L), a/b x2, medido sobre el hex generado.\n'
     printf '      La fila 0 sale de rotate 0; puede diferir del base en 1 LSB\n'
     printf '      por la cuantizacion a 8 bits. dEOKr2 lo refleja.\n'
     return 0
@@ -316,11 +315,11 @@ for i in {1..$#rows}; do
     pcts+=("${fields[2]}")
 done
 
-# dEOKr2: calculo unico en el helper, y solo donde se usa. La vista
-# base no imprime de_okr2, asi que no depende del helper: sigue saliendo en
-# cron, scripts y zsh -f con fpath sin funcs.
+# dEOKr2: calculo unico en el helper, y solo en full. base y data no imprimen
+# de_okr2, asi que no dependen del helper: siguen saliendo en cron, scripts y
+# zsh -f con fpath sin funcs.
 local de_state='ok' # ok | ausente | fallo
-if [[ "$detail" == 'full' || "$detail" == 'data' ]]; then
+if [[ "$detail" == 'full' ]]; then
     # 'autoload +X' carga el helper sin ejecutarlo: si el archivo no esta en
     # fpath el stub queda sin resolver y functions_source vacio. Eso separa
     # 'ausente' de un fallo real de calculo; el whence solo no lo distingue.
@@ -342,28 +341,20 @@ if [[ "$detail" == 'full' || "$detail" == 'data' ]]; then
         de_hint='no se pudo calcular dEOKr2'
     fi
     if [[ "$de_state" != 'ok' ]]; then
-        if [[ "$detail" == 'data' ]]; then
-            # data es el unico destino de todos los valores: sin de_okr2 no hay
-            # artefacto, y un dato de relleno seria peor que no emitir nada.
-            printf '%s>>FAIL %s; sin de_okr2 no hay dato.%s\n' "$C_RED" "$de_hint" "$C_RST" >&2
-            printf '   Pon las funcs en fpath (autoload -Uz de .zshrc) y reintenta.\n' >&2
-            return 1
-        fi
         # full degrada como --names: se omite la columna, no la tabla.
         printf '%s>>WARN %s; se omite de_okr2.%s\n' "$C_YEL" "$de_hint" "$C_RST" >&2
     fi
 fi
 
 if [[ "$detail" == 'data' ]]; then
-    printf '>>INFO Columnas: hex score_oklab rotate_deg de_okr2%s\n' \
+    printf '>>INFO Columnas: hex score_oklab rotate_deg%s\n' \
         "$([[ $show_names -eq 1 ]] && printf ' name')"
     printf '>>INFO Base: %s\n' "$base_hex"
     printf '>>INFO Rotaciones: %s\n' "${#angles[@]}"
     for i in {1..$#hexs}; do
         sv="${scores[i]}"
         [[ "$sv" == .* ]] && sv="0$sv"
-        printf -v de_disp '%.4f' "${distances[i]}"
-        row_fields=("${hexs[i]}" "$sv" "${angles[i]}" "$de_disp")
+        row_fields=("${hexs[i]}" "$sv" "${angles[i]}")
         ((show_names)) && [[ -n "${color_names[i]:-}" ]] && row_fields+=("${color_names[i]}")
         printf '%s\n' "${(j: :)row_fields}"
     done
@@ -381,7 +372,7 @@ fi
 # comparar sin coma flotante. Se calcula una vez, no por fila.
 local de_limit_raw
 printf -v de_limit_raw '%.4f' "$DE_JND"
-de_limit=$(( 10#${de_limit_raw//./} ))
+de_limit=$((10#${de_limit_raw//./}))
 if [[ "$detail" == 'base' ]]; then
     printf '>>INFO Pts: 0-100; mas alto = color mas claro y vivo.\n'
 else
@@ -422,7 +413,7 @@ for i in {1..$#hexs}; do
     de_disp=''
     if [[ "$de_state" == 'ok' && "$de_acrom" == 0 ]]; then
         printf -v de_raw '%.4f' "${distances[i]}"
-        de_key=$(( 10#${de_raw//./} ))
+        de_key=$((10#${de_raw//./}))
         ((de_key < de_limit)) && de_disp="$de_raw"
     fi
     printf -v de_col '%6s' "$de_disp"
