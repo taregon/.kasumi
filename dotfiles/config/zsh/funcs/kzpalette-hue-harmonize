@@ -164,7 +164,7 @@ if [[ "$base" == "-h" || "$base" == "--help" ]]; then
     printf '      [--names]  Muestra el nombre de color.pizza (instancia local) por color.\n'
     printf '  :: Detalle\n'
     printf '      base       Pts y muestra cromatica\n'
-    printf '      full       L, C, dEOKr2 y angulo de rotacion\n'
+    printf '      full       L, C y angulo de rotacion\n'
     printf '  :: Vistas\n'
     printf '      block      Muestra coloreada por armonia (defecto en terminal)\n'
     printf '      set        Tabla para consumo agentico\n'
@@ -236,8 +236,8 @@ esac
 # pastel rotate exige una llamada por angulo, pero format acepta varios
 # colores: se agrupan las conversiones en pocos procesos y el score se
 # calcula en un unico bc.
-local i lab degrees color oklab_score_pct sv base_hex closest marker lch de_disp name_suffix
-local -a cols hexs lchs oklabs scores pcts des rows xyz fields base_xyz lchv
+local i lab degrees color oklab_score_pct sv base_hex closest marker lch name_suffix
+local -a cols hexs lchs oklabs scores pcts rows xyz fields lchv
 for degrees in "${angles[@]}"; do
     cols+=("$(pastel rotate -- "$degrees" "$base")")
 done
@@ -267,10 +267,10 @@ fi
 
 # Representaciones del color en espacios perceptuales:
 # - oklch: representación polar (L = luminosidad, C = croma, h = matiz)
-# - oklab: representación cartesiana (L, a, b) para análisis y cálculos
-# El base va primero para calcular dEOKr2 contra cada rotación.
-oklabs=("${(@f)$(pastel format oklab "$base" "${hexs[@]}")}")
-if ((${#oklabs[@]} != ${#angles[@]} + 1)); then
+# - oklab: representación cartesiana (L, a, b) para el score y el marcador
+# La distancia dEOKr2 al base la resuelve _kzpalette-nearest.
+oklabs=("${(@f)$(pastel format oklab "${hexs[@]}")}")
+if ((${#oklabs[@]} != ${#angles[@]})); then
     printf '%s>>FAIL no se pudieron leer las coordenadas de los colores.%s\n' "$C_RED" "$C_RST" >&2
     return 1
 fi
@@ -290,30 +290,17 @@ fi
 #   El resultado es una medida de “intensidad visual percibida”,
 #   útil para comparar colores dentro de paletas y evaluar
 #   estabilidad en transformaciones de hue.
-#
-# dEOKr2 mide la distancia perceptual al base:
-#   toe(L) y a/b escalados x2; distancia euclídea en ese espacio.
-#   Sin umbral: el marcador es el mínimo de las rotaciones
-#   (CSS Color 4, fx-deltae).
-lab="${oklabs[1]}"
-lab="${lab#'OkLab('}"
-lab="${lab%')'}"
-lab="${lab//, / }"
-base_xyz=(${=lab})
-# bc solo admite variables de una letra: u/v/w base, b/d/f color,
-# g/i/h base transformada, n/o/r color transformado, z distancia.
-local bc_in="scale=10;k=0.206;m=0.03;q=(1+k)/(1+m);"
-bc_in+="u=${base_xyz[1]};v=${base_xyz[2]};w=${base_xyz[3]};"
-bc_in+="g=0.5*(q*u-k+sqrt((q*u-k)^2+4*m*q*u));i=2*v;h=2*w;"
+# bc solo admite variables de una letra: b/d/f color.
+local bc_in="scale=10;"
 for i in {1..$#angles}; do
-    lab="${oklabs[i + 1]}"
+    lab="${oklabs[i]}"
     lab="${lab#'OkLab('}"
     lab="${lab%')'}"
     lab="${lab//, / }"
     xyz=(${=lab})
     # Reproduce el calculo original: score truncado a 4 decimales y Pts a 2,
     # con el score ya truncado como entrada de Pts.
-    bc_in+="scale=10;b=${xyz[1]};d=${xyz[2]};f=${xyz[3]};x=(0.6*b)+(0.4*sqrt((d*d)+(f*f)));scale=4;s=x/1;scale=4;p=s*100;scale=2;p=p/1;scale=10;n=0.5*(q*b-k+sqrt((q*b-k)^2+4*m*q*b));o=2*d;r=2*f;z=sqrt((n-g)^2+(o-i)^2+(r-h)^2);print s,\" \",p,\" \",z,\"\n\";"
+    bc_in+="scale=10;b=${xyz[1]};d=${xyz[2]};f=${xyz[3]};x=(0.6*b)+(0.4*sqrt((d*d)+(f*f)));scale=4;s=x/1;scale=4;p=s*100;scale=2;p=p/1;print s,\" \",p,\"\n\";"
 done
 rows=("${(@f)$(print -r -- "$bc_in" | bc -l)}")
 if ((${#rows[@]} != ${#angles[@]})); then
@@ -324,7 +311,6 @@ for i in {1..$#rows}; do
     fields=(${=rows[i]})
     scores+=("${fields[1]}")
     pcts+=("${fields[2]}")
-    des+=("${fields[3]}")
 done
 
 # set: base expone score_oklab; full agrega rotate_deg. El score se normaliza
@@ -376,13 +362,12 @@ if ((${#lchs[@]} != ${#angles[@]})); then
     return 1
 fi
 
-# El minimo dEOKr2 identifica la rotacion mas cercana al base. Ante empate
-# exacto gana el primero en el orden de angulos (comparacion estricta).
-closest="$(printf '%s\n' "${des[@]}" | awk 'NR == 1 || $1 < min { min = $1; idx = NR } END { print idx }')"
-if [[ -z "$closest" ]]; then
+# dEOKr2 (interno, no impreso) identifica la rotacion mas cercana al base.
+# Ante empate exacto gana la primera en el orden de angulos.
+closest="$(_kzpalette-nearest "$base" "${hexs[@]}")" || {
     printf '%s>>FAIL no se pudo identificar el color mas cercano al base.%s\n' "$C_RED" "$C_RST" >&2
     return 1
-fi
+}
 
 # Pts solo existe en la vista por defecto; full muestra las metricas
 # desglosadas.
@@ -399,17 +384,15 @@ for i in {1..$#hexs}; do
     lch="${lch%')'}"
     lch="${lch//, / }"
     lchv=(${=lch})
-    printf -v de_disp '%.4f' "${des[i]}"
     marker=''
     ((i == closest)) && marker=' [*]'
-
     if ((show_names)); then
         name_suffix=''
         [[ -n "${color_names[i]:-}" ]] && name_suffix=" ── ${color_names[i]}"
         case "$detail" in
             full)
                 pastel paint "$color" \
-                    "$color ◖████◗ ─ L: ${lchv[1]} ─ C: ${lchv[2]} ─ dEOKr2: $de_disp ─ RotateHSL: ${degrees}°${name_suffix}${marker}"
+                    "$color ◖████◗ ─ L: ${lchv[1]} ─ C: ${lchv[2]} ─ RotateHSL: ${degrees}°${name_suffix}${marker}"
                 ;;
             base)
                 pastel paint "$color" \
@@ -420,7 +403,7 @@ for i in {1..$#hexs}; do
         case "$detail" in
             full)
                 pastel paint "$color" \
-                    "$color ◖████◗ ─ L: ${lchv[1]} ─ C: ${lchv[2]} ─ dEOKr2: $de_disp ─ RotateHSL: ${degrees}°${marker}"
+                    "$color ◖████◗ ─ L: ${lchv[1]} ─ C: ${lchv[2]} ─ RotateHSL: ${degrees}°${marker}"
                 ;;
             base)
                 pastel paint "$color" \

@@ -1,0 +1,64 @@
+# vim: filetype=zsh
+# Helper interno de kzpalette: identifica el color mas cercano a uno base
+# por dEOKr2 (CSS Color 4, seccion 20.5). La ligereza pasa por toe y las
+# componentes a/b se escalan x2; la distancia es euclidea en ese espacio.
+#
+# Uso: _kzpalette-nearest <base> <color>...
+#
+# Salida: indice 1-based del color mas cercano; ante empate gana el primero.
+# Requiere: pastel, bc (GNU). Retorno: 0 exito; 1 sin calculo; 2 uso invalido.
+
+emulate -L zsh
+setopt localoptions noksharrays
+
+(($# >= 2)) || return 2
+
+local base_color="$1"
+shift
+local -a candidate_colors=("$@")
+
+if ! command -v pastel > /dev/null 2>&1 || ! command -v bc > /dev/null 2>&1; then
+    return 1
+fi
+
+local -a oklab_lines=("${(@f)$(pastel format oklab "$base_color" "${candidate_colors[@]}" 2> /dev/null)}")
+((${#oklab_lines[@]} == ${#candidate_colors[@]} + 1)) || return 1
+
+# pastel emite 'OkLab(L a b)'; se separan las tres componentes.
+local oklab_line
+local -a base_oklab candidate_oklab
+oklab_line="${oklab_lines[1]}"
+oklab_line="${oklab_line#'OkLab('}"
+oklab_line="${oklab_line%')'}"
+oklab_line="${oklab_line//, / }"
+base_oklab=(${=oklab_line})
+
+# GNU bc admite nombres de varias letras. base_* es el ancla; cand_* cada
+# candidato; *_a_scaled y *_b_scaled guardan a/b ya escalados x2; distance es
+# dEOKr2. toe_k1, toe_k2 y toe_k3 son las constantes de CSS Color 4.
+local bc_program="scale=10;toe_k1=0.206;toe_k2=0.03;toe_k3=(1+toe_k1)/(1+toe_k2);"
+bc_program+="base_lightness=${base_oklab[1]};base_a_scaled=2*${base_oklab[2]};base_b_scaled=2*${base_oklab[3]};"
+bc_program+="base_toe=0.5*(toe_k3*base_lightness-toe_k1+sqrt((toe_k3*base_lightness-toe_k1)^2+4*toe_k2*toe_k3*base_lightness));"
+local candidate_index
+for ((candidate_index = 1; candidate_index <= ${#candidate_colors[@]}; candidate_index++)); do
+    oklab_line="${oklab_lines[candidate_index + 1]}"
+    oklab_line="${oklab_line#'OkLab('}"
+    oklab_line="${oklab_line%')'}"
+    oklab_line="${oklab_line//, / }"
+    candidate_oklab=(${=oklab_line})
+    bc_program+="cand_lightness=${candidate_oklab[1]};cand_a_scaled=2*${candidate_oklab[2]};cand_b_scaled=2*${candidate_oklab[3]};"
+    bc_program+="cand_toe=0.5*(toe_k3*cand_lightness-toe_k1+sqrt((toe_k3*cand_lightness-toe_k1)^2+4*toe_k2*toe_k3*cand_lightness));"
+    bc_program+="distance=sqrt((cand_toe-base_toe)^2+(cand_a_scaled-base_a_scaled)^2+(cand_b_scaled-base_b_scaled)^2);print distance,\"\n\";"
+done
+
+local -a distances=("${(@f)$(print -r -- "$bc_program" | bc -l)}")
+((${#distances[@]} == ${#candidate_colors[@]})) || return 1
+[[ -n "${distances[1]}" ]] || return 1
+
+local nearest_index
+nearest_index="$(printf '%s\n' "${distances[@]}" | awk '
+    NR == 1 || $1 < min_distance { min_distance = $1; nearest_index = NR }
+    END { print nearest_index }
+')"
+[[ -n "$nearest_index" ]] || return 1
+printf '%s\n' "$nearest_index"
