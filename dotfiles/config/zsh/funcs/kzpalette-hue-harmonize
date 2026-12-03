@@ -263,10 +263,11 @@ if ((show_names)); then
     fi
 fi
 
-# oklab: representacion cartesiana (L, a, b) de cada hex para el score.
-# El dEOKr2 al base se delega en el helper, unico punto de calculo.
-oklabs=("${(@f)$(pastel format oklab "${hexs[@]}")}")
-if ((${#oklabs[@]} != ${#angles[@]})); then
+# oklab: representacion cartesiana (L, a, b) en un solo lote, base primero.
+# El score usa las filas 2..N y el dEOKr2 al base reusa la fila 1 + esas mismas
+# coordenadas: una sola conversion para los dos, sin segunda pasada por pastel.
+oklabs=("${(@f)$(pastel format oklab "$base" "${hexs[@]}")}")
+if ((${#oklabs[@]} != ${#angles[@]} + 1)); then
     printf '%s>>FAIL no se pudieron leer las coordenadas de los colores.%s\n' "$C_RED" "$C_RST" >&2
     return 1
 fi
@@ -289,7 +290,7 @@ fi
 # bc solo admite variables de una letra: b/d/f color.
 local bc_in="scale=10;"
 for i in {1..$#angles}; do
-    lab="${oklabs[i]}"
+    lab="${oklabs[i + 1]}"
     lab="${lab#'OkLab('}"
     lab="${lab%')'}"
     lab="${lab//, / }"
@@ -323,7 +324,9 @@ if [[ "$detail" == 'full' || "$detail" == 'data' ]]; then
     if [[ -z "${functions_source[$NEAREST_HELPER]:-}" ]]; then
         de_state='ausente'
     else
-        distances=("${(@f)$("$NEAREST_HELPER" --distances "$base" "${hexs[@]}" 2> /dev/null)}")
+        # --oklab-stdin: el helper no reconvierte los colores, reusa el lote
+        # del score. Sin esto serian dos pastel + dos bc para los mismos hex.
+        distances=("${(@f)$(print -r -- "${(F)oklabs}" | "$NEAREST_HELPER" --distances --oklab-stdin 2> /dev/null)}")
         ((${#distances[@]} == ${#hexs[@]})) || de_state='fallo'
     fi
     local de_hint
