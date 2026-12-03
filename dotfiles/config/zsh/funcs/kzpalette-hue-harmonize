@@ -167,6 +167,10 @@ if [[ "$base" == "-h" || "$base" == "--help" ]]; then
     printf '      data       Tabla parseable para consumo agentico; unico\n'
     printf '                 destino con todos los valores centralizados.\n'
     printf '                 Columnas: hex score_oklab rotate_deg de_okr2 [name].\n'
+    printf '                 hex #rrggbb; score_oklab y de_okr2 4 decimales;\n'
+    printf '                 rotate_deg hasta 3 decimales; name va al final y\n'
+    printf '                 puede tener espacios (es el resto de la linea).\n'
+    printf '      base/full  Vista humana; NO parsear (llevan swatch y [*]).\n'
     printf '  :: Notas\n'
     printf '      Rota solo el matiz en HSL; luminosidad y croma perceptuales\n'
     printf '      no se conservan. Angulos: -180..180 en %s pasos.\n' "${#angles[@]}"
