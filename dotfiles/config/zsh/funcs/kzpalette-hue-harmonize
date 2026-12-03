@@ -189,10 +189,11 @@ if [[ "$base" == "-h" || "$base" == "--help" ]]; then
     printf '      H es absoluto: H = (H_base + RotateHSL) mod 360; RotateHSL es\n'
     printf '      el delta de entrada, por eso -180 y 180 caen en el mismo H.\n'
     printf '      La cuantizacion a 8 bits del hex puede mover H hasta 1 grado.\n'
-    printf '      dEOKr2 al base (toe(L), a/b x2): = si < JND (%s, CSS Color 4,\n' "$DE_JND"
-    printf '      constante del algoritmo de gamut mapping); numero hasta 5 JND\n'
-    printf '      (%s, criterio propio, no norma); – fuera de banda. El numero se\n' "$DE_BANDA"
-    printf '      lee como cuantas veces el umbral, no como porcentaje de diferencia.\n'
+    printf '      dEOKr2 al base (toe(L), a/b x2): el valor se imprime solo bajo\n'
+    printf '      JND (%s, CSS Color 4, constante del algoritmo de gamut mapping),\n' "$DE_JND"
+    printf '      donde es legible como cuantas veces el umbral. Sobre JND va +\n'
+    printf '      (sin valor: ya no describe diferencia). – fuera de la banda de\n'
+    printf '      5 JND (%s, criterio propio, no norma).\n' "$DE_BANDA" 
     printf '      En acromatico (S 0%%) no gira nada: toda la columna va –.\n'
     printf '      Pts = 100*(0.6*L + 0.4*C) en OkLab; indice interno.\n'
     printf '      [*] en base block marca la rotacion 0, que es el color base.\n'
@@ -328,7 +329,7 @@ base_xyz="${base_xyz%')'}"
 base_xyz=(${=${base_xyz//, / }})
 # bc solo admite variables de una letra: u/v/w base, b/d/f color,
 # g/i/h base transformada, n/o/r color transformado, z distancia y
-# e estado (2 = indistinguible, 1 = apenas visible, 0 = fuera de banda).
+# e estado (2 = bajo JND, 1 = sobre JND, 0 = fuera de banda).
 local bc_in="scale=10;k=0.206;m=0.03;q=(1+k)/(1+m);de_jn=${DE_JND};de_bd=${DE_BANDA};"
 bc_in+="u=${base_xyz[1]};v=${base_xyz[2]};w=${base_xyz[3]};"
 bc_in+="g=0.5*(q*u-k+sqrt((q*u-k)^2+4*m*q*u));i=2*v;h=2*w;"
@@ -356,7 +357,7 @@ for i in {1..$#rows}; do
 done
 
 # Un solo awk formatea las distancias (bc no redondea a 3 decimales) y traduce
-# el estado que ya evaluo bc: '=' bajo JND, numero bajo 5 JND, '–' fuera.
+# el estado que ya evaluo bc: valor bajo JND, '+' sobre JND, '–' fuera de banda.
 # Inline a proposito: un helper nuevo reintroduciria la dependencia de autoload
 # que se quito del marcador (falla en cron / zsh -f / fpath sin funcs).
 local -a des_b
@@ -365,8 +366,8 @@ des_b=("${(@f)$(printf '%s\n' "${des[@]}" | awk '
     END {
         for (i = 1; i <= NR; i++) {
             if (suma == 0) print "–"                 # acromatico: no gira nada
-            else if (banda[i] == 2) print "="        # < JND: indistinguible
-            else if (banda[i] == 1) printf "%.3f\n", dist[i]
+            else if (banda[i] == 2) printf "%.4f\n", dist[i]  # < JND: valor legible
+            else if (banda[i] == 1) print "+"        # sobre JND: indicador
             else print "–"                            # fuera de banda
         }
     }
@@ -460,8 +461,8 @@ for i in {1..$#hexs}; do
     # que sin pad el separador '· nombre' y el marcador derivan entre filas.
     printf -v h_col '%4s' "${hslv[1]}°"
     printf -v rot_col '%9s' "${degrees}°"
-    # ΔE: '=' si < JND (spec), numero hasta 5 JND (criterio), '–' fuera.
-    printf -v de_col '%5s' "${des_b[i]}"
+    # ΔE: valor si < JND (donde el numero se lee), '+' sobre JND, '–' fuera.
+    printf -v de_col '%6s' "${des_b[i]}"   # 4 decimales bajo JND, '+'/– a 6
     if ((show_names)); then
         name_suffix=''
         [[ -n "${color_names[i]:-}" ]] && name_suffix=" · ${color_names[i]}"
