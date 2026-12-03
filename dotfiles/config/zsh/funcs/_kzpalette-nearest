@@ -3,17 +3,24 @@
 # por dEOKr2 (CSS Color 4, seccion 20.5). La ligereza pasa por toe y las
 # componentes a/b se escalan x2; la distancia es euclidea en ese espacio.
 #
-# Uso: _kzpalette-nearest <base> <color>...
+# Uso: _kzpalette-nearest [--distances] <base> <color>...
 #
-# Salida: indice 1-based del color mas cercano; ante empate gana el primero.
+# Salida: por defecto, indice 1-based del color mas cercano; ante empate gana
+# el primero. Con --distances, un dEOKr2 por color en el orden de entrada.
 # Requiere: pastel, bc (GNU). Retorno: 0 exito; 1 sin calculo; 2 uso invalido.
 #
-# Implementacion paralela en kzpalette-cluster (Python): necesita el valor de
-# cada distancia para el muestreo de la rejilla, el umbral y el orden. Si
+# Unico punto de calculo delta en las funciones zsh. kzpalette-cluster mantiene
+# una implementacion paralela en Python por el muestreo de la rejilla. Si
 # cambias toe/K1/K2/K3 o el escalado x2 de a/b, sincroniza ambos.
 
 emulate -L zsh
 setopt localoptions noksharrays
+
+local mode='nearest'
+if [[ "${1:-}" == '--distances' ]]; then
+    mode='distances'
+    shift
+fi
 
 (($# >= 2)) || return 2
 
@@ -58,6 +65,11 @@ done
 local -a distances=("${(@f)$(print -r -- "$bc_program" | bc -l)}")
 ((${#distances[@]} == ${#candidate_colors[@]})) || return 1
 [[ -n "${distances[1]}" ]] || return 1
+
+if [[ "$mode" == 'distances' ]]; then
+    printf '%s\n' "${distances[@]}"
+    return 0
+fi
 
 local nearest_index
 nearest_index="$(printf '%s\n' "${distances[@]}" | awk '
