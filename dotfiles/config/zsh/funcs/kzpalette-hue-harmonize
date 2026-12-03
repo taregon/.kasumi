@@ -138,6 +138,10 @@ for _arg in "$@"; do
 done
 local base="${_pos[1]:-}"
 local detail="${_pos[2]:-base}"
+# JND de deltaEOK: constante del algoritmo de gamut mapping de CSS Color 4.
+# Por debajo, la diferencia es indistinguible del base y el numero se lee; por
+# encima solo ordena filas, asi que no se imprime.
+local -r DE_JND=0.02
 local -r NAME_HELPER='_kzcolor-color-name'
 local -r NEAREST_HELPER='_kzpalette-nearest'
 local angles=(
@@ -228,7 +232,9 @@ esac
 # colores: se agrupan las conversiones en pocos procesos y el score se
 # calcula en un unico bc. dEOKr2 lo resuelve el helper centralizado.
 local i lab degrees pct sv base_hex name_suffix de_disp marker
+local de_raw de_acrom
 local hsl hsl_base hsl_note h_col rot_col de_col
+local -i de_key de_limit
 local -a hslb hslv cols hexs hsls oklabs scores pcts rows xyz fields
 local -a distances row_fields color_names
 for degrees in "${angles[@]}"; do
@@ -371,6 +377,11 @@ if ((${#hsls[@]} != ${#angles[@]})); then
     return 1
 fi
 
+# Clave entera del JND sobre los 4 decimales del valor (0.0200 -> 200), para
+# comparar sin coma flotante. Se calcula una vez, no por fila.
+local de_limit_raw
+printf -v de_limit_raw '%.4f' "$DE_JND"
+de_limit=$(( 10#${de_limit_raw//./} ))
 if [[ "$detail" == 'base' ]]; then
     printf '>>INFO Pts: 0-100; mas alto = color mas claro y vivo.\n'
 else
@@ -380,7 +391,13 @@ else
     hsl_base="${hsl_base//, / }"
     hslb=(${=hsl_base})
     hsl_note=''
-    [[ "${hslb[2]}" == 0.0% ]] && hsl_note='; acromatico: H no gira'
+    # Acromatico (S en 0): la rotacion no produce color distinto, asi que ni
+    # siquiera marca el base; la columna de dEOKr2 va vacia del todo.
+    de_acrom=0
+    [[ "${hslb[2]}" == 0.0% ]] && {
+        hsl_note='; acromatico: H no gira'
+        de_acrom=1
+    }
     printf '>>INFO HSL: S %s L %s (constantes en las %s rotaciones%s)\n' \
         "${hslb[2]}" "${hslb[3]}" "${#angles[@]}" "$hsl_note"
 fi
@@ -400,8 +417,14 @@ for i in {1..$#hexs}; do
     # Columnas de ancho fijo para que '· nombre' y el marcador no deriven.
     printf -v h_col '%4s' "${hslv[1]}°"
     printf -v rot_col '%9s' "${degrees}°"
+    # Solo se imprime dentro del JND: por encima el numero ordena filas pero ya
+    # no describe diferencia de color.
     de_disp=''
-    [[ "$de_state" == 'ok' ]] && printf -v de_disp '%.4f' "${distances[i]}"
+    if [[ "$de_state" == 'ok' && "$de_acrom" == 0 ]]; then
+        printf -v de_raw '%.4f' "${distances[i]}"
+        de_key=$(( 10#${de_raw//./} ))
+        ((de_key < de_limit)) && de_disp="$de_raw"
+    fi
     printf -v de_col '%6s' "$de_disp"
     if ((show_names)); then
         name_suffix=''
