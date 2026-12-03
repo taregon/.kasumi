@@ -66,7 +66,8 @@ if [[ "$color" == "-h" || "$color" == "--help" ]]; then
     printf '      El dEOKr2 se mide sobre el hex emitido: el prefiltro Oklch y la\n'
     printf '      cuantizacion a 8 bits pueden sacar algun candidato del umbral.\n'
     printf '      threshold util hasta ~0.011; por encima incluye el vecindario.\n'
-    printf '      Rampas: kzpalette-light-ramp; escala Oklch: kzpalette-oklch-scale.\n'
+    printf '      Rampas: kzpalette-light-ramp, kzpalette-saturation-ramp;\n'
+    printf '      escala Oklch: kzpalette-oklch-scale.\n'
     return 0
 fi
 

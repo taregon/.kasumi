@@ -89,6 +89,7 @@ if [[ "$base" == "-h" || "$base" == "--help" ]]; then
     printf '      el escalar aplicado. El hex cuantiza a 8 bits por canal y el recorte\n'
     printf '      a gamut puede mover ambas.\n'
     printf '      Oklch cilindrico (croma/hue): ver kzpalette-oklch-scale.\n'
+    printf '      Saturacion con matiz fijo: ver kzpalette-saturation-ramp.\n'
     return 0
 fi
 

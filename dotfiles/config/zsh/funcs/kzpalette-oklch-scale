@@ -87,6 +87,7 @@ if [[ "$color" == "-h" || "$color" == "--help" ]]; then
     printf '      la medida. El hex cuantiza a 8 bits.\n'
     printf '      Ancla 900 y 950 no se admiten: no dejan pasos superiores.\n'
     printf '      Rampas de luminosidad (incluida Oklab-L): ver kzpalette-light-ramp.\n'
+    printf '      Saturacion con matiz fijo: ver kzpalette-saturation-ramp.\n'
     return 0
 fi
 
