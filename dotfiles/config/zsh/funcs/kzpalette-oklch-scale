@@ -58,23 +58,23 @@ case "$lview" in
     block | data)
         ;;
     *)
-        printf '%s>>FAIL Vista invalida: %s.%s\n' "$C_RED" "$view" "$C_RST" >&2
-        printf '   Usa block (bloques con color) o data (tabla); -h para ver el uso.\n' >&2
+        printf '%s>>FAIL view invalido: %s.%s\n' "$C_RED" "$view" "$C_RST" >&2
+        printf '   Usa block (bloques con color) o data (tabla); -h para el uso.\n' >&2
         return 2
         ;;
 esac
 
 # ──「 AYUDA 」───────────────────────────────────────────────
 if [[ "$color" == "-h" || "$color" == "--help" ]]; then
-    printf '%s>>HELP Uso: kzpalette-oklch-scale <color> [ancla] [lado] [alcance] [vista]%s\n' "$C_BLU" "$C_RST"
+    printf '%s>>HELP Uso: kzpalette-oklch-scale <color> [anchor] [side] [scope] [view]%s\n' "$C_BLU" "$C_RST"
     printf '  :: Que hace\n'
     printf '      Escala de pasos tipo paleta de interfaz, hacia claros u oscuros.\n'
     printf '  :: Argumentos\n'
     printf '      <color>     Color base, ej: #80c8a1\n'
-    printf '      [ancla]     Paso donde vive el color (defecto: 200; 50-800)\n'
-    printf '      [lado]      light|dark|l|d (defecto: dark)\n'
-    printf '      [alcance]   normal|total (defecto: normal; total agrega 50 y 950)\n'
-    printf '      [vista]     block|data (defecto: block en terminal, data en pipe)\n'
+    printf '      [anchor]    Paso donde vive el color (defecto: 200; 50-800)\n'
+    printf '      [side]      light|dark|l|d (defecto: dark)\n'
+    printf '      [scope]     normal|total (defecto: normal; total agrega 50 y 950)\n'
+    printf '      [view]      block|data (defecto: block en terminal, data en pipe)\n'
     printf '  :: Vistas\n'
     printf '      block          Bloques con color por paso; [*] marca el ancla.\n'
     printf '      data           Tabla parseable: hex step C_oklch anchor\n'
@@ -92,7 +92,7 @@ fi
 
 if [[ -z "$color" ]]; then
     printf '%s>>FAIL Falta el color de origen.%s\n' "$C_RED" "$C_RST" >&2
-    printf '   Uso: kzpalette-oklch-scale <color> [ancla] [lado] [alcance] [vista].\n' >&2
+    printf '   Uso: kzpalette-oklch-scale <color> [anchor] [side] [scope] [view].\n' >&2
     return 2
 fi
 
@@ -202,20 +202,20 @@ def fit_hex(l, c, h, l_tol=TOL_L, c_tol=TOL_C, h_tol=TOL_H):
 color, anchor_raw, direction = sys.argv[1], sys.argv[2], sys.argv[3].lower()
 scope = sys.argv[4].lower() if len(sys.argv) > 4 else "normal"
 if scope not in ("normal", "total"):
-    raise SystemExit(f"Alcance invalido: {scope} (usa normal|total)")
+    raise SystemExit(f"scope invalido: {scope} (usa normal|total)")
 STEPS = tuple(sorted(BASE_STEPS + EXTRA_STEPS)) if scope == "total" else BASE_STEPS
 direction = DIRECTION_ABBR.get(direction, direction)
 
 try:
     anchor = int(anchor_raw)
 except ValueError:
-    raise SystemExit(f"Ancla invalida: {anchor_raw} (usa {STEPS[0]}-800 en pasos de 100)")
+    raise SystemExit(f"anchor invalido: {anchor_raw} (usa {STEPS[0]}-800 en pasos de 100)")
 if anchor not in STEPS:
-    raise SystemExit(f"Ancla invalida: {anchor} (usa {STEPS[0]}-800 en pasos de 100)")
+    raise SystemExit(f"anchor invalido: {anchor} (usa {STEPS[0]}-800 en pasos de 100)")
 if anchor > ANCHOR_MAX:
-    raise SystemExit("Las anclas 900 y 950 no dejan pasos superiores para interpolar")
+    raise SystemExit("anchor 900 y 950 no dejan pasos superiores")
 if direction not in ("light", "dark"):
-    raise SystemExit(f"Sentido invalido: {direction} (usa light|dark|l|d)")
+    raise SystemExit(f"side invalido: {direction} (usa light|dark|l|d)")
 
 anchor_hex = run_pastel("format", "hex", color)
 la, ca, ha = to_oklch(anchor_hex)

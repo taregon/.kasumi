@@ -21,9 +21,9 @@
 # (extra/pastel). La propiedad se resuelve una vez fuera del bucle
 # porque es constante en la ejecucion.
 #
-# Uso: kzpalette-light-ramp <color> <min> <max> <pasos> [propiedad] [vista]
-#   propiedad — lightness|l | oklab-l|o | hsl-lightness|hs (default: oklab-l)
-#   vista     — block | data (default: block en terminal, data en pipe)
+# Uso: kzpalette-light-ramp <color> <min> <max> <steps> [property] [view]
+#   property  — lightness|l | oklab-l|o | hsl-lightness|hs (default: oklab-l)
+#   view      — block | data (default: block en terminal, data en pipe)
 #
 # Cada color generado se convierte a hexadecimal. En block se muestra como
 # muestra coloreada; en data se emite hex con L y C medidos.
@@ -61,19 +61,19 @@ local int_re='^[0-9]+$'
 
 # ──「 AYUDA 」───────────────────────────────────────────────
 if [[ "$base" == "-h" || "$base" == "--help" ]]; then
-    printf '%s>>HELP Uso: kzpalette-light-ramp <color> [min] [max] [pasos] [propiedad]%s\n' "$C_BLU" "$C_RST"
-    printf '            [vista] [--names]\n'
+    printf '%s>>HELP Uso: kzpalette-light-ramp <color> [min] [max] [steps]%s\n' "$C_BLU" "$C_RST"
+    printf '            [property] [view] [--names]\n'
     printf '  :: Que hace\n'
     printf '      Rampa de claridad desde un color, de oscuro a claro.\n'
     printf '  :: Argumentos\n'
-    printf '      <color>        Color base (hex, nombre o formato pastel)\n'
-    printf '      [min]          Luminosidad inicial 0-100 (defecto: 30)\n'
-    printf '      [max]          Luminosidad final 0-100 (defecto: 96)\n'
-    printf '      [pasos]        Entero >= 2 (defecto: 20)\n'
-    printf '      [propiedad]    lightness|l | oklab-l|o | hsl-lightness|hs\n'
-    printf '                     (defecto: oklab-l)\n'
-    printf '      [vista]        block|data (defecto: block en terminal, data en pipe)\n'
-    printf '      [--names]      Anade el nombre de color.pizza (instancia local) por color.\n'
+    printf '      <color>     Color base (hex, nombre o formato pastel)\n'
+    printf '      [min]       Luminosidad inicial 0-100 (defecto: 30)\n'
+    printf '      [max]       Luminosidad final 0-100 (defecto: 96)\n'
+    printf '      [steps]     Entero >= 2 (defecto: 20)\n'
+    printf '      [property]  lightness|l | oklab-l|o | hsl-lightness|hs\n'
+    printf '                  (defecto: oklab-l)\n'
+    printf '      [view]      block|data (defecto: block en terminal, data en pipe)\n'
+    printf '      [--names]   Anade el nombre color.pizza (instancia local) por color.\n'
     printf '  :: Propiedades\n'
     printf '      lightness      Propiedad lightness de pastel\n'
     printf '      oklab-l        Componente L de Oklab (0-100 se divide a 0.0-1.0)\n'
@@ -94,7 +94,7 @@ fi
 
 if [[ -z "$base" ]]; then
     printf '%s>>FAIL Falta el color base.%s\n' "$C_RED" "$C_RST" >&2
-    printf '   Uso: kzpalette-light-ramp <color> [min] [max] [pasos] [propiedad] [vista].\n' >&2
+    printf '   Uso: kzpalette-light-ramp <color> [min] [max] [steps] [property] [view].\n' >&2
     return 2
 fi
 
@@ -105,14 +105,14 @@ if [[ ! "$light_min" =~ $num_re || ! "$light_max" =~ $num_re ]]; then
 fi
 
 if [[ ! "$steps" =~ $int_re ]]; then
-    printf '%s>>FAIL pasos debe ser un entero mayor que 1.%s\n' "$C_RED" "$C_RST" >&2
-    printf '   Recibido: pasos=%s.\n' "$steps" >&2
+    printf '%s>>FAIL steps debe ser un entero mayor que 1.%s\n' "$C_RED" "$C_RST" >&2
+    printf '   Recibido: steps=%s.\n' "$steps" >&2
     return 2
 fi
 
 ((steps > 1)) || {
-    printf '%s>>FAIL pasos debe ser mayor que 1.%s\n' "$C_RED" "$C_RST" >&2
-    printf '   Recibido: pasos=%s.\n' "$steps" >&2
+    printf '%s>>FAIL steps debe ser mayor que 1.%s\n' "$C_RED" "$C_RST" >&2
+    printf '   Recibido: steps=%s.\n' "$steps" >&2
     return 2
 }
 
@@ -155,8 +155,8 @@ case "$lview" in
     block | data)
         ;;
     *)
-        printf '%s>>FAIL Vista invalida: %s.%s\n' "$C_RED" "$view" "$C_RST" >&2
-        printf '   Usa block (bloques con color) o data (tabla); -h para ver el uso.\n' >&2
+        printf '%s>>FAIL view invalido: %s.%s\n' "$C_RED" "$view" "$C_RST" >&2
+        printf '   Usa block (bloques con color) o data (tabla); -h para el uso.\n' >&2
         return 2
         ;;
 esac
@@ -180,7 +180,7 @@ case "$property" in
         label="HSL L"
         ;;
     *)
-        printf '%s>>FAIL Propiedad invalida: %s.%s\n' "$C_RED" "$property" "$C_RST" >&2
+        printf '%s>>FAIL property invalido: %s.%s\n' "$C_RED" "$property" "$C_RST" >&2
         printf '   Usa lightness|l | oklab-l|o | hsl-lightness|hs (defecto: oklab-l).\n' >&2
         return 2
         ;;
