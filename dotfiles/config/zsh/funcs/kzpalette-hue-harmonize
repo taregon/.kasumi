@@ -191,10 +191,10 @@ if [[ "$base" == "-h" || "$base" == "--help" ]]; then
     printf '      La cuantizacion a 8 bits del hex puede mover H hasta 1 grado.\n'
     printf '      dEOKr2 al base (toe(L), a/b x2): el valor se imprime solo bajo\n'
     printf '      JND (%s, CSS Color 4, constante del algoritmo de gamut mapping),\n' "$DE_JND"
-    printf '      donde es legible como cuantas veces el umbral. Sobre JND va +\n'
-    printf '      (sin valor: ya no describe diferencia). – fuera de la banda de\n'
-    printf '      5 JND (%s, criterio propio, no norma).\n' "$DE_BANDA" 
-    printf '      En acromatico (S 0%%) no gira nada: toda la columna va –.\n'
+    printf '      donde es legible como cuantas veces el umbral. Sobre JND va ~\n'
+    printf '      (sin valor: ya no describe diferencia). Fuera de la banda de\n'
+    printf '      5 JND (%s, criterio propio, no norma) va vacio.\n' "$DE_BANDA" 
+    printf '      En acromatico (S 0%%) no gira nada: toda la columna va vacia.\n'
     printf '      Pts = 100*(0.6*L + 0.4*C) en OkLab; indice interno.\n'
     printf '      [*] en base block marca la rotacion 0, que es el color base.\n'
     printf '      La fila 0 sale de rotate 0, no del base: pastel imprime HSL\n'
@@ -357,7 +357,7 @@ for i in {1..$#rows}; do
 done
 
 # Un solo awk formatea las distancias (bc no redondea a 3 decimales) y traduce
-# el estado que ya evaluo bc: valor bajo JND, '+' sobre JND, '–' fuera de banda.
+# el estado que ya evaluo bc: valor bajo JND, '~' sobre JND, vacio fuera.
 # Inline a proposito: un helper nuevo reintroduciria la dependencia de autoload
 # que se quito del marcador (falla en cron / zsh -f / fpath sin funcs).
 local -a des_b
@@ -365,10 +365,12 @@ des_b=("${(@f)$(printf '%s\n' "${des[@]}" | awk '
     { dist[NR] = $1; banda[NR] = $2; suma += $1 }
     END {
         for (i = 1; i <= NR; i++) {
+            # '–' es sentinel: (@f) descarta lineas vacias al final y se
+            # perderia el alineado por posicion. Se vacia al renderizar.
             if (suma == 0) print "–"                 # acromatico: no gira nada
             else if (banda[i] == 2) printf "%.4f\n", dist[i]  # < JND: valor legible
-            else if (banda[i] == 1) print "+"        # sobre JND: indicador
-            else print "–"                            # fuera de banda
+            else if (banda[i] == 1) print "~"        # sobre JND: indicador
+            else print "–"                            # fuera de banda: se vacia
         }
     }
 ')}")
@@ -394,23 +396,19 @@ if [[ "$lview" == 'set' ]]; then
         fi
     fi
     printf '>>INFO Base: %s\n' "$base_hex"
+    # Columnas por posicion, pero la de ΔE se omite cuando va vacia: emitir un
+    # campo vacio dejaria doble espacio y un separador huerfano al final.
+    local -a row_fields
     for i in {1..$#hexs}; do
         sv="${scores[i]}"
         [[ "$sv" == .* ]] && sv="0$sv"
         de_disp="${des_b[i]}"
-        if ((show_names)); then
-            if [[ "$detail" == 'full' ]]; then
-                printf '%s %s %s %s %s\n' "${hexs[i]}" "$sv" "${angles[i]}" "$de_disp" "${color_names[i]}"
-            else
-                printf '%s %s %s %s\n' "${hexs[i]}" "$sv" "$de_disp" "${color_names[i]}"
-            fi
-        else
-            if [[ "$detail" == 'full' ]]; then
-                printf '%s %s %s %s\n' "${hexs[i]}" "$sv" "${angles[i]}" "$de_disp"
-            else
-                printf '%s %s %s\n' "${hexs[i]}" "$sv" "$de_disp"
-            fi
-        fi
+        [[ "$de_disp" == '–' ]] && de_disp=''
+        row_fields=("${hexs[i]}" "$sv")
+        [[ "$detail" == 'full' ]] && row_fields+=("${angles[i]}")
+        [[ -n "$de_disp" ]] && row_fields+=("$de_disp")
+        ((show_names)) && [[ -n "${color_names[i]:-}" ]] && row_fields+=("${color_names[i]}")
+        printf '%s\n' "${(j: :)row_fields}"
     done
     return 0
 fi
@@ -461,8 +459,10 @@ for i in {1..$#hexs}; do
     # que sin pad el separador '· nombre' y el marcador derivan entre filas.
     printf -v h_col '%4s' "${hslv[1]}°"
     printf -v rot_col '%9s' "${degrees}°"
-    # ΔE: valor si < JND (donde el numero se lee), '+' sobre JND, '–' fuera.
-    printf -v de_col '%6s' "${des_b[i]}"   # 4 decimales bajo JND, '+'/– a 6
+    # ΔE: valor si < JND (donde el numero se lee), '~' sobre JND, vacio fuera.
+    de_disp="${des_b[i]}"
+    [[ "$de_disp" == '–' ]] && de_disp=''
+    printf -v de_col '%6s' "$de_disp"   # 4 decimales bajo JND, '~'/vacio a 6
     if ((show_names)); then
         name_suffix=''
         [[ -n "${color_names[i]:-}" ]] && name_suffix=" · ${color_names[i]}"
