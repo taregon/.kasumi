@@ -81,6 +81,8 @@ help_lines=(
     '      contrast_ratio, assigned_hex, distance, temperature, nouns y'
     '      adjectives. tagline y nouns solo se emiten en JSON.'
     '  :: Notas'
+    '      Una lista inexistente en --list falla (>>FAIL, rc 2); sin servicio o'
+    '      sin coincidencia no: la salida sigue siendo exitosa.'
     '      Sin color.pizza o sin coincidencia, name, hueGroup, tagline,'
     '      luminancePizza, assigned_hex, distance y temperature salen como'
     '      cadena vacia en JSON (null nouns y adjectives) y guion (-) en la caja.'
@@ -157,7 +159,7 @@ fi
 # El nombre de lista viaja en la URL del servicio; se acota a caracteres
 # seguros para no alterar la consulta.
 if [[ ! "$list" =~ $LIST_RE ]]; then
-    printf '%s>>FAIL Lista invalida: %s.%s\n' "$C_RED" "$list" "$C_RST" >&2
+    printf '%s>>FAIL lista invalida: %s.%s\n' "$C_RED" "$list" "$C_RST" >&2
     printf '   Admitido: letras, digitos, guion y guion bajo.\n' >&2
     return 2
 fi
@@ -198,12 +200,28 @@ oklch_c="${oklch_c%)}"
 # ──「 COLOR.PIZZA 」─────────────────────────────────────────
 # El servicio aporta nombre, descripcion y coincidencia; su ausencia no degrada
 # las coordenadas ni el contraste, por eso no se emite aviso y la salida sigue
-# siendo exitosa.
+# siendo exitosa. La excepcion es --list con una lista inexistente: responde 400
+# y no 200 vacio, asi que es uso invalido (>>FAIL, rc 2), no "sin coincidencia".
 local name='' hue_group='' pizza_luminance='' tagline='' assigned='' distance='' temperature='' adjectives='null' nouns='null'
 if command -v curl > /dev/null 2>&1 && command -v jaq > /dev/null 2>&1; then
-    local resp
-    resp="$(curl -fsS -m "$SERVICE_TIMEOUT" \
-        "${SERVICE}?values=${hex#\#}&list=${list}&description=true" 2> /dev/null)" || resp=''
+    local resp='' body code
+    body="$(curl -sS -m "$SERVICE_TIMEOUT" -w '\n%{http_code}' \
+        "${SERVICE}?values=${hex#\#}&list=${list}&description=true" 2> /dev/null)" || body=''
+    code="${body##*$'\n'}"
+    body="${body%$'\n'*}"
+    if [[ "$code" == '400' ]]; then
+        # El servicio nombra la lista en el error; se exige ese prefijo para no
+        # confundir un 400 de otra causa con una lista inexistente.
+        local svc_err
+        svc_err="$(printf '%s' "$body" | jaq -r '.error.message // empty' 2> /dev/null)"
+        if [[ "$svc_err" == 'Invalid or missing list key'* ]]; then
+            printf '%s>>FAIL lista invalida: %s.%s\n' "$C_RED" "$list" "$C_RST" >&2
+            printf '   Usa --list LIST; catalogo en %slists/.\n' "$SERVICE" >&2
+            return 2
+        fi
+    elif [[ "$code" == '200' ]]; then
+        resp="$body"
+    fi
     if [[ -n "$resp" ]]; then
         name="$(printf '%s' "$resp" | jaq -r '.colors[0].name // empty' 2> /dev/null)"
         pizza_luminance="$(printf '%s' "$resp" | jaq -r '.colors[0].luminance // empty' 2> /dev/null)"

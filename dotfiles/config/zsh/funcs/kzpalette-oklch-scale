@@ -114,7 +114,7 @@ fi
 # Falla con el mensaje de python en stderr y propaga su codigo.
 local raw rc
 raw="$(
-    python3 - "$color" "$anchor" "$direction" "$scope" << 'PY'
+    python3 - "$color" "$anchor" "$direction" "$scope" "$C_RED" "$C_RST" << 'PY'
 import re
 import subprocess
 import sys
@@ -201,21 +201,30 @@ def fit_hex(l, c, h, l_tol=TOL_L, c_tol=TOL_C, h_tol=TOL_H):
 # e interpola cada paso con hue constante.
 color, anchor_raw, direction = sys.argv[1], sys.argv[2], sys.argv[3].lower()
 scope = sys.argv[4].lower() if len(sys.argv) > 4 else "normal"
+red = sys.argv[5] if len(sys.argv) > 5 else ""
+rst = sys.argv[6] if len(sys.argv) > 6 else ""
+
+# Uso invalido sale por stderr con >>FAIL y rc 2, como en el resto de la
+# suite; un fallo de pastel sigue con rc 1.
+def fail(msg):
+    print(f"{red}>>FAIL {msg}{rst}", file=sys.stderr)
+    raise SystemExit(2)
+
 if scope not in ("normal", "total"):
-    raise SystemExit(f"scope invalido: {scope} (usa normal|total)")
+    fail(f"scope invalido: {scope} (usa normal|total)")
 STEPS = tuple(sorted(BASE_STEPS + EXTRA_STEPS)) if scope == "total" else BASE_STEPS
 direction = DIRECTION_ABBR.get(direction, direction)
 
 try:
     anchor = int(anchor_raw)
 except ValueError:
-    raise SystemExit(f"anchor invalido: {anchor_raw} (usa {STEPS[0]}-800 en pasos de 100)")
+    fail(f"anchor invalido: {anchor_raw} (usa {STEPS[0]}-800 en pasos de 100)")
 if anchor not in STEPS:
-    raise SystemExit(f"anchor invalido: {anchor} (usa {STEPS[0]}-800 en pasos de 100)")
+    fail(f"anchor invalido: {anchor} (usa {STEPS[0]}-800 en pasos de 100)")
 if anchor > ANCHOR_MAX:
-    raise SystemExit("anchor 900 y 950 no dejan pasos superiores")
+    fail(f"anchor 900 y 950 no dejan pasos superiores (usa {STEPS[0]}-800)")
 if direction not in ("light", "dark"):
-    raise SystemExit(f"side invalido: {direction} (usa light|dark|l|d)")
+    fail(f"side invalido: {direction} (usa light|dark|l|d)")
 
 anchor_hex = run_pastel("format", "hex", color)
 la, ca, ha = to_oklch(anchor_hex)
