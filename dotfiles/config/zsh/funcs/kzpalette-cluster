@@ -15,7 +15,7 @@
 # Uso: kzpalette-cluster <color> [cantidad] [umbral] [vista]
 #   cantidad  Cantidad a emitir (defecto: 8)
 #   umbral  dEOKr2 maximo (defecto: 0.02, JND de trabajo)
-#   vista   block|set (defecto: block en terminal, set en pipe)
+#   vista   block|data (defecto: block en terminal, data en pipe)
 
 setopt localoptions noksharrays
 
@@ -30,7 +30,7 @@ else
 fi
 
 # ──「 VALIDACION 」──────────────────────────────────────────
-# Normaliza la vista (block en terminal, set en pipe) y valida argumentos y
+# Normaliza la vista (block en terminal, data en pipe) y valida argumentos y
 # dependencias antes de tocar pastel o python. Uso invalido devuelve 2; la
 # dependencia ausente devuelve 1.
 local lview="${view:l}"
@@ -38,7 +38,7 @@ if [[ -z "$lview" ]]; then
     if [[ -t 1 ]]; then
         lview='block'
     else
-        lview='set'
+        lview='data'
     fi
 fi
 
@@ -55,10 +55,10 @@ if [[ "$color" == "-h" || "$color" == "--help" ]]; then
     printf '      <color>    Color base, ej: #80c8a1\n'
     printf '      [cantidad] Cuantos emitir, o all (defecto: 8)\n'
     printf '      [umbral]   dEOKr2 maximo (defecto: 0.02 = JND)\n'
-    printf '      [vista]    block|set (defecto: block en terminal, set en pipe)\n'
+    printf '      [vista]    block|data (defecto: block en terminal, data en pipe)\n'
     printf '  :: Vistas\n'
     printf '      block      Hex y dEOKr2 de cada color\n'
-    printf '      set        Tabla parseable: hex dEOKr2\n'
+    printf '      data       Tabla parseable: hex dEOKr2\n'
     printf '                 Cabecera: >>INFO Columnas y >>INFO Umbral.\n'
     printf '  :: Notas\n'
     printf '      Conserva dEOKr2 < umbral, de menor a mayor; si sobran candidatos\n'
@@ -77,11 +77,11 @@ if [[ -z "$color" ]]; then
 fi
 
 case "$lview" in
-    block | set)
+    block | data)
         ;;
     *)
         printf '%s>>FAIL Vista invalida: %s.%s\n' "$C_RED" "$view" "$C_RST" >&2
-        printf '   Usa block (bloques con color) o set (lista plana); -h para ver el uso.\n' >&2
+        printf '   Usa block (bloques con color) o data (tabla); -h para ver el uso.\n' >&2
         return 2
         ;;
 esac
@@ -284,7 +284,7 @@ if [[ "$count" != "all" && "$total" -lt "$count" ]]; then
     printf '   Amplia el umbral para cubrir mas candidatos.\n' >&2
 fi
 
-if [[ "$lview" == 'set' ]]; then
+if [[ "$lview" == 'data' ]]; then
     printf '>>INFO Columnas: hex dEOKr2\n'
     printf '>>INFO Umbral: %s\n' "$threshold"
 fi

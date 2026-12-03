@@ -1,5 +1,5 @@
 # vim: filetype=zsh
-# Genera una escala base de 9 pasos (100-900), 11 con full (50-950), en Oklch.
+# Genera una escala de 9 pasos (100-900), 11 con alcance total (50-950), en Oklch.
 # La conversion sRGB <-> Oklch la hace `pastel` (extra/pastel); la interpolacion
 # polar, la inversion idempotente y el ajuste a gamut viven aqui.
 #
@@ -8,7 +8,7 @@
 # endpoint dark = min(0.18, L0), C_step = C0 * (1-progress*0.5). La rampa es
 # heuristica local, no parte de la norma: solo define conversion, hue powerless en
 # acromaticos e interpolacion polar. Escala 50-950: convencion Material/Tailwind
-# (posiciones de claro a oscuro, 500 como identidad); base de 9 pasos, full agrega
+# (posiciones de claro a oscuro, 500 como identidad); normal de 9 pasos, total agrega
 # 50 y 950 por decision local, sin apego estricto; pasos a 3 digitos (050) para no
 # romper alineacion. Ancla por defecto en 200 para tintes claros de fondo.
 # Ancla movil: si A != 200 se invierte la formula para hallar el 200 implicito
@@ -26,14 +26,14 @@
 # chroma hasta ~0.015 mayor que la referencia a mitad de escala; idempotencia
 # +/-1 RGB por redondeo a 4 decimales. Verificado contra la paleta kasumi local
 # (verde y rojo).
-# En block la linea del ancla lleva [*] (filtrable con grep); en set, anchor=1.
+# En block la linea del ancla lleva [*] (filtrable con grep); en data, anchor=1.
 
 setopt localoptions noksharrays
 
 local color="${1:-}"
 local anchor="${2:-200}"
 local direction="${3:-dark}"
-local scope="${4:-base}"
+local scope="${4:-normal}"
 local view="${5:-}"
 if [[ -t 1 ]]; then
     local -r C_BLU=$'\033[0;34m' C_RED=$'\033[0;31m' C_RST=$'\033[0m'
@@ -42,7 +42,7 @@ else
 fi
 
 # ──「 VALIDACION 」──────────────────────────────────────────
-# Normaliza la vista (block en terminal, set en pipe) y valida vista,
+# Normaliza la vista (block en terminal, data en pipe) y valida vista,
 # argumentos y dependencias. Uso invalido en zsh devuelve 2; la validacion
 # via python devuelve 1.
 local lview="${view:l}"
@@ -50,34 +50,34 @@ if [[ -z "$lview" ]]; then
     if [[ -t 1 ]]; then
         lview='block'
     else
-        lview='set'
+        lview='data'
     fi
 fi
 
 case "$lview" in
-    block | set)
+    block | data)
         ;;
     *)
         printf '%s>>FAIL Vista invalida: %s.%s\n' "$C_RED" "$view" "$C_RST" >&2
-        printf '   Usa block (bloques con color) o set (lista plana); -h para ver el uso.\n' >&2
+        printf '   Usa block (bloques con color) o data (tabla); -h para ver el uso.\n' >&2
         return 2
         ;;
 esac
 
 # ──「 AYUDA 」───────────────────────────────────────────────
 if [[ "$color" == "-h" || "$color" == "--help" ]]; then
-    printf '%s>>HELP Uso: kzpalette-oklch-scale <color> [nivel] [lado] [alcance] [vista]%s\n' "$C_BLU" "$C_RST"
+    printf '%s>>HELP Uso: kzpalette-oklch-scale <color> [ancla] [lado] [alcance] [vista]%s\n' "$C_BLU" "$C_RST"
     printf '  :: Que hace\n'
     printf '      Escala de pasos tipo paleta de interfaz, hacia claros u oscuros.\n'
     printf '  :: Argumentos\n'
     printf '      <color>     Color base, ej: #80c8a1\n'
-    printf '      [nivel]     Paso del color (defecto: 200; 50-800 en full)\n'
+    printf '      [ancla]     Paso donde vive el color (defecto: 200; 50-800)\n'
     printf '      [lado]      light|dark|l|d (defecto: dark)\n'
-    printf '      [alcance]   base|full (defecto: base; full agrega 50 y 950)\n'
-    printf '      [vista]     block|set (defecto: block en terminal, set en pipe)\n'
+    printf '      [alcance]   normal|total (defecto: normal; total agrega 50 y 950)\n'
+    printf '      [vista]     block|data (defecto: block en terminal, data en pipe)\n'
     printf '  :: Vistas\n'
     printf '      block          Bloques con color por paso; [*] marca el ancla.\n'
-    printf '      set            Tabla parseable: hex step C_oklch anchor\n'
+    printf '      data           Tabla parseable: hex step C_oklch anchor\n'
     printf '                     Cabecera: >>INFO Columnas y >>INFO Direccion.\n'
     printf '                     Filas: HEX PASO CROMA 0|1; PASO a 3 digitos (050-950).\n'
     printf '  :: Notas\n'
@@ -85,14 +85,14 @@ if [[ "$color" == "-h" || "$color" == "--help" ]]; then
     printf '      C no es constante: la escala la reduce hacia 900/950. En pasos\n'
     printf '      generados es la croma objetivo tras el ajuste a gamut; en el ancla,\n'
     printf '      la medida. El hex cuantiza a 8 bits.\n'
-    printf '      Nivel 900 y 950 no se admiten: no dejan pasos superiores.\n'
+    printf '      Ancla 900 y 950 no se admiten: no dejan pasos superiores.\n'
     printf '      Rampas de luminosidad (incluida Oklab-L): ver kzpalette-light-ramp.\n'
     return 0
 fi
 
 if [[ -z "$color" ]]; then
     printf '%s>>FAIL Falta el color de origen.%s\n' "$C_RED" "$C_RST" >&2
-    printf '   Uso: kzpalette-oklch-scale <color> [nivel] [lado] [alcance] [vista].\n' >&2
+    printf '   Uso: kzpalette-oklch-scale <color> [ancla] [lado] [alcance] [vista].\n' >&2
     return 2
 fi
 
@@ -200,10 +200,10 @@ def fit_hex(l, c, h, l_tol=TOL_L, c_tol=TOL_C, h_tol=TOL_H):
 # Valida ancla/sentido, invierte el 200 implicito si el ancla no es 200
 # e interpola cada paso con hue constante.
 color, anchor_raw, direction = sys.argv[1], sys.argv[2], sys.argv[3].lower()
-scope = sys.argv[4].lower() if len(sys.argv) > 4 else "base"
-if scope not in ("base", "full"):
-    raise SystemExit(f"Alcance invalido: {scope} (usa base|full)")
-STEPS = tuple(sorted(BASE_STEPS + EXTRA_STEPS)) if scope == "full" else BASE_STEPS
+scope = sys.argv[4].lower() if len(sys.argv) > 4 else "normal"
+if scope not in ("normal", "total"):
+    raise SystemExit(f"Alcance invalido: {scope} (usa normal|total)")
+STEPS = tuple(sorted(BASE_STEPS + EXTRA_STEPS)) if scope == "total" else BASE_STEPS
 direction = DIRECTION_ABBR.get(direction, direction)
 
 try:
@@ -272,7 +272,7 @@ fi
 # pasos vienen a 3 digitos y 050 seria octal en aritmetica zsh.
 local -r ICON=$'\uf4ee'
 local line step hex rest chroma mark af dir_label
-if [[ "$lview" == 'set' ]]; then
+if [[ "$lview" == 'data' ]]; then
     case "${direction:l}" in
         l | light)
             dir_label='light'

@@ -31,10 +31,10 @@ if [[ "$color1" == "-h" || "$color1" == "--help" ]]; then
     printf '      <color2>    Color de destino\n'
     printf '      [pasos]     Entero >= 2 (defecto: 10)\n'
     printf '      [espacio]   hsl|lch|rgb|lab|oklab|all (defecto: all)\n'
-    printf '      [vista]     block|set (defecto: block en terminal, set en pipe)\n'
+    printf '      [vista]     block|data (defecto: block en terminal, data en pipe)\n'
     printf '  :: Vistas\n'
     printf '      block       Bloques con color; all compara los cinco espacios\n'
-    printf '      set         Tabla parseable: hex; all emite una columna por espacio\n'
+    printf '      data        Tabla parseable: hex; all emite una columna por espacio\n'
     printf '                  Cabecera: >>INFO Columnas y >>INFO Espacio.\n'
     printf '  :: Notas\n'
     printf '      all interpola y compara hsl, lch, rgb, lab y oklab; con un espacio\n'
@@ -72,19 +72,19 @@ if [[ -z "$lview" ]]; then
     if [[ -t 1 ]]; then
         lview='block'
     else
-        lview='set'
+        lview='data'
     fi
 fi
 case "$lview" in
     block)
         lview='block'
         ;;
-    set)
-        lview='set'
+    data)
+        lview='data'
         ;;
     *)
         printf '%s>>FAIL Vista invalida: %s.%s\n' "$C_RED" "$view" "$C_RST" >&2
-        printf '   Usa block o set; usa -h para ver el uso.\n' >&2
+        printf '   Usa block o data; usa -h para ver el uso.\n' >&2
         return 2
         ;;
 esac
@@ -147,7 +147,7 @@ fi
 
 # ──「 VISTAS 」────────────────────────────────────────────────
 case "$lview" in
-    set)
+    data)
         if [[ "$lspace" == 'all' ]]; then
             # Una columna por espacio; cada fila conserva el mismo paso.
             colnames=()

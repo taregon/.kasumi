@@ -38,15 +38,14 @@ while (($#)); do
 done
 
 local -a candidate_colors oklab_lines
-# Los argumentos se validan antes que las dependencias (rc 2 manda sobre rc 1),
-# y las dependencias antes de cualquier conversion: si falta bc no se paga el
-# batch de pastel para despues descartarlo.
+# Validar argumentos y lote antes que dependencias (rc 2 manda sobre rc 1);
+# comprobar dependencias antes de calcular para no descartar trabajo de pastel.
 if ((from_stdin)); then
     (($# == 0)) || return 2
-    command -v bc > /dev/null 2>&1 || return 1
     oklab_lines=("${(@f)$(cat)}")
     ((${#oklab_lines[@]} >= 2)) || return 2
     candidate_colors=("${(@)oklab_lines[2,-1]}")
+    command -v bc > /dev/null 2>&1 || return 1
 else
     (($# >= 2)) || return 2
     local base_color="$1"
