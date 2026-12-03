@@ -162,25 +162,26 @@ fi
 if [[ "$base" == "-h" || "$base" == "--help" ]]; then
     printf '%s>>HELP Uso: kzpalette-hue-harmonize <color> [detalle] [--names]%s\n' "$C_BLU" "$C_RST"
     printf '  :: Que hace\n'
-    printf '      Gira el tono para recorrer la rueda de color: vecinos, opuestos e intermedios.\n'
+    printf '      Gira el tono para recorrer la rueda: vecinos, opuestos e intermedios.\n'
     printf '  :: Argumentos\n'
     printf '      <color>    Color base (hex, nombre o formato pastel)\n'
     printf '      [detalle]  base|full|data (defecto: base)\n'
-    printf '      [--names]  Muestra el nombre de color.pizza (instancia local) por color.\n'
+    printf '      [--names]  Anade el nombre de color.pizza (instancia local) por color.\n'
     printf '  :: Detalles\n'
     printf '      base       Muestra coloreada con Pts; [*] marca la rotacion 0.\n'
     printf '      full       Muestra coloreada con H, angulo y dEOKr2 bajo JND.\n'
-    printf '      data       Tabla parseable: hex score_oklab rotate_deg [name].\n'
-    printf '                 score 4 decimales; rotate_deg hasta 3; name al final.\n'
-    printf '      base/full  Vista humana; no parsear.\n'
+    printf '      data       Contrato parseable: hex score_oklab rotate_deg [name].\n'
+    printf '                 score 4 decimales; rotate_deg hasta 3; name es el resto\n'
+    printf '                 de la linea (puede tener espacios). Sin dEOKr2.\n'
     printf '  :: Notas\n'
-    printf '      Rota solo el matiz en HSL; L y C perceptuales no se conservan.\n'
-    printf '      Angulos: -180..180 en %s pasos; -180 y 180 son el mismo color.\n' "${#angles[@]}"
-    printf '      score_oklab = 0.6*L + 0.4*C en OkLab (0-1); indice interno.\n'
-    printf '      Pts = 100*score_oklab truncado a 2 decimales; solo en base.\n'
-    printf '      dEOKr2 (toe(L), a/b x2, CSS Color 4 20.5) se mide sobre el hex\n'
-    printf '      generado y solo se imprime en full bajo JND 0.02.\n'
-    printf '      La fila 0 sale de rotate 0; puede diferir del base en 1 LSB.\n'
+    printf '      Solo gira el matiz en HSL: L y C perceptuales no se conservan.\n'
+    printf '      Angulos en %s pasos (-180..180); -180 y 180 dan el mismo color.\n' "${#angles[@]}"
+    printf '      score_oklab = 0.6*L + 0.4*C en OkLab (0-1); Pts = 100*score a 2\n'
+    printf '      decimales, solo en base.\n'
+    printf '      dEOKr2 (CSS Color 4 20.5) se mide sobre el hex generado y solo\n'
+    printf '      aparece en full bajo JND 0.02; sobre el JND la celda va vacia.\n'
+    printf '      La fila 0 sale de rotate 0; puede diferir del base en 1 LSB por\n'
+    printf '      la cuantizacion a 8 bits.\n'
     return 0
 fi
 
