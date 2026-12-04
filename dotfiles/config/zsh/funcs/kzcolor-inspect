@@ -377,10 +377,8 @@ fi
 # ──「 SALIDA HUMANA 」───────────────────────────────────────
 # La caja mantiene 40 columnas interiores: 2 de margen, 14 de rotulo y 24 de
 # valor. tagline y nouns se omiten por verbosidad: solo viajan en JSON.
-# Helper de render; carga perezosa por ruta absoluta desde lib/, sin fpath.
-if (( ! $+functions[${SWATCH_HELPER_FILE:t}] )); then
-    autoload -Uz "$SWATCH_HELPER_FILE"
-fi
+# Helper de render; carga por ruta absoluta desde lib/, sin fpath.
+autoload -Uz "$SWATCH_HELPER_FILE"
 local name_disp="${name:-"-"}"
 ((${#name_disp} > NAME_WIDTH)) && name_disp="${name_disp[1,NAME_PREVIEW]}..."
 local contrast_disp="${contrast[1]:u}${contrast[2,-1]}"
