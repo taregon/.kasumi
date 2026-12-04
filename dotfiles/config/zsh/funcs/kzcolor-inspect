@@ -14,15 +14,16 @@
 # en 127.0.0.1:8080 o sin coincidencia en la lista, los campos de paleta y
 # descripcion quedan sin datos y el resto se calcula igual.
 #
-# Salida humana: rotulos HUE GROUP, HEX, RGB, HSL, OKLCH, COMPLEMENT, ASSIGNED,
-# DISTANCE y ACCESSIBILITY; este ultimo con LUMINANCE, PIZZA HSP, CONTRAST,
-# TEMP y CRATIO.
+# Salida humana: cabecera con el hex coloreado y el nombre; rotulos RGB, HSL,
+# OKLCH, COMPLEMENT, ASSIGNED, DISTANCE y ACCESSIBILITY; este ultimo con
+# LUMINANCE, PIZZA HSP, CONTRAST, TEMP y CRATIO.
 # JSON: una linea con las claves que lista --help.
 #
 # Campos sin datos: no son un valor calculado ni un cero, y no cambian el
 # codigo de salida. En JSON, name, hueGroup, tagline, luminancePizza,
 # assigned_hex, distance y temperature salen como cadena vacia, y nouns y
-# adjectives como null; en la vista humana se muestran como guion (-).
+# adjectives como null. En la vista humana, los campos visibles salen como
+# guion (-); hueGroup y tagline solo viajan en JSON.
 #
 # Contraste: bestContrast elige entre negro y blanco, los dos extremos, por
 # ratio WCAG 2.1. No certifica contraste con otros colores de texto ni el
@@ -51,9 +52,11 @@ local -r LIST_RE='^[A-Za-z0-9_-]+$'
 # Umbral donde los ratios contra negro y blanco se igualan (WCAG 2.1); sobre
 # el, el texto legible es negro.
 local -r WCAG_FLIP=0.179
-# Columnas del nombre en la caja; el recorte reserva 3 para los puntos.
+# Columnas del nombre en la caja: '#' mas seis digitos para el hex de la
+# cabecera, 3 del separador ' · ' y 3 reservados para los puntos del recorte.
 local -r NAME_WIDTH=37
-local -r NAME_PREVIEW=$((NAME_WIDTH - 3))
+local -r HEX_SWATCH_WIDTH=7
+local -r NAME_PREVIEW=$((NAME_WIDTH - HEX_SWATCH_WIDTH - 3 - 3))
 # Rotulo de 14 columnas y valor de 24. El bloque de muestra tiene el mismo
 # ancho que el valor, sin relleno interno.
 local -r LABEL_WIDTH=14
@@ -80,7 +83,8 @@ help_lines=(
     '      --names         Un nombre por color, en orden; vacio sin servicio.'
     '      --list LIST     Lista de color.pizza (defecto: default; o --list=LIST)'
     '  :: Salida'
-    '      Humana: caja con color, coincidencia de paleta y accesibilidad.'
+    '      Humana: cabecera con hex coloreado y nombre, y caja con coordenadas,'
+    '      coincidencia de paleta y accesibilidad.'
     '      JSON: una linea con hex, name, hueGroup, tagline, rgb, hsl, oklch,'
     '      complement, luminanceWCAG, luminancePizza, bestContrast,'
     '      contrast_ratio, assigned_hex, distance, temperature, nouns y'
@@ -90,7 +94,8 @@ help_lines=(
     '      sin coincidencia no: la salida sigue siendo exitosa.'
     '      Sin color.pizza o sin coincidencia, name, hueGroup, tagline,'
     '      luminancePizza, assigned_hex, distance y temperature salen como'
-    '      cadena vacia en JSON (null nouns y adjectives) y guion (-) en la caja.'
+    '      cadena vacia en JSON (null nouns y adjectives); en la caja, los'
+    '      campos visibles salen como guion (-).'
     '      El grupo descriptivo se deriva de nouns; no es un campo group de la API.'
     '      bestContrast elige negro o blanco por ratio WCAG 2.1; PIZZA HSP es la'
     '      etiqueta de luminancePizza (brillo percibido 0-255) y luminanceWCAG'
@@ -386,17 +391,17 @@ if [[ ! -f "$SWATCH_HELPER_FILE" ]]; then
 fi
 autoload -Uz "$SWATCH_HELPER_FILE"
 local name_disp="${name:-"-"}"
-((${#name_disp} > NAME_WIDTH)) && name_disp="${name_disp[1,NAME_PREVIEW]}..."
+((${#name_disp} > NAME_PREVIEW + 3)) && name_disp="${name_disp[1,NAME_PREVIEW]}..."
 local contrast_disp="${contrast[1]:u}${contrast[2,-1]}"
 
 printf '╭────────────────────────────────────────╮\n'
-printf '│  %-*s │\n' "$NAME_WIDTH" "$name_disp"
+printf '│  '
+# pastel normaliza el hex a minusculas: se pinta directo para conservar la
+# mayuscula pedida en la cabecera.
+pastel paint "$contrast" -o "$hex" -n "${hex:u}"
+printf '%-*s │\n' "$((NAME_WIDTH - HEX_SWATCH_WIDTH))" " · ${name_disp}"
 printf '├────────────────────────────────────────┤\n'
 printf '│  %-38s│\n' "COLOR"
-printf '│  %-*s%-*s│\n' "$LABEL_WIDTH" "HUE GROUP" "$VALUE_WIDTH" "${hue_group:-"-"}"
-printf '│  %-*s' "$LABEL_WIDTH" "HEX"
-"${SWATCH_HELPER_FILE:t}" "$hex" "$contrast" "$VALUE_WIDTH"
-printf '│\n'
 printf '│  %-*s%-*s│\n' "$LABEL_WIDTH" "RGB" "$VALUE_WIDTH" "$rgb_c"
 printf '│  %-*s%-*s│\n' "$LABEL_WIDTH" "HSL" "$VALUE_WIDTH" "$hsl_c"
 printf '│  %-*s%-*s│\n' "$LABEL_WIDTH" "OKLCH" "$VALUE_WIDTH" "$oklch_c"
