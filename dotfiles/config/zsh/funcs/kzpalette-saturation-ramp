@@ -18,7 +18,7 @@
 #
 # La interpolacion vive aqui (bc); la conversion y la cuantizacion a 8 bits por
 # canal las delega en `pastel` (extra/pastel). El ajuste a gamut lo hace el
-# helper compartido `_kzpalette-oklch-fit`, igual que `kzpalette-oklch-scale`.
+# modulo compartido `lib/_kzpalette_oklch_fit.py`, igual que `kzpalette-oklch-scale`.
 #
 # Para saturacion HSL: ver kzpalette-hsl-ramp.
 #
@@ -287,7 +287,7 @@ hexs=()
 # gamut a esa L/H y recorta el techo de la rampa (ajuste, no recorte), asi
 # los pasos siguen ordenados. pastel convierte por lotes.
 local pyout rc
-local -r helper_py="${${(%):-%x}:h}/_kzpalette_oklch_fit.py"
+local -r helper_py="${${(%):-%x}:h}/lib/_kzpalette_oklch_fit.py"
 pyout="$(
     python3 - "$base" "$C_RED" "$C_RST" "$C_YEL" "$divisor" "${levels[@]}" "$helper_py" << 'PY'
 import importlib.util

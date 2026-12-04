@@ -1,5 +1,9 @@
 """Ajuste de croma OkLCh al gamut sRGB, compartido por las rampas.
 
+Modulo de `config/zsh/funcs/lib/`, subdirectorio de `fpath` que zsh no
+recursa: no se autoloada. Las rampas lo cargan directo con `importlib` (una
+sola vez por rampa, en proceso). No hay envoltorio zsh.
+
 La conversion y la cuantizacion las hace `pastel`: no falla, recorta. El
 ajuste reduce la croma probada hasta que el ida y vuelta conserva L, C y H
 dentro de las tolerancias. Los parametros son L y H explicitos porque una
@@ -77,7 +81,7 @@ def fit_chroma(l, h, chroma):
 
 def main(argv):
     if len(argv) < 3 or len(argv) % 3:
-        print(">>FAIL uso: _kzpalette-oklch-fit <L> <H> <croma>...",
+        print(">>FAIL uso: _kzpalette_oklch_fit.py <L> <H> <croma>...",
               file=sys.stderr)
         return 2
     try:
