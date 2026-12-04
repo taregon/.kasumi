@@ -19,7 +19,8 @@
 # Salida humana: cabecera con el hex coloreado y el nombre; rotulos RGB, HSL,
 # OKLCH, COMPLEMENT, ASSIGNED, DISTANCE y ACCESSIBILITY; este ultimo con
 # LUMINANCE, PIZZA HSP, CONTRAST, TEMP y CRATIO. La caja mide 42 columnas y el
-# nombre se recorta por columnas visibles (CJK y emoji ocupan dos).
+# nombre se recorta por columnas visibles: CJK y emoji ocupan dos y las marcas
+# sin avance (devanagari, arabes) ninguna.
 # JSON: una linea con las claves que lista --help; los textos libres van
 # escapados (barra invertida, comilla, salto de linea, tabulador y retorno).
 #
@@ -411,15 +412,27 @@ fi
 autoload -Uz "$SWATCH_HELPER_FILE"
 
 # La cabecera se mide en columnas, no en caracteres: los caracteres anchos
-# (CJK, emoji) ocupan dos, y tanto el recorte como el relleno de %-*s (que
-# cuenta caracteres) descuadrarian la caja. cut es la ultima posicion que cabe
-# en NAME_PREVIEW y cut_cols su ancho, sin los puntos que se anaden despues.
+# (CJK, emoji) ocupan dos y las marcas sin avance ninguno, y tanto el recorte
+# como el relleno de %-*s (que cuenta caracteres) descuadrarian la caja. Las
+# marcas cubren los diacriticos combinantes, el hebreo, los harakat arabes y
+# las vocales y viramas del devanagari del listado hindi. cut es la ultima
+# posicion que cabe en NAME_PREVIEW y cut_cols su ancho, sin los puntos.
 local name_disp="${name:-"-"}" c
 local -i i cp w cols=0 cut=0 cut_cols=0 used=0
 for ((i = 1; i <= ${#name_disp}; i++)); do
     c="${name_disp[i]}"
     cp=$(( #c ))
-    if (( cp >= 0x1100 && (cp <= 0x115F || (cp >= 0x2E80 && cp <= 0xA4CF) ||
+    if (((cp >= 0x0300 && cp <= 0x036F) || (cp >= 0x0483 && cp <= 0x0489) ||
+        (cp >= 0x0591 && cp <= 0x05C7) || (cp >= 0x0610 && cp <= 0x061A) ||
+        (cp >= 0x064B && cp <= 0x065F) || (cp >= 0x0670 && cp <= 0x0670) ||
+        (cp >= 0x06D6 && cp <= 0x06ED) || (cp >= 0x0900 && cp <= 0x0902) ||
+        (cp >= 0x093A && cp <= 0x093C) || (cp >= 0x0941 && cp <= 0x0948) ||
+        (cp >= 0x094D && cp <= 0x094D) || (cp >= 0x0951 && cp <= 0x0957) ||
+        (cp >= 0x0962 && cp <= 0x0963) || (cp >= 0x20D0 && cp <= 0x20F0) ||
+        (cp >= 0xFE00 && cp <= 0xFE0F) || (cp >= 0xFE20 && cp <= 0xFE2F) ||
+        cp == 0x200C || cp == 0x200D)); then
+        w=0
+    elif (( cp >= 0x1100 && (cp <= 0x115F || (cp >= 0x2E80 && cp <= 0xA4CF) ||
         (cp >= 0xAC00 && cp <= 0xD7A3) || (cp >= 0xF900 && cp <= 0xFAFF) ||
         (cp >= 0xFE30 && cp <= 0xFE6F) || (cp >= 0xFF00 && cp <= 0xFF60) ||
         (cp >= 0xFFE0 && cp <= 0xFFE6) || (cp >= 0x1F300 && cp <= 0x1FAFF) ||
