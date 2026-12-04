@@ -24,6 +24,7 @@
 # igual que kzpalette-oklch-scale); en hsl-saturation recorta pastel.
 #
 # Uso: kzpalette-saturation-ramp <color> [min] [max] [steps] [property] [view]
+#      [--names] [--]
 #   min       — saturacion inicial 0-100 (default: 0)
 #   max       — saturacion final 0-100 (default: la del base)
 #   steps     — entero >= 2 (default: 20)
@@ -35,14 +36,50 @@
 
 setopt localoptions noksharrays
 
-local show_names=0
+# Colores ANSI se resuelven antes de parsear: un flag invalido tambien avisa
+# con color. Sin TTY quedan vacios.
+if [[ -t 1 ]]; then
+    local -r C_BLU=$'\033[0;34m' C_YEL=$'\033[0;33m' C_RED=$'\033[0;31m' C_RST=$'\033[0m'
+else
+    local -r C_BLU='' C_YEL='' C_RED='' C_RST=''
+fi
+
+# El uso completo se define antes del parser: un flag invalido lo cita.
+local -r USAGE='kzpalette-saturation-ramp <color> [min] [max] [steps] [property] [view] [--names] [--]'
+
+# ──「 ARGUMENTOS 」────────────────────────────────────────
+# Parsea flags y operandos en una pasada; `--` corta la interpretacion de flags
+# y todo lo posterior se toma como color. Un flag desconocido es uso invalido
+# (rc 2) en vez de colarse como color; un numero negativo si es operando, para
+# que el error hable de min/max y no de la opcion.
+local show_names=0 help=0
 local -a _pos=()
-local _arg
-for _arg in "$@"; do
-    case "$_arg" in
-        --names) show_names=1 ;;
-        *) _pos+=("$_arg") ;;
+while (($# > 0)); do
+    case "$1" in
+        -h | --help)
+            help=1
+            ;;
+        --names)
+            show_names=1
+            ;;
+        --)
+            shift
+            _pos+=("$@")
+            break
+            ;;
+        -[0-9]*)
+            _pos+=("$1")
+            ;;
+        -*)
+            printf '%s>>FAIL Opcion desconocida: %s.%s\n' "$C_RED" "$1" "$C_RST" >&2
+            printf '   Uso: %s.\n' "$USAGE" >&2
+            return 2
+            ;;
+        *)
+            _pos+=("$1")
+            ;;
     esac
+    shift
 done
 local base="${_pos[1]:-}"
 local sat_min="${_pos[2]:-0}"
@@ -52,11 +89,6 @@ local property="${_pos[5]:-oklch-c}"
 local view="${_pos[6]:-}"
 local -r NAME_HELPER='_kzcolor-color-name'
 local -r NEAREST_HELPER='_kzpalette-nearest'
-if [[ -t 1 ]]; then
-    local -r C_BLU=$'\033[0;34m' C_YEL=$'\033[0;33m' C_RED=$'\033[0;31m' C_RST=$'\033[0m'
-else
-    local -r C_BLU='' C_YEL='' C_RED='' C_RST=''
-fi
 
 # ──「 VALIDACION 」──────────────────────────────────────────
 # Valida vista de ayuda, numericos y rango antes de tocar pastel o bc.
@@ -65,9 +97,9 @@ local num_re='^[0-9]+(\.[0-9]+)?$'
 local int_re='^[0-9]+$'
 
 # ──「 AYUDA 」───────────────────────────────────────────────
-if [[ "$base" == "-h" || "$base" == "--help" ]]; then
+if ((help)); then
     printf '%s>>HELP Uso: kzpalette-saturation-ramp <color> [min] [max]%s\n' "$C_BLU" "$C_RST"
-    printf '            [steps] [property] [view] [--names]\n'
+    printf '            [steps] [property] [view] [--names] [--]\n'
     printf '  :: Que hace\n'
     printf '      Rampa de saturacion desde un color: de gris al base.\n'
     printf '  :: Argumentos\n'
@@ -78,6 +110,7 @@ if [[ "$base" == "-h" || "$base" == "--help" ]]; then
     printf '      [property]  oklch-c|c | hsl-saturation|s (defecto: oklch-c)\n'
     printf '      [view]      block|data (defecto: block en terminal, data en pipe)\n'
     printf '      [--names]   Anade el nombre color.pizza (instancia local) por color.\n'
+    printf '      [--]        Fin de opciones; lo posterior se toma como color.\n'
     printf '  :: Propiedades\n'
     printf '      oklch-c         Croma OkLCh (0-100 se divide a 250: 0.000-0.400);\n'
     printf '                      L y H de OkLCh constantes; se ajusta al gamut\n'
@@ -100,9 +133,15 @@ if [[ "$base" == "-h" || "$base" == "--help" ]]; then
     return 0
 fi
 
+if ((${#_pos[@]} > 6)); then
+    printf '%s>>FAIL Demasiados argumentos posicionales.%s\n' "$C_RED" "$C_RST" >&2
+    printf '   Uso: %s.\n' "$USAGE" >&2
+    return 2
+fi
+
 if [[ -z "$base" ]]; then
     printf '%s>>FAIL Falta el color base.%s\n' "$C_RED" "$C_RST" >&2
-    printf '   Uso: kzpalette-saturation-ramp <color> [min] [max] [steps] [property] [view].\n' >&2
+    printf '   Uso: %s.\n' "$USAGE" >&2
     return 2
 fi
 
