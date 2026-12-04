@@ -34,12 +34,17 @@
 # ratio WCAG 2.1. No certifica contraste con otros colores de texto ni el
 # cumplimiento completo de una interfaz.
 #
-# Brillo: PIZZA HSP es la etiqueta de luminancePizza, el brillo percibido HSP
-# de color.pizza en escala 0-255 (sqrt(0.299R^2 + 0.587G^2 + 0.114B^2)); no
-# es luminancia WCAG.
+# Brillo: PIZZA HSP es la etiqueta de luminancePizza, el brillo percibido de
+# color.pizza en escala 0-255: aplica la formula HSP con los canales ya
+# ponderados, sqrt((0.299R)^2 + (0.587G)^2 + (0.114B)^2), sobre el hex
+# asignado y no sobre el pedido. No es luminancia WCAG.
 #
-# Paleta: assigned_hex y distance describen la coincidencia del servicio; no
-# sustituyen el color de entrada ni se aplican a ningun archivo.
+# Paleta: assigned_hex, distance y PIZZA HSP describen la coincidencia del
+# servicio; no sustituyen el color de entrada ni se aplican a ningun archivo.
+# --list elige el catalogo de nombres: cambia name, assigned_hex, distance y
+# luminancePizza. hueGroup, temperature y adjectives salen del dataset de
+# descripciones en ingles y no dependen de la lista; tagline solo existe en la
+# lista default.
 #
 # --list acepta solo letras, digitos, guion y guion bajo.
 # Niveles: >>HELP en stdout; >>FAIL en stderr.
