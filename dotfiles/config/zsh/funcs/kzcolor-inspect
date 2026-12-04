@@ -17,7 +17,8 @@
 # Salida humana: cabecera con el hex coloreado y el nombre; rotulos RGB, HSL,
 # OKLCH, COMPLEMENT, ASSIGNED, DISTANCE y ACCESSIBILITY; este ultimo con
 # LUMINANCE, PIZZA HSP, CONTRAST, TEMP y CRATIO.
-# JSON: una linea con las claves que lista --help.
+# JSON: una linea con las claves que lista --help; los textos libres van
+# escapados (barra invertida, comilla, salto de linea, tabulador y retorno).
 #
 # Campos sin datos: no son un valor calculado ni un cero, y no cambian el
 # codigo de salida. En JSON, name, hueGroup, tagline, luminancePizza,
@@ -358,23 +359,26 @@ local -a wcag_field=(${=wcag})
 local luminance="${wcag_field[1]}" contrast="${wcag_field[2]}" ratio="${wcag_field[3]}:1"
 
 # ──「 SALIDA JSON 」─────────────────────────────────────────
+# nouns y adjectives llegan serializados por jaq. Los textos libres se escapan
+# en un solo punto: el duplicado por variable dejaba hueGroup sin escapar.
 if ((json)); then
-    # Los textos libres se escapan porque el dataset puede incluir comillas.
-    local e_name="${name//\\/\\\\}"
-    e_name="${e_name//\"/\\\"}"
-    e_name="${e_name//$'\n'/\\n}"
-    local e_tagline="${tagline//\\/\\\\}"
-    e_tagline="${e_tagline//\"/\\\"}"
-    e_tagline="${e_tagline//$'\n'/\\n}"
-    local e_temperature="${temperature//\\/\\\\}"
-    e_temperature="${e_temperature//\"/\\\"}"
-    e_temperature="${e_temperature//$'\n'/\\n}"
+    local f v
+    for f in name tagline temperature hue_group; do
+        v="${(P)f}"
+        v="${v//\\/\\\\}"
+        v="${v//\"/\\\"}"
+        v="${v//$'\n'/\\n}"
+        v="${v//$'\t'/\\t}"
+        v="${v//$'\r'/\\r}"
+        printf -v "$f" '%s' "$v"
+    done
 
-    printf '{"hex":"%s","name":"%s","hueGroup":"%s","tagline":"%s",''"rgb":"%s","hsl":"%s","oklch":"%s","complement":"%s",''"luminanceWCAG":"%s","luminancePizza":"%s","bestContrast":"%s","contrast_ratio":"%s",''"assigned_hex":"%s","distance":"%s","temperature":"%s",''"nouns":%s,"adjectives":%s}\n' \
-        "$hex" "$e_name" "$hue_group" "$e_tagline" \
+    # Plantilla unica: el orden de las claves es el contrato.
+    printf '{"hex":"%s","name":"%s","hueGroup":"%s","tagline":"%s","rgb":"%s","hsl":"%s","oklch":"%s","complement":"%s","luminanceWCAG":"%s","luminancePizza":"%s","bestContrast":"%s","contrast_ratio":"%s","assigned_hex":"%s","distance":"%s","temperature":"%s","nouns":%s,"adjectives":%s}\n' \
+        "$hex" "$name" "$hue_group" "$tagline" \
         "$rgb" "$hsl" "$oklch" "$complement" \
         "$luminance" "$pizza_luminance" "$contrast" "$ratio" \
-        "$assigned" "$distance" "$e_temperature" \
+        "$assigned" "$distance" "$temperature" \
         "$nouns" "$adjectives"
     return 0
 fi
