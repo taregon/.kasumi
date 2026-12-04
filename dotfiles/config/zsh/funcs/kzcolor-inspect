@@ -10,8 +10,10 @@
 #                 Acepta varios colores o stdin.
 #   --list LIST   Lista de color.pizza (defecto: default; o --list=LIST)
 #
-# Requiere: pastel. color.pizza es opcional: sin curl, sin jaq, sin el servicio
-# en 127.0.0.1:8080 o sin coincidencia en la lista, los campos de paleta y
+# Requiere: pastel. La vista humana necesita ademas el helper
+# lib/_kzcolor-swatch, que se valida junto a las demas dependencias.
+# color.pizza es opcional: sin curl, sin jaq, sin el servicio en
+# 127.0.0.1:8080 o sin coincidencia en la lista, los campos de paleta y
 # descripcion quedan sin datos y el resto se calcula igual.
 #
 # Salida humana: cabecera con el hex coloreado y el nombre; rotulos RGB, HSL,
@@ -39,7 +41,8 @@
 #
 # --list acepta solo letras, digitos, guion y guion bajo.
 # Niveles: >>HELP en stdout; >>FAIL en stderr.
-# Codigos: 0 exito; 1 falta pastel; 2 uso invalido o color no parseable.
+# Codigos: 0 exito; 1 falta pastel o el helper de la vista humana; 2 uso
+# invalido o color no parseable.
 # --names siempre devuelve 0: stdout transporta el artefacto y una linea vacia
 # por color conserva la correspondencia posicional.
 
@@ -251,6 +254,15 @@ if ! command -v pastel > /dev/null 2>&1; then
     return 1
 fi
 
+# La vista humana pinta las muestras con el helper de lib/, asi que se exige
+# antes de gastar conversiones y una consulta al servicio; --json no lo usa.
+# Se decide con -f: autoload marca functions_source aunque el archivo falte.
+if ((!json)) && [[ ! -f "$SWATCH_HELPER_FILE" ]]; then
+    printf '%s>>FAIL helper %s no disponible.%s\n' \
+        "$C_RED" "${SWATCH_HELPER_FILE:t}" "$C_RST" >&2
+    return 1
+fi
+
 # ──「 PASTEL 」──────────────────────────────────────────────
 # La primera conversion valida el color; las siguientes ya no pueden fallar.
 local hex out
@@ -386,13 +398,8 @@ fi
 # ──「 SALIDA HUMANA 」───────────────────────────────────────
 # La caja mantiene 40 columnas interiores: 2 de margen, 14 de rotulo y 24 de
 # valor. tagline y nouns se omiten por verbosidad: solo viajan en JSON.
-# Helper de render; carga por ruta absoluta desde lib/, sin fpath. La ausencia
-# se decide con -f: autoload marca functions_source aunque el archivo falte.
-if [[ ! -f "$SWATCH_HELPER_FILE" ]]; then
-    printf '%s>>FAIL helper %s no disponible.%s\n' \
-        "$C_RED" "${SWATCH_HELPER_FILE:t}" "$C_RST" >&2
-    return 1
-fi
+# El helper ya se valido en DEPENDENCIAS; aqui solo se carga, por ruta
+# absoluta desde lib/, sin fpath.
 autoload -Uz "$SWATCH_HELPER_FILE"
 local name_disp="${name:-"-"}"
 ((${#name_disp} > NAME_PREVIEW + 3)) && name_disp="${name_disp[1,NAME_PREVIEW]}..."
