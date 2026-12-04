@@ -1,7 +1,8 @@
 # vim: filetype=zsh
 # Genera una escala de 9 pasos (100-900), 11 con alcance total (50-950), en Oklch.
 # La conversion sRGB <-> Oklch la hace `pastel` (extra/pastel); la interpolacion
-# polar, la inversion idempotente y el ajuste a gamut viven aqui.
+# polar y la inversion idempotente viven aqui; el ajuste a gamut esta en el
+# helper compartido `_kzpalette-oklch-fit`.
 #
 # Metodo (Oklch de CSS Color 4, hue constante; matrices de Bjorn Ottosson):
 # ancla en paso 200, progress = (step-200)/700, endpoint light = max(0.97, L0),
@@ -18,7 +19,7 @@
 # Gamut: Oklch no tiene gamut, sRGB si; pastel recorta en vez de fallar, asi que el
 # ajuste aproxima fitOklch reduciendo chroma (*0.9, hasta 24 intentos) hasta que el ida
 # y vuelta via pastel coincide (tol L/C 0.004, hue 2 grados, hue libre en casi
-# acromaticos). El fallback a C=0 siempre mapea porque el eje acromatico con
+# acromaticos). Lo implementa `_kzpalette-oklch-fit`, compartido con la rampa de croma. El fallback a C=0 siempre mapea porque el eje acromatico con
 # L in [0,1] esta en gamut. Refs: Ottosson 2020 (matrices D65), MDN oklch()
 # (L C H), CSS Color 4 (gamut mapping con JND 0.02 en deltaEOK; aqui descenso
 # *0.9 con tol 0.004). Precision conocida (frontera de gamut de pastel): pasos en
@@ -114,89 +115,36 @@ fi
 # Un solo proceso python calcula la rampa completa (inversion del ancla,
 # interpolacion polar y ajuste a gamut) y emite lineas PASO HEX CROMA.
 # Falla con el mensaje de python en stderr y propaga su codigo.
-local raw rc
-raw="$(
-    python3 - "$color" "$anchor" "$direction" "$scope" "$C_RED" "$C_RST" << 'PY'
-import re
-import subprocess
+local pyout rc
+local -r helper_py="${${(%):-%x}:h}/_kzpalette_oklch_fit.py"
+pyout="$(
+    python3 - "$color" "$anchor" "$direction" "$scope" "$C_RED" "$C_RST" "$helper_py" << 'PY'
+import importlib.util
 import sys
+
+# El ajuste a gamut vive en el modulo compartido; aqui se interpolan los pasos
+# y se emite la rampa.
+helper_path = sys.argv[-1]
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("kz_oklch_fit", helper_path)
+fit = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(fit)
 
 # ──「 CONSTANTES 」──────────────────────────────────────────
 # Rampa (BASE_STEP, SPAN), endpoints (L_LIGHT, L_DARK), croma (C_DECAY),
-# ajuste (FIT_TRIES, FIT_FACTOR, TOL_*), pasos (BASE/EXTRA_STEPS,
-# ANCHOR_MAX), angulo (HUE_MAX) y sentidos (DIRECTION_ABBR).
+# pasos (BASE/EXTRA_STEPS, ANCHOR_MAX) y sentidos (DIRECTION_ABBR).
+# La conversion y el ajuste a gamut estan en el modulo compartido.
 BASE_STEP = 200
 SPAN = 700.0
 L_LIGHT = 0.97
 L_DARK = 0.18
 C_DECAY = 0.5
-FIT_TRIES = 24
-FIT_FACTOR = 0.9
-TOL_L = 0.004
-TOL_C = 0.004
-TOL_H = 2.0
 # Escala base de 9 pasos; full agrega 50 y 950 (extremos de la rampa clasica).
 BASE_STEPS = (100, 200, 300, 400, 500, 600, 700, 800, 900)
 EXTRA_STEPS = (50, 950)
 ANCHOR_MAX = 800
-HUE_MAX = 360.0
 # Abreviaturas de sentido.
 DIRECTION_ABBR = {"l": "light", "d": "dark"}
-
-# ──「 CONVERSION 」──────────────────────────────────────────
-# Ida y vuelta sRGB <-> Oklch delegada en pastel.
-def run_pastel(*args):
-    proc = subprocess.run(
-        ["pastel", *args],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-    )
-    if proc.returncode != 0:
-        raise SystemExit(f"pastel fallo: {proc.stderr.strip()}")
-    return proc.stdout.strip()
-
-OKLCH_RE = re.compile(
-    r"oklch\(\s*([0-9.]+)\s*,?\s+([0-9.]+)\s*,?\s+([0-9.]+)\s*\)",
-    re.IGNORECASE,
-)
-
-def to_oklch(color):
-    out = run_pastel("format", "oklch", color)
-    match = OKLCH_RE.search(out)
-    if not match:
-        raise SystemExit(f"No se pudo leer Oklch de {color}: {out}")
-    return float(match.group(1)), float(match.group(2)), float(match.group(3))
-
-def to_hex(l, c, h):
-    l = min(1.0, max(0.0, l))
-    c = max(0.0, c)
-    h = h % HUE_MAX
-    return run_pastel("format", "hex", f"oklch({l:.6f} {c:.6f} {h:.4f})")
-
-def hue_distance(a, b):
-    # 540 = HUE_MAX + 180: desplaza para medir distancia circular con signo.
-    return abs(((a - b) % HUE_MAX + 540.0) % HUE_MAX - 180.0)
-
-# ──「 AJUSTE 」──────────────────────────────────────────────
-# Aproxima fitOklch reduciendo chroma hasta que el ida y vuelta via pastel
-# coincida; pastel recorta gamut, no falla.
-def fit_hex(l, c, h, l_tol=TOL_L, c_tol=TOL_C, h_tol=TOL_H):
-    l = min(1.0, max(0.0, l))
-    c = max(0.0, c)
-    h = h % HUE_MAX
-    candidate = c
-    for _ in range(FIT_TRIES):
-        rendered = to_hex(l, candidate, h)
-        bl, bc, bh = to_oklch(rendered)
-        dl = abs(bl - l)
-        dc = abs(bc - candidate)
-        dh = hue_distance(bh, h)
-        hue_ok = dh <= h_tol or candidate < 0.01 or bc < 0.005
-        if dl <= l_tol and dc <= c_tol and hue_ok:
-            return rendered, candidate
-        candidate *= FIT_FACTOR
-    return to_hex(l, 0.0, h), 0.0
 
 # ──「 ESCALA 」──────────────────────────────────────────────
 # Valida ancla/sentido, invierte el 200 implicito si el ancla no es 200
@@ -228,47 +176,47 @@ if anchor > ANCHOR_MAX:
 if direction not in ("light", "dark"):
     fail(f"side invalido: {direction} (usa light|dark|l|d)")
 
-anchor_hex = run_pastel("format", "hex", color)
-la, ca, ha = to_oklch(anchor_hex)
+anchor_hex = fit.run_pastel("format", "hex", color)
+anchor_l, anchor_c, anchor_h = fit.read_oklch(anchor_hex)
 
 if anchor == BASE_STEP:
-    l200, c200, h200 = la, ca, ha
+    ramp_l, ramp_c, ramp_h = anchor_l, anchor_c, anchor_h
 else:
     progress_a = (anchor - BASE_STEP) / SPAN
     denom = 1.0 - progress_a
-    c200 = ca / (1.0 - progress_a * C_DECAY)
-    # Invierte LA = L200 + (endpoint(L200)-L200)*progressA por rama,
-    # validando la condicion de la rama (max/min del endpoint).
-    l200 = None
+    ramp_c = anchor_c / (1.0 - progress_a * C_DECAY)
+    # Invierte ramp_l + (endpoint-ramp_l)*progressA por rama, validando la
+    # condicion de la rama (max/min del endpoint).
+    ramp_l = None
     if direction == "light":
-        # Rama endpoint = L_LIGHT (vale si L200 < L_LIGHT).
-        candidate = (la - L_LIGHT * progress_a) / denom
-        if candidate < L_LIGHT:
-            l200 = candidate
+        # Rama endpoint = L_LIGHT (vale si ramp_l < L_LIGHT).
+        trial_l = (anchor_l - L_LIGHT * progress_a) / denom
+        if trial_l < L_LIGHT:
+            ramp_l = trial_l
         else:
-            # Rama endpoint = L200: entonces LA = L200.
-            l200 = la
+            # Rama endpoint = ramp_l: entonces anchor_l = ramp_l.
+            ramp_l = anchor_l
     else:
-        # Rama endpoint = L_DARK (vale si L200 > L_DARK).
-        candidate = (la - L_DARK * progress_a) / denom
-        if candidate > L_DARK:
-            l200 = candidate
+        # Rama endpoint = L_DARK (vale si ramp_l > L_DARK).
+        trial_l = (anchor_l - L_DARK * progress_a) / denom
+        if trial_l > L_DARK:
+            ramp_l = trial_l
         else:
-            l200 = la
-    h200 = ha
+            ramp_l = anchor_l
+    ramp_h = anchor_h
 
-endpoint = max(L_LIGHT, l200) if direction == "light" else min(L_DARK, l200)
+endpoint = max(L_LIGHT, ramp_l) if direction == "light" else min(L_DARK, ramp_l)
 
 # ──「 EMISION 」─────────────────────────────────────────────
 for step in STEPS:
     if step == anchor:
-        print(f"{step:03d} {anchor_hex} {ca:.3f}")
+        print(f"{step:03d} {anchor_hex} {anchor_c:.3f}")
         continue
     progress = (step - BASE_STEP) / SPAN
-    l = l200 + (endpoint - l200) * progress
-    c = c200 * (1.0 - progress * C_DECAY)
-    step_hex, step_c = fit_hex(l, c, h200)
-    print(f"{step:03d} {step_hex} {step_c:.3f}")
+    step_l = ramp_l + (endpoint - ramp_l) * progress
+    step_c_requested = ramp_c * (1.0 - progress * C_DECAY)
+    step_hex, step_c_fitted = fit.fit_chroma(step_l, ramp_h, step_c_requested)
+    print(f"{step:03d} {step_hex} {step_c_fitted:.3f}")
 PY
 )"
 rc=$?
@@ -282,7 +230,7 @@ fi
 # cada fila cierra con un unico printf. 10# fuerza base 10, porque los
 # pasos vienen a 3 digitos y 050 seria octal en aritmetica zsh.
 local -r ICON=$'\uf4ee'
-local line step hex rest chroma mark af dir_label
+local line step hex fields chroma anchor_mark is_anchor dir_label
 if [[ "$lview" == 'data' ]]; then
     case "${direction:l}" in
         l | light)
@@ -298,28 +246,28 @@ if [[ "$lview" == 'data' ]]; then
     printf '>>INFO Columnas: hex step C_oklch anchor\n'
     printf '>>INFO Direccion: %s\n' "$dir_label"
 fi
-for line in "${(@f)raw}"; do
+for line in "${(@f)pyout}"; do
     step="${line%% *}"
-    rest="${line#* }"
-    hex="${rest%% *}"
-    chroma="${rest##* }"
+    fields="${line#* }"
+    hex="${fields%% *}"
+    chroma="${fields##* }"
     if ((10#$step == 10#$anchor)); then
-        mark=' [*]'
+        anchor_mark=' [*]'
     else
-        mark=''
+        anchor_mark=''
     fi
     case "$lview" in
         block)
-            pastel paint -n "$hex" "▋  ${ICON}   Lorem ipsum dolor sit amet  │ Oklch ├── ${hex} ──  ${step}  ── C ${chroma} ──┤  🮍███🮌${mark} "
+            pastel paint -n "$hex" "▋  ${ICON}   Lorem ipsum dolor sit amet  │ Oklch ├── ${hex} ──  ${step}  ── C ${chroma} ──┤  🮍███🮌${anchor_mark} "
             printf '\n'
             ;;
         *)
-            if [[ -n "$mark" ]]; then
-                af=1
+            if [[ -n "$anchor_mark" ]]; then
+                is_anchor=1
             else
-                af=0
+                is_anchor=0
             fi
-            printf '%s %s %s %s\n' "$hex" "$step" "$chroma" "$af"
+            printf '%s %s %s %s\n' "$hex" "$step" "$chroma" "$is_anchor"
             ;;
     esac
 done

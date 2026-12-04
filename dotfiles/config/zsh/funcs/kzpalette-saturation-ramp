@@ -17,9 +17,8 @@
 # el mismo hex.
 #
 # La interpolacion vive aqui (bc); la conversion y la cuantizacion a 8 bits por
-# canal las delega en `pastel` (extra/pastel). El ajuste a gamut vive en el
-# bloque python (chroma *0.9 por intento, tol L/C 0.004 y H 2 grados, igual que
-# kzpalette-oklch-scale).
+# canal las delega en `pastel` (extra/pastel). El ajuste a gamut lo hace el
+# helper compartido `_kzpalette-oklch-fit`, igual que `kzpalette-oklch-scale`.
 #
 # Para saturacion HSL: ver kzpalette-hsl-ramp.
 #
@@ -262,8 +261,8 @@ fi
 
 # ──「 GENERACION 」──────────────────────────────────────────
 local -r ICON=$'\uf4ee'
-local i pctv sat_pct sat_unit hex_color oklch lch Lval Cval rest closest marker name_suffix
-local -a rows pcts hexs lchs color_names
+local i level_text sat_pct sat_unit hex_color oklch lch Lval Cval rest closest marker name_suffix
+local -a rows levels labels hexs lchs color_names
 # Un solo bc calcula todos los niveles en la unidad de la propiedad; el bloque
 # python los convierte a croma OkLCh dividiendo por `divisor`.
 local bc_in="scale=4;"
@@ -276,11 +275,11 @@ if ((${#rows[@]} != steps)); then
     return 1
 fi
 for ((i = 1; i <= steps; i++)); do
-    pctv="${rows[i]}"
+    level_text="${rows[i]}"
     # bc omite el cero inicial; printf y pastel lo aceptan, pero se
     # normaliza para no depender de ello.
-    [[ "$pctv" == .* ]] && pctv="0$pctv"
-    pcts+=("$pctv")
+    [[ "$level_text" == .* ]] && level_text="0$level_text"
+    levels+=("$level_text")
 done
 
 hexs=()
@@ -288,81 +287,57 @@ hexs=()
 # gamut a esa L/H y recorta el techo de la rampa (ajuste, no recorte), asi
 # los pasos siguen ordenados. pastel convierte por lotes.
 local pyout rc
+local -r helper_py="${${(%):-%x}:h}/_kzpalette_oklch_fit.py"
 pyout="$(
-    python3 - "$base" "$C_RED" "$C_RST" "$C_YEL" "$divisor" "${pcts[@]}" << 'PY'
-import re
-import subprocess
+    python3 - "$base" "$C_RED" "$C_RST" "$C_YEL" "$divisor" "${levels[@]}" "$helper_py" << 'PY'
+import importlib.util
 import sys
 from decimal import Decimal, ROUND_DOWN
 
-# Ajuste a gamut: mismas constantes que kzpalette-oklch-scale (techo *0.9 por
-# intento, tol L/C 0.004 y hue 2 grados, hue libre en casi acromaticos).
-FIT_TRIES = 24
-FIT_FACTOR = 0.9
-TOL_L = 0.004
-TOL_C = 0.004
-TOL_H = 2.0
+# El ajuste a gamut vive en el modulo compartido; aqui solo se decide el
+# techo de la rampa, se reescala el rango y se formatea la salida.
+helper_path = sys.argv[-1]
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("kz_oklch_fit", helper_path)
+fit = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(fit)
+
 # Factor de la unidad: 250 en la escala 0-100, 1 con --abs (el valor ya es
 # croma OkLCh).
 SCALE = float(sys.argv[5])
-
-OKLCH_RE = re.compile(r'OkLCh\(([-\d.]+), ([-\d.]+), ([-\d.]+)\)')
-
 base, red, rst, yellow = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
-targets = [float(value) / SCALE for value in sys.argv[6:]]
+targets = [float(value) / SCALE for value in sys.argv[6:-1]]
 if not targets:
     print(f"{red}>>FAIL sin niveles que generar.{rst}", file=sys.stderr)
     raise SystemExit(2)
+
 
 def fail(msg, rc=1):
     print(f"{red}>>FAIL {msg}{rst}", file=sys.stderr)
     raise SystemExit(rc)
 
-def pastel(*args):
-    proc = subprocess.run(["pastel", *args], stdout=subprocess.PIPE,
-                          stderr=subprocess.PIPE, text=True)
-    if proc.returncode != 0:
-        fail(f"pastel fallo: {proc.stderr.strip()}")
-    return proc.stdout.strip()
 
-def parse(line, hex_color=''):
-    found = OKLCH_RE.search(line)
-    if not found:
-        fail(f"no se pudo leer OkLCh de {hex_color or line}")
-    return tuple(float(value) for value in found.groups())
+try:
+    base_l, base_c, base_h = fit.read_oklch(base)
+except fit.FitError as error:
+    fail(str(error), rc=2)
 
-match = OKLCH_RE.search(pastel("format", "oklch", base))
-if not match:
-    fail(f"no se pudo leer OkLCh de {base}")
-l0, c0, h0 = tuple(float(value) for value in match.groups())
 
 def colors_of(chroma):
     # L y H del base constantes: solo se mueve el croma pedido.
-    return [f"oklch({l0:.4f} {value:.4f} {h0:.4f})" for value in chroma]
+    return [f"oklch({base_l:.6f} {value:.6f} {base_h:.6f})"
+            for value in chroma]
 
-def fits(hex_color, target):
-    # Un paso ajusta si conserva L/H y no pierde croma mas alla de la tol.
-    lv, cv, hv = parse(pastel("format", "oklch", hex_color), hex_color)
-    if abs(lv - l0) > TOL_L or cv < target - TOL_C:
-        return False
-    return target <= 0.01 or abs((hv - h0 + 180.0) % 360.0 - 180.0) <= TOL_H
 
-# Techo: croma maximo del ultimo paso. A L/H fijos el gamut es el intervalo
-# [0, techo], asi que los pasos menores entran sin probarlos uno por uno.
-ceiling = max(targets)
-for _ in range(FIT_TRIES):
-    probe = pastel("format", "hex", colors_of([ceiling])[0])
-    if fits(probe, ceiling):
-        break
-    ceiling *= FIT_FACTOR
-else:
-    # Ningun croma entra a esa L/H (p. ej. negro o blanco): es el base, no el
-    # calculo, asi que se informa como uso invalido.
+# Techo: el mayor croma que entra en gamut a esa L/H. El ajuste no recorta
+# cada paso, sino que reescala el rango entero, asi los pasos siguen ordenados.
+try:
+    _, ceiling = fit.fit_chroma(base_l, base_h, max(targets))
+except fit.FitError as error:
+    fail(str(error), rc=2)
+if ceiling <= 0:
     fail(f"{base} no admite croma OkLCh a esa L/H; usa un base con croma", rc=2)
 
-# Si el pedido excede el techo, se reescala el rango entero al gamut
-# disponible en vez de amontonar pasos en el techo: la rampa sigue cubriendo
-# min..max, y se avisa porque el max aplicado difiere.
 low, high = min(targets), max(targets)
 
 # Formato unico de la croma aplicada y de los techos en la unidad activa.
@@ -373,6 +348,7 @@ def shown(value):
     number = (Decimal(str(value)) * Decimal(str(SCALE))).quantize(
         quantum, rounding=ROUND_DOWN)
     return f"{number:.4f}" if SCALE == 1 else f"{number:.1f}"
+
 
 # Con min en el techo o por encima no hay rango representable: el factor seria
 # nulo o negativo y la rampa se aplanaria o descendaria. Es uso invalido, no un
@@ -389,7 +365,10 @@ else:
     factor = 1.0
 applied = [low + (target - low) * factor for target in targets]
 
-hexes = pastel("format", "hex", *colors_of(applied)).split()
+try:
+    hexes = fit.run_pastel("format", "hex", *colors_of(applied)).split()
+except fit.FitError as error:
+    fail(str(error))
 if len(hexes) != len(applied):
     fail(f"pastel no convirtio los {len(applied)} colores a hex")
 
@@ -399,17 +378,17 @@ PY
 )"
 rc=$?
 ((rc != 0)) && return "$rc"
-local -a gen=("${(@f)pyout}")
-((${#gen[@]} == steps)) || {
+local -a generated=("${(@f)pyout}")
+((${#generated[@]} == steps)) || {
     printf '%s>>FAIL no se pudieron generar %s colores.%s\n' "$C_RED" "$steps" "$C_RST" >&2
     return 1
 }
 # python devuelve "pct hex": el pct es el croma aplicado, que difiere del
 # pedido si el rango se reescalo al gamut.
-pcts=()
+labels=()
 for ((i = 1; i <= steps; i++)); do
-    pcts+=("${gen[i]%% *}")
-    hexs+=("${gen[i]##* }")
+    labels+=("${generated[i]%% *}")
+    hexs+=("${generated[i]##* }")
 done
 
 # Nombres opcionales desde color.pizza via kzcolor-inspect. La lista se acepta
@@ -461,10 +440,10 @@ for ((i = 1; i <= steps; i++)); do
         # Python ya formatea el croma con la precision de la unidad (4
         # decimales con --abs, 1 en la escala 0-100); aqui solo se alinea.
         if ((raw)); then
-            sat_pct=$(printf '%7s' "${pcts[i]}")
+            sat_pct=$(printf '%7s' "${labels[i]}")
             sat_unit=''
         else
-            sat_pct=$(printf '%4s' "${pcts[i]}")
+            sat_pct=$(printf '%4s' "${labels[i]}")
             sat_unit='%'
         fi
         marker=''
