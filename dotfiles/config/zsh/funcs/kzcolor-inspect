@@ -18,7 +18,8 @@
 #
 # Salida humana: cabecera con el hex coloreado y el nombre; rotulos RGB, HSL,
 # OKLCH, COMPLEMENT, ASSIGNED, DISTANCE y ACCESSIBILITY; este ultimo con
-# LUMINANCE, PIZZA HSP, CONTRAST, TEMP y CRATIO.
+# LUMINANCE, PIZZA HSP, CONTRAST, TEMP y CRATIO. La caja mide 42 columnas y el
+# nombre se recorta por columnas visibles (CJK y emoji ocupan dos).
 # JSON: una linea con las claves que lista --help; los textos libres van
 # escapados (barra invertida, comilla, salto de linea, tabulador y retorno).
 #
@@ -56,15 +57,22 @@ local -r LIST_RE='^[A-Za-z0-9_-]+$'
 # Umbral donde los ratios contra negro y blanco se igualan (WCAG 2.1); sobre
 # el, el texto legible es negro.
 local -r WCAG_FLIP=0.179
-# Columnas del nombre en la caja: '#' mas seis digitos para el hex de la
-# cabecera, 3 del separador ' · ' y 3 reservados para los puntos del recorte.
-local -r NAME_WIDTH=37
-local -r HEX_SWATCH_WIDTH=7
-local -r NAME_PREVIEW=$((NAME_WIDTH - HEX_SWATCH_WIDTH - 3 - 3))
-# Rotulo de 14 columnas y valor de 24. El bloque de muestra tiene el mismo
-# ancho que el valor, sin relleno interno.
+# Caja de 40 columnas interiores: 2 de margen, 14 de rotulo y 24 de valor. Las
+# reglas y los anchos salen de BOX_WIDTH, no de literales repetidos.
+local -r BOX_WIDTH=40
+local -r INNER_WIDTH=$((BOX_WIDTH - 2))
 local -r LABEL_WIDTH=14
 local -r VALUE_WIDTH=24
+# Cabecera: el hex ocupa 7 columnas sobre su propio fondo, el separador 3 y los
+# puntos del recorte otros 3; la ultima columna queda libre antes del borde.
+local -r HEX_SWATCH_WIDTH=7
+local -r NAME_SEP=' · '
+local -r ELLIPSIS='...'
+local -r NAME_WIDTH=$((INNER_WIDTH - 1))
+local -r NAME_MAX=$((NAME_WIDTH - HEX_SWATCH_WIDTH - ${#NAME_SEP}))
+local -r NAME_PREVIEW=$((NAME_MAX - ${#ELLIPSIS}))
+local -r BOX_DASH="${(l:BOX_WIDTH::─:)}"
+local -r RULE_TOP="╭${BOX_DASH}╮" RULE_MID="├${BOX_DASH}┤" RULE_BOTTOM="╰${BOX_DASH}╯"
 local -r SWATCH_HELPER_FILE="${${(%):-%x}:h}/lib/_kzcolor-swatch"
 
 if [[ -t 1 ]]; then
@@ -401,26 +409,54 @@ fi
 # El helper ya se valido en DEPENDENCIAS; aqui solo se carga, por ruta
 # absoluta desde lib/, sin fpath.
 autoload -Uz "$SWATCH_HELPER_FILE"
-local name_disp="${name:-"-"}"
-((${#name_disp} > NAME_PREVIEW + 3)) && name_disp="${name_disp[1,NAME_PREVIEW]}..."
+
+# La cabecera se mide en columnas, no en caracteres: los caracteres anchos
+# (CJK, emoji) ocupan dos, y tanto el recorte como el relleno de %-*s (que
+# cuenta caracteres) descuadrarian la caja. cut es la ultima posicion que cabe
+# en NAME_PREVIEW y cut_cols su ancho, sin los puntos que se anaden despues.
+local name_disp="${name:-"-"}" c
+local -i i cp w cols=0 cut=0 cut_cols=0 used=0
+for ((i = 1; i <= ${#name_disp}; i++)); do
+    c="${name_disp[i]}"
+    cp=$(( #c ))
+    if (( cp >= 0x1100 && (cp <= 0x115F || (cp >= 0x2E80 && cp <= 0xA4CF) ||
+        (cp >= 0xAC00 && cp <= 0xD7A3) || (cp >= 0xF900 && cp <= 0xFAFF) ||
+        (cp >= 0xFE30 && cp <= 0xFE6F) || (cp >= 0xFF00 && cp <= 0xFF60) ||
+        (cp >= 0xFFE0 && cp <= 0xFFE6) || (cp >= 0x1F300 && cp <= 0x1FAFF) ||
+        cp >= 0x20000))); then
+        w=2
+    else
+        w=1
+    fi
+    if (((cols += w) > NAME_PREVIEW && cut == 0)); then
+        cut=$((i - 1))
+        cut_cols=$((cols - w))
+    fi
+done
+used=$cols
+if ((cols > NAME_MAX)); then
+    name_disp="${name_disp[1,cut]}${ELLIPSIS}"
+    used=$((cut_cols + ${#ELLIPSIS}))
+fi
 local contrast_disp="${contrast[1]:u}${contrast[2,-1]}"
 
-printf '╭────────────────────────────────────────╮\n'
+printf '%s\n' "$RULE_TOP"
 printf '│  '
 # pastel normaliza el hex a minusculas: se pinta directo para conservar la
 # mayuscula pedida en la cabecera.
 pastel paint "$contrast" -o "$hex" -n "${hex:u}"
-printf '%-*s │\n' "$((NAME_WIDTH - HEX_SWATCH_WIDTH))" " · ${name_disp}"
-printf '├────────────────────────────────────────┤\n'
-printf '│  %-38s│\n' "COLOR"
+printf '%s%s%*s │\n' "$NAME_SEP" "$name_disp" \
+    "$((NAME_WIDTH - HEX_SWATCH_WIDTH - ${#NAME_SEP} - used))" ''
+printf '%s\n' "$RULE_MID"
+printf '│  %-*s│\n' "$INNER_WIDTH" "COLOR"
 printf '│  %-*s%-*s│\n' "$LABEL_WIDTH" "RGB" "$VALUE_WIDTH" "$rgb_c"
 printf '│  %-*s%-*s│\n' "$LABEL_WIDTH" "HSL" "$VALUE_WIDTH" "$hsl_c"
 printf '│  %-*s%-*s│\n' "$LABEL_WIDTH" "OKLCH" "$VALUE_WIDTH" "$oklch_c"
 printf '│  %-*s' "$LABEL_WIDTH" "COMPLEMENT"
 "${SWATCH_HELPER_FILE:t}" "$complement" '' "$VALUE_WIDTH"
 printf '│\n'
-printf '├────────────────────────────────────────┤\n'
-printf '│  %-38s│\n' "PALETTE MATCH"
+printf '%s\n' "$RULE_MID"
+printf '│  %-*s│\n' "$INNER_WIDTH" "PALETTE MATCH"
 if [[ -n "$assigned" ]]; then
     printf '│  %-*s' "$LABEL_WIDTH" "ASSIGNED"
     "${SWATCH_HELPER_FILE:t}" "$assigned" '' "$VALUE_WIDTH"
@@ -429,11 +465,11 @@ else
     printf '│  %-*s%-*s│\n' "$LABEL_WIDTH" "ASSIGNED" "$VALUE_WIDTH" "-"
 fi
 printf '│  %-*s%-*s│\n' "$LABEL_WIDTH" "DISTANCE" "$VALUE_WIDTH" "${distance:-"-"}"
-printf '├────────────────────────────────────────┤\n'
-printf '│  %-38s│\n' "ACCESSIBILITY"
+printf '%s\n' "$RULE_MID"
+printf '│  %-*s│\n' "$INNER_WIDTH" "ACCESSIBILITY"
 printf '│  %-*s%-*s│\n' "$LABEL_WIDTH" "LUMINANCE" "$VALUE_WIDTH" "$luminance"
 printf '│  %-*s%-*s│\n' "$LABEL_WIDTH" "PIZZA HSP" "$VALUE_WIDTH" "${pizza_luminance:-"-"}"
 printf '│  %-*s%-*s│\n' "$LABEL_WIDTH" "CONTRAST" "$VALUE_WIDTH" "$contrast_disp"
 printf '│  %-*s%-*s│\n' "$LABEL_WIDTH" "TEMP" "$VALUE_WIDTH" "${temperature:-"-"}"
 printf '│  %-*s%-*s│\n' "$LABEL_WIDTH" "CRATIO" "$VALUE_WIDTH" "$ratio"
-printf '╰────────────────────────────────────────╯\n'
+printf '%s\n' "$RULE_BOTTOM"
