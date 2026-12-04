@@ -34,7 +34,8 @@
 #   view      — block | data (default: block en terminal, data en pipe)
 #
 # Cada color generado se convierte a hexadecimal. En block se muestra como
-# muestra coloreada; en data se emite hex con L y C medidos.
+# muestra coloreada con el croma aplicado (1 decimal en la escala, 4 en abs);
+# en data se emite hex con L y C medidos.
 
 setopt localoptions noksharrays
 
@@ -119,7 +120,8 @@ if ((help)); then
     printf '      oklch-c-abs     Croma OkLCh absoluta 0.0-0.4 (C = valor); identico\n'
     printf '                      pero sin escala, para copiar valores de otros espacios\n'
     printf '  :: Vistas\n'
-    printf '      block          Hex, color y %% aplicado; [*] marca el mas cercano\n'
+    printf '      block          Hex, color y croma aplicado (4 decimales en abs,\n'
+    printf '                     1 en la escala 0-100); [*] marca el mas cercano\n'
     printf '                     al base por dEOKr2.\n'
     printf '      data           Tabla parseable: hex L_oklch C_oklch\n'
     printf '                     Cabecera: >>INFO Columnas y >>INFO Propiedad.\n'
@@ -314,6 +316,7 @@ if [[ "$axis" == 'oklch-c' || "$axis" == 'oklch-c-abs' ]]; then
 import re
 import subprocess
 import sys
+from decimal import Decimal, ROUND_DOWN
 
 # Ajuste a gamut: mismas constantes que kzpalette-oklch-scale (techo *0.9 por
 # intento, tol L/C 0.004 y hue 2 grados, hue libre en casi acromaticos).
@@ -334,11 +337,9 @@ if not targets:
     print(f"{red}>>FAIL sin niveles que generar.{rst}", file=sys.stderr)
     raise SystemExit(2)
 
-
 def fail(msg, rc=1):
     print(f"{red}>>FAIL {msg}{rst}", file=sys.stderr)
     raise SystemExit(rc)
-
 
 def pastel(*args):
     proc = subprocess.run(["pastel", *args], stdout=subprocess.PIPE,
@@ -347,24 +348,20 @@ def pastel(*args):
         fail(f"pastel fallo: {proc.stderr.strip()}")
     return proc.stdout.strip()
 
-
 def parse(line, hex_color=''):
     found = OKLCH_RE.search(line)
     if not found:
         fail(f"no se pudo leer OkLCh de {hex_color or line}")
     return tuple(float(value) for value in found.groups())
 
-
 match = OKLCH_RE.search(pastel("format", "oklch", base))
 if not match:
     fail(f"no se pudo leer OkLCh de {base}")
 l0, c0, h0 = tuple(float(value) for value in match.groups())
 
-
 def colors_of(chroma):
     # L y H del base constantes: solo se mueve el croma pedido.
     return [f"oklch({l0:.4f} {value:.4f} {h0:.4f})" for value in chroma]
-
 
 def fits(hex_color, target):
     # Un paso ajusta si conserva L/H y no pierde croma mas alla de la tol.
@@ -372,7 +369,6 @@ def fits(hex_color, target):
     if abs(lv - l0) > TOL_L or cv < target - TOL_C:
         return False
     return target <= 0.01 or abs((hv - h0 + 180.0) % 360.0 - 180.0) <= TOL_H
-
 
 # Techo: croma maximo del ultimo paso. A L/H fijos el gamut es el intervalo
 # [0, techo], asi que los pasos menores entran sin probarlos uno por uno.
@@ -392,11 +388,9 @@ else:
 # min..max, y se avisa porque el max aplicado difiere.
 low, high = min(targets), max(targets)
 
-
 def shown(value):
     # En la escala 0-100 basta un decimal; en croma absoluta hacen falta 4.
     return f"{value * SCALE:.4f}" if SCALE == 1 else f"{value * SCALE:.1f}"
-
 
 # Con min en el techo o por encima no hay rango representable: el factor seria
 # nulo o negativo y la rampa se aplanaria o descendaria. Es uso invalido, no un
@@ -416,8 +410,19 @@ applied = [low + (target - low) * factor for target in targets]
 hexes = pastel("format", "hex", *colors_of(applied)).split()
 if len(hexes) != len(applied):
     fail(f"pastel no convirtio los {len(applied)} colores a hex")
+
+# Etiqueta del croma aplicado en la unidad del eje. En abs se trunca a 4
+# decimales en vez de redondear: un acarreo (0.09996 -> 0.1000) cambiaria el
+# primer digito significativo. La escala 0-100 conserva 1 decimal redondeado.
+def label(chroma):
+    if SCALE == 1:
+        value = Decimal(str(chroma)).quantize(Decimal('0.0001'),
+                                              rounding=ROUND_DOWN)
+        return f"{value:.4f}"
+    return f"{chroma * SCALE:.1f}"
+
 for value, hex_color in zip(applied, hexes):
-    print(f"{value * SCALE:.1f} {hex_color}")
+    print(f"{label(value)} {hex_color}")
 PY
     )"
     rc=$?
@@ -482,13 +487,13 @@ fi
 for ((i = 1; i <= steps; i++)); do
     hex_color="${hexs[i]}"
     if [[ "$lview" == 'block' ]]; then
-        # En la escala 0-100 basta 1 decimal y lleva %; en abs el valor es
-        # 0.0-0.4 de croma OkLCh y no es un porcentaje.
+        # Python ya formatea el croma con la precision de la escala (4
+        # decimales en abs, 1 en la escala 0-100); aqui solo se alinea.
         if ((divisor == 1)); then
-            sat_pct=$(printf '%7.4f' "${pcts[i]}")
+            sat_pct=$(printf '%7s' "${pcts[i]}")
             sat_unit=''
         else
-            sat_pct=$(printf '%4.1f' "${pcts[i]}")
+            sat_pct=$(printf '%4s' "${pcts[i]}")
             sat_unit='%'
         fi
         marker=''
