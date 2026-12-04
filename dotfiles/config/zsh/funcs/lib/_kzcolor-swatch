@@ -15,22 +15,22 @@
 
 emulate -L zsh
 
-local -r DEFAULT_WIDTH=25
+local -r DEFAULT_BLOCK_WIDTH=25
 
-local hex="${1:-}"
-local text_color="${2:-}"
-local width="${3:-$DEFAULT_WIDTH}"
+local bg_color="${1:-}"
+local fg_color="${2:-}"
+local block_width="${3:-$DEFAULT_BLOCK_WIDTH}"
 
 # Normaliza el fondo y valida el color en una sola conversion.
-local hex_norm
-hex_norm="$(pastel format hex "$hex" 2> /dev/null)" || return 2
+local bg_hex
+bg_hex="$(pastel format hex "$bg_color" 2> /dev/null)" || return 2
 
-if [[ -z "$text_color" ]]; then
-    text_color="$(pastel textcolor "$hex_norm" 2> /dev/null \
+if [[ -z "$fg_color" ]]; then
+    fg_color="$(pastel textcolor "$bg_hex" 2> /dev/null \
         | pastel format hex - 2> /dev/null)"
-    [[ -z "$text_color" ]] && text_color='black'
+    [[ -z "$fg_color" ]] && fg_color='black'
 fi
 
-local pad
-printf -v pad "%-${width}s" "$hex_norm"
-pastel paint "$text_color" -o "$hex_norm" -n "$pad"
+local padding
+printf -v padding "%-${block_width}s" "$bg_hex"
+pastel paint "$fg_color" -o "$bg_hex" -n "$padding"

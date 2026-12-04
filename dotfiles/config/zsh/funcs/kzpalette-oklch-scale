@@ -116,19 +116,19 @@ fi
 # interpolacion polar y ajuste a gamut) y emite lineas PASO HEX CROMA.
 # Falla con el mensaje de python en stderr y propaga su codigo.
 local pyout rc
-local -r helper_py="${${(%):-%x}:h}/lib/_kzpalette_oklch_fit.py"
+local -r OKLCH_FIT_MODULE="${${(%):-%x}:h}/lib/_kzpalette_oklch_fit.py"
 pyout="$(
-    python3 - "$color" "$anchor" "$direction" "$scope" "$C_RED" "$C_RST" "$helper_py" << 'PY'
+    python3 - "$color" "$anchor" "$direction" "$scope" "$C_RED" "$C_RST" "$OKLCH_FIT_MODULE" << 'PY'
 import importlib.util
 import sys
 
 # El ajuste a gamut vive en el modulo compartido; aqui se interpolan los pasos
 # y se emite la rampa.
-helper_path = sys.argv[-1]
+fit_module_path = sys.argv[-1]
 sys.dont_write_bytecode = True
-spec = importlib.util.spec_from_file_location("kz_oklch_fit", helper_path)
-fit = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(fit)
+fit_spec = importlib.util.spec_from_file_location("kz_oklch_fit", fit_module_path)
+fit = importlib.util.module_from_spec(fit_spec)
+fit_spec.loader.exec_module(fit)
 
 # ──「 CONSTANTES 」──────────────────────────────────────────
 # Rampa (BASE_STEP, SPAN), endpoints (L_LIGHT, L_DARK), croma (C_DECAY),

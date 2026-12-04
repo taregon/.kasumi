@@ -142,8 +142,8 @@ local view="${_pos[2]:-block}"
 # Por debajo, la diferencia es indistinguible del base y el numero se lee; por
 # encima solo ordena filas, asi que no se imprime.
 local -r DE_JND=0.02
-local -r INSPECT_HELPER='kzcolor-inspect'
-local -r NEAREST_HELPER='_kzpalette-nearest'
+local -r INSPECT_CMD='kzcolor-inspect'
+local -r NEAREST_HELPER_FILE="${${(%):-%x}:h}/lib/_kzpalette-nearest"
 local angles=(
     # -180° y 180° son equivalentes (mismo color resultante);
     # se incluyen ambos para cubrir la notación simétrica.
@@ -250,11 +250,11 @@ fi
 # que una cantidad distinta desalinearia los nombres.
 color_names=()
 if ((show_names)); then
-    if ! whence -w "$INSPECT_HELPER" > /dev/null 2>&1; then
-        autoload -Uz "$INSPECT_HELPER" 2> /dev/null || true
+    if ! whence -w "$INSPECT_CMD" > /dev/null 2>&1; then
+        autoload -Uz "$INSPECT_CMD" 2> /dev/null || true
     fi
     # Un helper ausente falla en la llamada; el conteo lo trata como degradacion.
-    color_names=("${(@f)$("$INSPECT_HELPER" --names "${hexs[@]}" 2> /dev/null)}")
+    color_names=("${(@f)$("$INSPECT_CMD" --names "${hexs[@]}" 2> /dev/null)}")
     if ((${#color_names[@]} != ${#hexs[@]})); then
         color_names=()
         show_names=0
@@ -315,26 +315,25 @@ done
 
 # dEOKr2: calculo unico en el helper, y solo en full. block y data no imprimen
 # de_okr2, asi que no dependen del helper: siguen saliendo en cron, scripts y
-# zsh -f con fpath sin funcs.
+# zsh -f sin funcs en fpath (el helper se carga por ruta absoluta desde lib/).
 local de_state='ok' # ok | ausente | fallo
 if [[ "$view" == 'full' ]]; then
-    # 'autoload +X' carga el helper sin ejecutarlo: si el archivo no esta en
-    # fpath el stub queda sin resolver y functions_source vacio. Eso separa
-    # 'ausente' de un fallo real de calculo; el whence solo no lo distingue.
-    # shfmt reescribe el subindice literal como aritmetica y parte el guion;
-    # la constante centralizada mantiene el nombre intacto tras formatear.
-    autoload +X -Uz "$NEAREST_HELPER" 2> /dev/null || true
-    if [[ -z "${functions_source[$NEAREST_HELPER]:-}" ]]; then
+    # Carga perezosa por ruta absoluta: el helper vive en lib/ y se resuelve
+    # junto a este archivo, sin depender de fpath. 'autoload +X' por ruta deja
+    # functions_source marcado aunque el archivo falte, asi que la ausencia se
+    # decide con -f; el whence solo no la distingue.
+    autoload +X -Uz "$NEAREST_HELPER_FILE" 2> /dev/null || true
+    if [[ ! -f "$NEAREST_HELPER_FILE" ]]; then
         de_state='ausente'
     else
         # --oklab-stdin: el helper no reconvierte los colores, reusa el lote
         # del score. Sin esto serian dos pastel + dos bc para los mismos hex.
-        distances=("${(@f)$(print -r -- "${(F)oklabs}" | "$NEAREST_HELPER" --distances --oklab-stdin 2> /dev/null)}")
+        distances=("${(@f)$(print -r -- "${(F)oklabs}" | "${NEAREST_HELPER_FILE:t}" --distances --oklab-stdin 2> /dev/null)}")
         ((${#distances[@]} == ${#hexs[@]})) || de_state='fallo'
     fi
     local de_hint
     if [[ "$de_state" == 'ausente' ]]; then
-        de_hint="helper $NEAREST_HELPER no disponible"
+        de_hint="helper ${NEAREST_HELPER_FILE:t} no disponible"
     else
         de_hint='no se pudo calcular dEOKr2'
     fi

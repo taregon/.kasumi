@@ -59,13 +59,13 @@ else
 fi
 
 # pastel emite 'OkLab(L a b)'; se separan las tres componentes.
-local oklab_line
+local base_line candidate_line
 local -a base_oklab candidate_oklab
-oklab_line="${oklab_lines[1]}"
-oklab_line="${oklab_line#'OkLab('}"
-oklab_line="${oklab_line%')'}"
-oklab_line="${oklab_line//, / }"
-base_oklab=(${=oklab_line})
+base_line="${oklab_lines[1]}"
+base_line="${base_line#'OkLab('}"
+base_line="${base_line%')'}"
+base_line="${base_line//, / }"
+base_oklab=(${=base_line})
 
 # GNU bc admite nombres de varias letras. base_* es el ancla; cand_* cada
 # candidato; *_a_scaled y *_b_scaled guardan a/b ya escalados x2; distance es
@@ -75,11 +75,11 @@ bc_program+="base_lightness=${base_oklab[1]};base_a_scaled=2*${base_oklab[2]};ba
 bc_program+="base_toe=0.5*(toe_k3*base_lightness-toe_k1+sqrt((toe_k3*base_lightness-toe_k1)^2+4*toe_k2*toe_k3*base_lightness));"
 local candidate_index
 for ((candidate_index = 1; candidate_index <= ${#candidate_colors[@]}; candidate_index++)); do
-    oklab_line="${oklab_lines[candidate_index + 1]}"
-    oklab_line="${oklab_line#'OkLab('}"
-    oklab_line="${oklab_line%')'}"
-    oklab_line="${oklab_line//, / }"
-    candidate_oklab=(${=oklab_line})
+    candidate_line="${oklab_lines[candidate_index + 1]}"
+    candidate_line="${candidate_line#'OkLab('}"
+    candidate_line="${candidate_line%')'}"
+    candidate_line="${candidate_line//, / }"
+    candidate_oklab=(${=candidate_line})
     bc_program+="cand_lightness=${candidate_oklab[1]};cand_a_scaled=2*${candidate_oklab[2]};cand_b_scaled=2*${candidate_oklab[3]};"
     bc_program+="cand_toe=0.5*(toe_k3*cand_lightness-toe_k1+sqrt((toe_k3*cand_lightness-toe_k1)^2+4*toe_k2*toe_k3*cand_lightness));"
     bc_program+="distance=sqrt((cand_toe-base_toe)^2+(cand_a_scaled-base_a_scaled)^2+(cand_b_scaled-base_b_scaled)^2);print distance,\"\n\";"

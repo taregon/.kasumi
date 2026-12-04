@@ -58,7 +58,7 @@ local -r NAME_PREVIEW=$((NAME_WIDTH - 3))
 # ancho que el valor, sin relleno interno.
 local -r LABEL_WIDTH=14
 local -r VALUE_WIDTH=24
-local -r SWATCH_HELPER='_kzcolor-swatch'
+local -r SWATCH_HELPER_FILE="${${(%):-%x}:h}/lib/_kzcolor-swatch"
 
 if [[ -t 1 ]]; then
     local -r C_BLU=$'\033[0;34m' C_RED=$'\033[0;31m' C_RST=$'\033[0m'
@@ -377,9 +377,9 @@ fi
 # ──「 SALIDA HUMANA 」───────────────────────────────────────
 # La caja mantiene 40 columnas interiores: 2 de margen, 14 de rotulo y 24 de
 # valor. tagline y nouns se omiten por verbosidad: solo viajan en JSON.
-# Helper de render; autoload perezoso para no depender del orden de carga.
-if ! whence -w "$SWATCH_HELPER" > /dev/null 2>&1; then
-    autoload -Uz "$SWATCH_HELPER"
+# Helper de render; carga perezosa por ruta absoluta desde lib/, sin fpath.
+if (( ! $+functions[${SWATCH_HELPER_FILE:t}] )); then
+    autoload -Uz "$SWATCH_HELPER_FILE"
 fi
 local name_disp="${name:-"-"}"
 ((${#name_disp} > NAME_WIDTH)) && name_disp="${name_disp[1,NAME_PREVIEW]}..."
@@ -391,19 +391,19 @@ printf '├───────────────────────
 printf '│  %-38s│\n' "COLOR"
 printf '│  %-*s%-*s│\n' "$LABEL_WIDTH" "HUE GROUP" "$VALUE_WIDTH" "${hue_group:-"-"}"
 printf '│  %-*s' "$LABEL_WIDTH" "HEX"
-"$SWATCH_HELPER" "$hex" "$contrast" "$VALUE_WIDTH"
+"${SWATCH_HELPER_FILE:t}" "$hex" "$contrast" "$VALUE_WIDTH"
 printf '│\n'
 printf '│  %-*s%-*s│\n' "$LABEL_WIDTH" "RGB" "$VALUE_WIDTH" "$rgb_c"
 printf '│  %-*s%-*s│\n' "$LABEL_WIDTH" "HSL" "$VALUE_WIDTH" "$hsl_c"
 printf '│  %-*s%-*s│\n' "$LABEL_WIDTH" "OKLCH" "$VALUE_WIDTH" "$oklch_c"
 printf '│  %-*s' "$LABEL_WIDTH" "COMPLEMENT"
-"$SWATCH_HELPER" "$complement" '' "$VALUE_WIDTH"
+"${SWATCH_HELPER_FILE:t}" "$complement" '' "$VALUE_WIDTH"
 printf '│\n'
 printf '├────────────────────────────────────────┤\n'
 printf '│  %-38s│\n' "PALETTE MATCH"
 if [[ -n "$assigned" ]]; then
     printf '│  %-*s' "$LABEL_WIDTH" "ASSIGNED"
-    "$SWATCH_HELPER" "$assigned" '' "$VALUE_WIDTH"
+    "${SWATCH_HELPER_FILE:t}" "$assigned" '' "$VALUE_WIDTH"
     printf '│\n'
 else
     printf '│  %-*s%-*s│\n' "$LABEL_WIDTH" "ASSIGNED" "$VALUE_WIDTH" "-"

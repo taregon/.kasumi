@@ -45,8 +45,8 @@ local light_max="${_pos[3]:-96}"
 local steps="${_pos[4]:-20}"
 local property="${_pos[5]:-oklab-l}"
 local view="${_pos[6]:-}"
-local -r INSPECT_HELPER='kzcolor-inspect'
-local -r NEAREST_HELPER='_kzpalette-nearest'
+local -r INSPECT_CMD='kzcolor-inspect'
+local -r NEAREST_HELPER_FILE="${${(%):-%x}:h}/lib/_kzpalette-nearest"
 if [[ -t 1 ]]; then
     local -r C_BLU=$'\033[0;34m' C_YEL=$'\033[0;33m' C_RED=$'\033[0;31m' C_RST=$'\033[0m'
 else
@@ -239,11 +239,11 @@ fi
 # que una cantidad distinta desalinearia los nombres.
 local -a color_names=()
 if ((show_names)); then
-    if ! whence -w "$INSPECT_HELPER" > /dev/null 2>&1; then
-        autoload -Uz "$INSPECT_HELPER" 2> /dev/null || true
+    if ! whence -w "$INSPECT_CMD" > /dev/null 2>&1; then
+        autoload -Uz "$INSPECT_CMD" 2> /dev/null || true
     fi
     # Un helper ausente falla en la llamada; el conteo lo trata como degradacion.
-    color_names=("${(@f)$("$INSPECT_HELPER" --names "${hexes[@]}" 2> /dev/null)}")
+    color_names=("${(@f)$("$INSPECT_CMD" --names "${hexes[@]}" 2> /dev/null)}")
     if ((${#color_names[@]} != ${#hexes[@]})); then
         color_names=()
         show_names=0
@@ -267,11 +267,12 @@ fi
 if [[ "$lview" == 'block' ]]; then
     # dEOKr2 identifica el paso mas cercano al base. Ante empate exacto gana
     # el primero en el orden de la rampa. El autoload perezoso cubre shells
-    # abiertas antes de que existiera el helper.
-    if ! whence -w "$NEAREST_HELPER" > /dev/null 2>&1; then
-        autoload -Uz "$NEAREST_HELPER" 2> /dev/null || true
+    # abiertas antes de que existiera el helper; la ruta absoluta lo hace
+    # independiente de fpath.
+    if (( ! $+functions[${NEAREST_HELPER_FILE:t}] )); then
+        autoload -Uz "$NEAREST_HELPER_FILE" 2> /dev/null || true
     fi
-    closest="$("$NEAREST_HELPER" "$base" "${hexes[@]}")" || {
+    closest="$("${NEAREST_HELPER_FILE:t}" "$base" "${hexes[@]}")" || {
         printf '%s>>FAIL no se pudo identificar el color mas cercano al base.%s\n' "$C_RED" "$C_RST" >&2
         return 1
     }
