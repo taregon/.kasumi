@@ -142,7 +142,7 @@ local view="${_pos[2]:-block}"
 # Por debajo, la diferencia es indistinguible del base y el numero se lee; por
 # encima solo ordena filas, asi que no se imprime.
 local -r DE_JND=0.02
-local -r NAME_HELPER='_kzcolor-color-name'
+local -r INSPECT_HELPER='kzcolor-inspect'
 local -r NEAREST_HELPER='_kzpalette-nearest'
 local angles=(
     # -180° y 180° son equivalentes (mismo color resultante);
@@ -250,11 +250,11 @@ fi
 # que una cantidad distinta desalinearia los nombres.
 color_names=()
 if ((show_names)); then
-    if ! whence -w "$NAME_HELPER" > /dev/null 2>&1; then
-        autoload -Uz "$NAME_HELPER" 2> /dev/null || true
+    if ! whence -w "$INSPECT_HELPER" > /dev/null 2>&1; then
+        autoload -Uz "$INSPECT_HELPER" 2> /dev/null || true
     fi
     # Un helper ausente falla en la llamada; el conteo lo trata como degradacion.
-    color_names=("${(@f)$("$NAME_HELPER" "${hexs[@]}" 2> /dev/null)}")
+    color_names=("${(@f)$("$INSPECT_HELPER" --names "${hexs[@]}" 2> /dev/null)}")
     if ((${#color_names[@]} != ${#hexs[@]})); then
         color_names=()
         show_names=0

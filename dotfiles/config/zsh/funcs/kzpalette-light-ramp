@@ -45,7 +45,7 @@ local light_max="${_pos[3]:-96}"
 local steps="${_pos[4]:-20}"
 local property="${_pos[5]:-oklab-l}"
 local view="${_pos[6]:-}"
-local -r NAME_HELPER='_kzcolor-color-name'
+local -r INSPECT_HELPER='kzcolor-inspect'
 local -r NEAREST_HELPER='_kzpalette-nearest'
 if [[ -t 1 ]]; then
     local -r C_BLU=$'\033[0;34m' C_YEL=$'\033[0;33m' C_RED=$'\033[0;31m' C_RST=$'\033[0m'
@@ -89,7 +89,8 @@ if [[ "$base" == "-h" || "$base" == "--help" ]]; then
     printf '      el escalar aplicado. El hex cuantiza a 8 bits por canal y el recorte\n'
     printf '      a gamut puede mover ambas.\n'
     printf '      Oklch cilindrico (croma/hue): ver kzpalette-oklch-scale.\n'
-    printf '      Saturacion con matiz fijo: ver kzpalette-saturation-ramp.\n'
+    printf '      Croma con matiz fijo: ver kzpalette-saturation-ramp.\n'
+    printf '      Saturacion HSL: ver kzpalette-hsl-ramp.\n'
     return 0
 fi
 
@@ -238,11 +239,11 @@ fi
 # que una cantidad distinta desalinearia los nombres.
 local -a color_names=()
 if ((show_names)); then
-    if ! whence -w "$NAME_HELPER" > /dev/null 2>&1; then
-        autoload -Uz "$NAME_HELPER" 2> /dev/null || true
+    if ! whence -w "$INSPECT_HELPER" > /dev/null 2>&1; then
+        autoload -Uz "$INSPECT_HELPER" 2> /dev/null || true
     fi
     # Un helper ausente falla en la llamada; el conteo lo trata como degradacion.
-    color_names=("${(@f)$("$NAME_HELPER" "${hexes[@]}" 2> /dev/null)}")
+    color_names=("${(@f)$("$INSPECT_HELPER" --names "${hexes[@]}" 2> /dev/null)}")
     if ((${#color_names[@]} != ${#hexes[@]})); then
         color_names=()
         show_names=0
