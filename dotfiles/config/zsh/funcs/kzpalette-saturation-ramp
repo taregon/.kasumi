@@ -8,7 +8,8 @@
 # L y H de OkLCh quedan constantes. Si el rango excede el gamut, se reescala
 # al techo que a esa L/H si entra (aviso >>WARN); si min alcanza o supera ese
 # techo, falla (rc 2).
-# (medido sobre #5DBDC9, 0-23 en 18 pasos: L var 0, H var 1 grado)
+# (medido sobre #5DBDC9, 0-23 en 18 pasos: L var 0.0024; H varia 67 grados
+# en pasos casi acromaticos y ~1 grado con C >= 0.05)
 #
 # El maximo por defecto es la croma que ya tiene el base: sin argumentos la
 # rampa va de gris al color base y termina en el base exacto. Un max mayor
@@ -364,9 +365,14 @@ else:
 # min..max, y se avisa porque el max aplicado difiere.
 low, high = min(targets), max(targets)
 
+# Formato unico de la croma aplicada y de los techos en la unidad activa.
+# Se trunca en vez de redondear: un acarreo (0.09996 -> 0.1000) cambiaria el
+# primer digito significativo. Decimal evita que el float introduzca acarreos.
 def shown(value):
-    # En la escala 0-100 basta un decimal; con --abs hacen falta 4.
-    return f"{value * SCALE:.4f}" if SCALE == 1 else f"{value * SCALE:.1f}"
+    quantum = Decimal('0.0001') if SCALE == 1 else Decimal('0.1')
+    number = (Decimal(str(value)) * Decimal(str(SCALE))).quantize(
+        quantum, rounding=ROUND_DOWN)
+    return f"{number:.4f}" if SCALE == 1 else f"{number:.1f}"
 
 # Con min en el techo o por encima no hay rango representable: el factor seria
 # nulo o negativo y la rampa se aplanaria o descendaria. Es uso invalido, no un
@@ -387,18 +393,8 @@ hexes = pastel("format", "hex", *colors_of(applied)).split()
 if len(hexes) != len(applied):
     fail(f"pastel no convirtio los {len(applied)} colores a hex")
 
-# Etiqueta del croma aplicado en la unidad activa. Con --abs se trunca a 4
-# decimales en vez de redondear: un acarreo (0.09996 -> 0.1000) cambiaria el
-# primer digito significativo. La escala 0-100 conserva 1 decimal redondeado.
-def label(chroma):
-    if SCALE == 1:
-        value = Decimal(str(chroma)).quantize(Decimal('0.0001'),
-                                              rounding=ROUND_DOWN)
-        return f"{value:.4f}"
-    return f"{chroma * SCALE:.1f}"
-
 for value, hex_color in zip(applied, hexes):
-    print(f"{label(value)} {hex_color}")
+    print(f"{shown(value)} {hex_color}")
 PY
 )"
 rc=$?
