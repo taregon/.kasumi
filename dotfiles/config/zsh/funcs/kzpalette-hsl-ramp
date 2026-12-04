@@ -1,0 +1,334 @@
+# vim: filetype=zsh
+# Genera una rampa de saturacion HSL a partir de un color base, de gris al
+# color original: H y L de HSL quedan fijos y solo se mueve S. El croma OkLCh
+# cambia como consecuencia; no es una rampa perceptual.
+#
+# La saturacion HSL es geometrica y `pastel set` la aplica en HSL; despues
+# recorta al gamut sRGB. Con max mayor que el base, los pasos altos pueden
+# repetir el mismo hex.
+#
+# El maximo por defecto es la saturacion HSL que ya tiene el base: sin
+# argumentos la rampa va de gris al color base. Por el redondeo de
+# `pastel format hsl`, el ultimo paso puede no reproducir el hex exacto.
+#
+# Uso: kzpalette-hsl-ramp <color> [min] [max] [steps] [view] [--names] [--]
+#   min       — saturacion HSL inicial 0-100 (default: 0)
+#   max       — saturacion HSL final 0-100 (default: la del base)
+#   steps     — entero >= 2 (default: 20)
+#   view      — block | data (default: block en terminal, data en pipe)
+#
+# Cada color generado se convierte a hexadecimal. En block se muestra como
+# muestra coloreada; en data se emite hex con L y C OkLCh medidos.
+
+setopt localoptions noksharrays
+
+# Colores ANSI se resuelven antes de parsear: un flag invalido tambien avisa
+# con color. Sin TTY quedan vacios.
+if [[ -t 1 ]]; then
+    local -r C_BLU=$'\033[0;34m' C_YEL=$'\033[0;33m' C_RED=$'\033[0;31m' C_RST=$'\033[0m'
+else
+    local -r C_BLU='' C_YEL='' C_RED='' C_RST=''
+fi
+
+# El uso completo se define antes del parser: un flag invalido lo cita.
+local -r USAGE='kzpalette-hsl-ramp <color> [min] [max] [steps] [view] [--names] [--]'
+
+# ──「 ARGUMENTOS 」────────────────────────────────────────
+# Parsea flags y operandos en una pasada; `--` corta la interpretacion de flags
+# y todo lo posterior se toma como color. Un flag desconocido es uso invalido
+# (rc 2) en vez de colarse como color; un numero negativo si es operando, para
+# que el error hable de min/max y no de la opcion.
+local show_names=0 help=0
+local -a _pos=()
+while (($# > 0)); do
+    case "$1" in
+        -h | --help)
+            help=1
+            ;;
+        --names)
+            show_names=1
+            ;;
+        --)
+            shift
+            _pos+=("$@")
+            break
+            ;;
+        -[0-9]*)
+            _pos+=("$1")
+            ;;
+        -*)
+            printf '%s>>FAIL Opcion desconocida: %s.%s\n' "$C_RED" "$1" "$C_RST" >&2
+            printf '   Uso: %s.\n' "$USAGE" >&2
+            return 2
+            ;;
+        *)
+            _pos+=("$1")
+            ;;
+    esac
+    shift
+done
+local base="${_pos[1]:-}"
+local sat_min="${_pos[2]:-0}"
+local sat_max="${_pos[3]:-}"
+local steps="${_pos[4]:-20}"
+local view="${_pos[5]:-}"
+local -r INSPECT_HELPER='kzcolor-inspect'
+local -r NEAREST_HELPER='_kzpalette-nearest'
+
+# ──「 VALIDACION 」──────────────────────────────────────────
+# Valida vista de ayuda, numericos y rango antes de tocar pastel o bc.
+# Uso invalido en zsh devuelve 2; la dependencia ausente devuelve 1.
+local num_re='^[0-9]+(\.[0-9]+)?$'
+local int_re='^[0-9]+$'
+
+# ──「 AYUDA 」───────────────────────────────────────────────
+if ((help)); then
+    printf '%s>>HELP Uso: kzpalette-hsl-ramp <color> [min] [max]%s\n' "$C_BLU" "$C_RST"
+    printf '            [steps] [view] [--names] [--]\n'
+    printf '  :: Que hace\n'
+    printf '      Rampa de saturacion HSL desde un color: de gris al base.\n'
+    printf '  :: Argumentos\n'
+    printf '      <color>     Color base (hex, nombre o formato pastel)\n'
+    printf '      [min]       Saturacion HSL inicial 0-100 (defecto: 0)\n'
+    printf '      [max]       Saturacion HSL final 0-100 (defecto: la del base)\n'
+    printf '      [steps]     Entero >= 2 (defecto: 20)\n'
+    printf '      [view]      block|data (defecto: block en terminal, data en pipe)\n'
+    printf '      [--names]   Anade el nombre color.pizza (instancia local) por color.\n'
+    printf '      [--]        Fin de opciones; lo posterior se toma como color.\n'
+    printf '  :: Notas\n'
+    printf '      Sin max, la rampa termina en la saturacion HSL del base; por\n'
+    printf '      redondeo el ultimo hex puede no ser el base exacto.\n'
+    printf '      Con max mayor sobresatura: pastel recorta al gamut y los pasos\n'
+    printf '      altos pueden repetir el mismo hex.\n'
+    printf '      H y L de HSL quedan fijos; el croma OkLCh cambia.\n'
+    printf '      Para croma OkLCh: ver kzpalette-saturation-ramp.\n'
+    return 0
+fi
+
+if ((${#_pos[@]} > 5)); then
+    printf '%s>>FAIL Demasiados argumentos posicionales.%s\n' "$C_RED" "$C_RST" >&2
+    printf '   Uso: %s.\n' "$USAGE" >&2
+    return 2
+fi
+
+if [[ -z "$base" ]]; then
+    printf '%s>>FAIL Falta el color base.%s\n' "$C_RED" "$C_RST" >&2
+    printf '   Uso: %s.\n' "$USAGE" >&2
+    return 2
+fi
+
+if [[ ! "$sat_min" =~ $num_re ]]; then
+    printf '%s>>FAIL min debe ser un numero >= 0.%s\n' "$C_RED" "$C_RST" >&2
+    printf '   Recibido: min=%s.\n' "$sat_min" >&2
+    return 2
+fi
+
+if [[ -n "$sat_max" && ! "$sat_max" =~ $num_re ]]; then
+    printf '%s>>FAIL max debe ser un numero >= 0.%s\n' "$C_RED" "$C_RST" >&2
+    printf '   Recibido: max=%s.\n' "$sat_max" >&2
+    return 2
+fi
+
+if [[ ! "$steps" =~ $int_re ]]; then
+    printf '%s>>FAIL steps debe ser un entero mayor que 1.%s\n' "$C_RED" "$C_RST" >&2
+    printf '   Recibido: steps=%s.\n' "$steps" >&2
+    return 2
+fi
+
+((steps > 1)) || {
+    printf '%s>>FAIL steps debe ser mayor que 1.%s\n' "$C_RED" "$C_RST" >&2
+    printf '   Recibido: steps=%s.\n' "$steps" >&2
+    return 2
+}
+
+# ──「 DEPENDENCIAS 」────────────────────────────────────────
+if ! command -v pastel > /dev/null 2>&1; then
+    printf '%s>>FAIL pastel no esta instalado.%s\n' "$C_RED" "$C_RST" >&2
+    printf '   Instala con: paru -S pastel.\n' >&2
+    return 1
+fi
+
+if ! command -v bc > /dev/null 2>&1; then
+    printf '%s>>FAIL bc no esta instalado.%s\n' "$C_RED" "$C_RST" >&2
+    printf '   Instala con: pacman -S bc.\n' >&2
+    return 1
+fi
+
+# Normaliza la vista: block en terminal, data en pipe.
+local lview="${view:l}"
+if [[ -z "$lview" ]]; then
+    if [[ -t 1 ]]; then
+        lview='block'
+    else
+        lview='data'
+    fi
+fi
+
+case "$lview" in
+    block | data)
+        ;;
+    *)
+        printf '%s>>FAIL view invalido: %s.%s\n' "$C_RED" "$view" "$C_RST" >&2
+        printf '   Usa block (bloques con color) o data (tabla); -h para el uso.\n' >&2
+        return 2
+        ;;
+esac
+
+# ──「 MAXIMO IMPLICITO 」───────────────────────────────────
+# Sin max, el techo es la saturacion HSL que ya tiene el base: la rampa va de
+# gris al color original. Se mide con pastel porque el base puede venir en
+# cualquier formato.
+local -r ACROM_LIMIT=2.5
+if [[ -z "$sat_max" ]]; then
+    local cur_hsl cur_field
+    cur_hsl="$(pastel format hsl "$base" 2> /dev/null)" || {
+        printf '%s>>FAIL no se pudo leer la saturacion del base: %s.%s\n' "$C_RED" "$base" "$C_RST" >&2
+        return 1
+    }
+    cur_hsl="${cur_hsl#*\(}"
+    cur_hsl="${cur_hsl%\)*}"
+    cur_field="${cur_hsl#*, }"
+    cur_field="${cur_field%%,*}"
+    sat_max="${cur_field%\%}"
+    # La saturacion HSL de un gris es 0 o casi 0; por debajo del umbral el base
+    # es cromaticamente indistinguible de un gris.
+    if (($(bc -l <<< "$sat_max <= $ACROM_LIMIT"))); then
+        printf '%s>>FAIL el base es acromatico en hsl-saturation; pasa max explicito.%s\n' \
+            "$C_RED" "$C_RST" >&2
+        printf '   Base: %s (saturacion 0).\n' "$base" >&2
+        return 2
+    fi
+fi
+
+if (($(bc -l <<< "$sat_min < 0 || $sat_min > 100 || $sat_max < 0 || $sat_max > 100"))); then
+    printf '%s>>FAIL min y max deben estar entre 0 y 100.%s\n' "$C_RED" "$C_RST" >&2
+    printf '   Recibido: min=%s max=%s.\n' "$sat_min" "$sat_max" >&2
+    return 2
+fi
+
+if (($(bc -l <<< "$sat_min >= $sat_max"))); then
+    printf '%s>>FAIL min debe ser menor que max.%s\n' "$C_RED" "$C_RST" >&2
+    printf '   Recibido: min=%s max=%s.\n' "$sat_min" "$sat_max" >&2
+    return 2
+fi
+
+# ──「 GENERACION 」──────────────────────────────────────────
+local -r ICON=$'\uf4ee'
+local i pctv lvl sat_pct sat_unit hex_color col closest marker name_suffix
+local oklch lch Lval Cval rest
+local -a rows pcts sats cols hexs lchs color_names
+# Un solo bc calcula todos los niveles en las dos unidades: p en 0-100 para la
+# etiqueta y p/100 en 0.0-1.0 para `pastel set`.
+local bc_in="scale=4;"
+for ((i = 0; i < steps; i++)); do
+    bc_in+="p=$sat_min + $i * ($sat_max - $sat_min) / ($steps - 1); print p, \" \", p/100, \"\n\";"
+done
+rows=("${(@f)$(print -r -- "$bc_in" | bc -l)}")
+if ((${#rows[@]} != steps)); then
+    printf '%s>>FAIL no se pudieron calcular %s niveles.%s\n' "$C_RED" "$steps" "$C_RST" >&2
+    return 1
+fi
+for ((i = 1; i <= steps; i++)); do
+    pctv="${rows[i]%% *}"
+    lvl="${rows[i]##* }"
+    # bc omite el cero inicial; printf y pastel lo aceptan, pero se
+    # normaliza para no depender de ello.
+    [[ "$pctv" == .* ]] && pctv="0$pctv"
+    [[ "$lvl" == .* ]] && lvl="0$lvl"
+    pcts+=("$pctv")
+    sats+=("$lvl")
+done
+
+# pastel set no acepta varios valores por llamada, pero format hex acepta
+# varios colores: se genera cada nivel y se convierte todo en un proceso.
+for ((i = 1; i <= steps; i++)); do
+    col="$(pastel set hsl-saturation "${sats[i]}" "$base" 2> /dev/null)"
+    if [[ -z "$col" ]]; then
+        printf '%s>>FAIL pastel no genero color para %s (nivel %s).%s\n' \
+            "$C_RED" "$base" "${pcts[i]}" "$C_RST" >&2
+        return 1
+    fi
+    cols+=("$col")
+done
+hexs=("${(@f)$(pastel format hex "${cols[@]}")}")
+if ((${#hexs[@]} != steps)); then
+    printf '%s>>FAIL pastel no convirtio los %s colores a hex.%s\n' "$C_RED" "$steps" "$C_RST" >&2
+    return 1
+fi
+
+# Nombres opcionales desde color.pizza (instancia local). La lista se acepta
+# solo completa: el helper degrada a lineas vacias y (@f) las colapsa, asi
+# que una cantidad distinta desalinearia los nombres.
+color_names=()
+if ((show_names)); then
+    if ! whence -w "$INSPECT_HELPER" > /dev/null 2>&1; then
+        autoload -Uz "$INSPECT_HELPER" 2> /dev/null || true
+    fi
+    # Un helper ausente falla en la llamada; el conteo lo trata como degradacion.
+    color_names=("${(@f)$("$INSPECT_HELPER" --names "${hexs[@]}" 2> /dev/null)}")
+    if ((${#color_names[@]} != ${#hexs[@]})); then
+        color_names=()
+        show_names=0
+        printf '%s>>WARN nombres no disponibles; se omite --names.%s\n' "$C_YEL" "$C_RST" >&2
+    fi
+fi
+if [[ "$lview" == 'data' ]]; then
+    lchs=("${(@f)$(pastel format oklch "${hexs[@]}")}")
+    if ((${#lchs[@]} != steps)); then
+        printf '%s>>FAIL pastel no devolvio L/C de los colores.%s\n' "$C_RED" "$C_RST" >&2
+        return 1
+    fi
+    if ((show_names)); then
+        printf '>>INFO Columnas: hex L_oklch C_oklch name\n'
+    else
+        printf '>>INFO Columnas: hex L_oklch C_oklch\n'
+    fi
+    printf '>>INFO Propiedad: hsl-saturation\n'
+fi
+
+if [[ "$lview" == 'block' ]]; then
+    # dEOKr2 identifica el paso mas cercano al base. Ante empate exacto gana
+    # el primero en el orden de la rampa. El autoload perezoso cubre shells
+    # abiertas antes de que existiera el helper.
+    if ! whence -w "$NEAREST_HELPER" > /dev/null 2>&1; then
+        autoload -Uz "$NEAREST_HELPER" 2> /dev/null || true
+    fi
+    closest="$("$NEAREST_HELPER" "$base" "${hexs[@]}")" || {
+        printf '%s>>FAIL no se pudo identificar el color mas cercano al base.%s\n' "$C_RED" "$C_RST" >&2
+        return 1
+    }
+fi
+
+for ((i = 1; i <= steps; i++)); do
+    hex_color="${hexs[i]}"
+    if [[ "$lview" == 'block' ]]; then
+        sat_pct=$(printf '%4.1f' "${pcts[i]}")
+        sat_unit='%'
+        marker=''
+        ((i == closest)) && marker=' [*]'
+
+        # Muestra visual junto con el valor hexadecimal generado.
+        if ((show_names)); then
+            name_suffix=''
+            [[ -n "${color_names[i]:-}" ]] && name_suffix=" ── ${color_names[i]}"
+            pastel paint "$hex_color" \
+                "▋  ${ICON}   Lorem ipsum dolor sit amet  │ HSL S ├── $hex_color ── $sat_pct${sat_unit} ──┤  🮍███🮌${name_suffix}${marker}"
+        else
+            pastel paint "$hex_color" \
+                "▋  ${ICON}   Lorem ipsum dolor sit amet  │ HSL S ├── $hex_color ── $sat_pct${sat_unit} ──┤  🮍███🮌${marker}"
+        fi
+    else
+        # Coordenadas medidas del hex, con nombre y unidad inferibles.
+        oklch="${lchs[i]}"
+        lch="${oklch#*\(}"
+        lch="${lch%\)}"
+        Lval="${lch%%,*}"
+        rest="${lch#*, }"
+        Cval="${rest%%,*}"
+        if ((show_names)); then
+            printf '%s %s %s %s\n' "$hex_color" "$Lval" "$Cval" "${color_names[i]}"
+        else
+            printf '%s %s %s\n' "$hex_color" "$Lval" "$Cval"
+        fi
+    fi
+done
