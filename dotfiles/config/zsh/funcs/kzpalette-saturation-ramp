@@ -4,10 +4,13 @@
 # solo se mueve en lo que arrastre la propiedad elegida.
 #
 # Propiedades disponibles:
-#   oklch-c         : croma OkLCh (perceptual); L y H de OkLCh constantes. Si
-#                     el rango excede el gamut, se reescala al techo que a esa
-#                     L/H si entra (aviso >>WARN), asi no repite hex (medido
-#                     sobre #5DBDC9, 0-23 en 18 pasos: L var 0, H var 1 grado)
+#   oklch-c         : croma OkLCh (perceptual) en escala 0-100 (C = valor/250);
+#                     L y H de OkLCh constantes. Si el rango excede el gamut, se
+#                     reescala al techo que a esa L/H si entra (aviso >>WARN),
+#                     asi no repite hex (medido sobre #5DBDC9, 0-23 en 18 pasos:
+#                     L var 0, H var 1 grado)
+#   oklch-c-abs     : igual, pero min/max son C OkLCh absoluta (0.0-0.4) sin
+#                     escala; conviene para copiar valores de otros espacios
 #   hsl-saturation  : saturacion HSL (geometrica, no perceptual; `pastel set`);
 #                     H y L de HSL constantes (medido sobre #5DBDC9, 0-50 en 18
 #                     pasos: H var 5 grados, L var 0.1%: el croma OkLCh si se
@@ -107,13 +110,16 @@ if ((help)); then
     printf '      [min]       Saturacion inicial 0-100 (defecto: 0)\n'
     printf '      [max]       Saturacion final 0-100 (defecto: la del base)\n'
     printf '      [steps]     Entero >= 2 (defecto: 20)\n'
-    printf '      [property]  oklch-c|c | hsl-saturation|s (defecto: oklch-c)\n'
+    printf '      [property]  oklch-c|c | oklch-c-abs|abs | hsl-saturation|s\n'
+    printf '                  (defecto: oklch-c)\n'
     printf '      [view]      block|data (defecto: block en terminal, data en pipe)\n'
     printf '      [--names]   Anade el nombre color.pizza (instancia local) por color.\n'
     printf '      [--]        Fin de opciones; lo posterior se toma como color.\n'
     printf '  :: Propiedades\n'
-    printf '      oklch-c         Croma OkLCh (0-100 se divide a 250: 0.000-0.400);\n'
-    printf '                      L y H de OkLCh constantes; se ajusta al gamut\n'
+    printf '      oklch-c         Croma OkLCh en escala 0-100 (C = valor/250:\n'
+    printf '                      0.000-0.400); L y H constantes; se ajusta al gamut\n'
+    printf '      oklch-c-abs     Croma OkLCh absoluta 0.0-0.4 (C = valor); identico\n'
+    printf '                      pero sin escala, para copiar valores de otros espacios\n'
     printf '      hsl-saturation  Saturacion HSL (0-100 se divide a 0.0-1.0);\n'
     printf '                      H y L de HSL constantes\n'
     printf '  :: Vistas\n'
@@ -126,6 +132,8 @@ if ((help)); then
     printf '      paso es el base. Con max mayor sobresatura: en oklch-c el rango\n'
     printf '      se reescala al techo del gamut (>>WARN, sin hex repetidos); en\n'
     printf '      hsl-saturation recorta pastel y los pasos altos pueden repetir.\n'
+    printf '      Escalas: oklch-c toma 0-100 y usa C = valor/250; oklch-c-abs toma\n'
+    printf '      0.0-0.4 y usa C = valor. Ojo: 0.5 en oklch-c es C 0.002, en abs 0.5.\n'
     printf '      En data, L_oklch y C_oklch son coordenadas medidas del hex final,\n'
     printf '      no el escalar aplicado. El hex cuantiza a 8 bits por canal.\n'
     printf '      Matiz fijo, claridad variable: ver kzpalette-hue-harmonize y\n'
@@ -146,13 +154,13 @@ if [[ -z "$base" ]]; then
 fi
 
 if [[ ! "$sat_min" =~ $num_re ]]; then
-    printf '%s>>FAIL min debe ser un numero entre 0 y 100.%s\n' "$C_RED" "$C_RST" >&2
+    printf '%s>>FAIL min debe ser un numero >= 0.%s\n' "$C_RED" "$C_RST" >&2
     printf '   Recibido: min=%s.\n' "$sat_min" >&2
     return 2
 fi
 
 if [[ -n "$sat_max" && ! "$sat_max" =~ $num_re ]]; then
-    printf '%s>>FAIL max debe ser un numero entre 0 y 100.%s\n' "$C_RED" "$C_RST" >&2
+    printf '%s>>FAIL max debe ser un numero >= 0.%s\n' "$C_RED" "$C_RST" >&2
     printf '   Recibido: max=%s.\n' "$sat_max" >&2
     return 2
 fi
@@ -207,12 +215,23 @@ esac
 # calcula en python (croma OkLCh con ajuste a gamut); hsl-saturation se divide a
 # 0.0-1.0 y lo aplica pastel. La escala 0-100 de oklch-c se divide a 250 para
 # caer en 0.000-0.400, el rango util de croma en sRGB.
-local axis label divisor=1
+# `range_hi` es el techo del argumento en la unidad del eje (0-100 en las
+# escalas, 0.4 en croma absoluta) y `acrom_limit` el umbral de gris ya en esa
+# misma unidad (0.01 de croma): asi la validacion y el aviso hablan en la
+# unidad que el usuario escribio, sin heuristica por magnitud.
+local axis label divisor=1 range_hi=100 acrom_limit=2.5
 case "$property" in
     oklch-c | c)
         axis='oklch-c'
         label='OkLCh C'
         divisor=250
+        ;;
+    oklch-c-abs | abs)
+        axis='oklch-c-abs'
+        label='OkLCh C abs'
+        divisor=1
+        range_hi=0.4
+        acrom_limit=0.01
         ;;
     hsl-saturation | s)
         axis='hsl-saturation'
@@ -221,7 +240,7 @@ case "$property" in
         ;;
     *)
         printf '%s>>FAIL property invalido: %s.%s\n' "$C_RED" "$property" "$C_RST" >&2
-        printf '   Usa oklch-c|c | hsl-saturation|s (defecto: oklch-c).\n' >&2
+        printf '   Usa oklch-c|c | oklch-c-abs|abs | hsl-saturation|s (defecto: oklch-c).\n' >&2
         return 2
         ;;
 esac
@@ -232,7 +251,7 @@ esac
 # porque el base puede venir en cualquier formato.
 if [[ -z "$sat_max" ]]; then
     local cur_lch cur_field
-    if [[ "$axis" == 'oklch-c' ]]; then
+    if [[ "$axis" == 'oklch-c' || "$axis" == 'oklch-c-abs' ]]; then
         cur_lch="$(pastel format oklch "$base" 2> /dev/null)" || {
             printf '%s>>FAIL no se pudo leer el croma del base: %s.%s\n' "$C_RED" "$base" "$C_RST" >&2
             return 1
@@ -241,8 +260,12 @@ if [[ -z "$sat_max" ]]; then
         cur_lch="${cur_lch%\)*}"
         cur_field="${cur_lch#*, }"
         cur_field="${cur_field%%,*}"
-        # De croma OkLCh (0.0-0.4) a la escala 0-100 de la interfaz.
-        sat_max="$(bc -l <<< "$cur_field * 250" 2> /dev/null)" || sat_max=0
+        # En la escala, de croma OkLCh (0.0-0.4) a 0-100; en abs se usa tal cual.
+        if [[ "$axis" == 'oklch-c' ]]; then
+            sat_max="$(bc -l <<< "$cur_field * 250" 2> /dev/null)" || sat_max=0
+        else
+            sat_max="$cur_field"
+        fi
     else
         cur_lch="$(pastel format hsl "$base" 2> /dev/null)" || {
             printf '%s>>FAIL no se pudo leer la saturacion del base: %s.%s\n' "$C_RED" "$base" "$C_RST" >&2
@@ -255,9 +278,9 @@ if [[ -z "$sat_max" ]]; then
         sat_max="${cur_field%\%}"
     fi
     # El croma OkLCh no llega a 0 exacto en grises (#808080 mide 0.0001) y la
-    # saturacion HSL tampoco: por debajo de 0.01 de croma (2.5 en la escala)
-    # el base es cromaticamente indistinguible de un gris.
-    if (($(bc -l <<< "$sat_max <= 2.5"))); then
+    # saturacion HSL tampoco: por debajo de 0.01 de croma (2.5 en la escala,
+    # 0.01 en abs) el base es cromaticamente indistinguible de un gris.
+    if (($(bc -l <<< "$sat_max <= $acrom_limit"))); then
         printf '%s>>FAIL el base es acromatico en %s; pasa max explicito.%s\n' \
             "$C_RED" "$axis" "$C_RST" >&2
         printf '   Base: %s (saturacion 0).\n' "$base" >&2
@@ -265,8 +288,8 @@ if [[ -z "$sat_max" ]]; then
     fi
 fi
 
-if (($(bc -l <<< "$sat_min < 0 || $sat_min > 100 || $sat_max < 0 || $sat_max > 100"))); then
-    printf '%s>>FAIL min y max deben estar entre 0 y 100.%s\n' "$C_RED" "$C_RST" >&2
+if (($(bc -l <<< "$sat_min < 0 || $sat_min > $range_hi || $sat_max < 0 || $sat_max > $range_hi"))); then
+    printf '%s>>FAIL min y max deben estar entre 0 y %s.%s\n' "$C_RED" "$range_hi" "$C_RST" >&2
     printf '   Recibido: min=%s max=%s.\n' "$sat_min" "$sat_max" >&2
     return 2
 fi
@@ -279,7 +302,7 @@ fi
 
 # ──「 GENERACION 」──────────────────────────────────────────
 local -r ICON=$'\uf4ee'
-local i pctv lvl sat_pct hex_color col oklch lch Lval Cval rest closest marker name_suffix
+local i pctv lvl sat_pct sat_unit hex_color col oklch lch Lval Cval rest closest marker name_suffix
 local -a rows pcts sats cols hexs lchs color_names
 # Un solo bc calcula todos los niveles: oklch-c no escala y hsl-saturation
 # se divide a 0.0-1.0 antes de llegar a pastel.
@@ -304,13 +327,13 @@ for ((i = 1; i <= steps; i++)); do
 done
 
 hexs=()
-if [[ "$axis" == 'oklch-c' ]]; then
+if [[ "$axis" == 'oklch-c' || "$axis" == 'oklch-c-abs' ]]; then
     # Un solo python: lee el base en OkLCh, busca el croma maximo que entra en
     # gamut a esa L/H y recorta el techo de la rampa (ajuste, no recorte), asi
     # los pasos siguen ordenados. pastel convierte por lotes.
     local raw rc
     raw="$(
-        python3 - "$base" "$C_RED" "$C_RST" "$C_YEL" "${pcts[@]}" << 'PY'
+        python3 - "$base" "$C_RED" "$C_RST" "$C_YEL" "$divisor" "${pcts[@]}" << 'PY'
 import re
 import subprocess
 import sys
@@ -322,13 +345,14 @@ FIT_FACTOR = 0.9
 TOL_L = 0.004
 TOL_C = 0.004
 TOL_H = 2.0
-# La escala 0-100 de la interfaz se divide a 250: 0.000-0.400 de croma OkLCh.
-SCALE = 250.0
+# Factor de la escala del eje: 250 en oklch-c (0-100 -> 0.000-0.400 de croma),
+# 1 en oklch-c-abs (el valor ya es croma OkLCh).
+SCALE = float(sys.argv[5])
 
 OKLCH_RE = re.compile(r'OkLCh\(([-\d.]+), ([-\d.]+), ([-\d.]+)\)')
 
 base, red, rst, yellow = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
-targets = [float(value) / SCALE for value in sys.argv[5:]]
+targets = [float(value) / SCALE for value in sys.argv[6:]]
 if not targets:
     print(f"{red}>>FAIL sin niveles que generar.{rst}", file=sys.stderr)
     raise SystemExit(2)
@@ -392,7 +416,9 @@ else:
 low, high = min(targets), max(targets)
 if high > ceiling:
     factor = (ceiling - low) / (high - low) if high > low else 1.0
-    print(f"{yellow}>>WARN max excede el gamut en OkLCh; techo {ceiling * SCALE:.1f}"
+    # En la escala 0-100 basta un decimal; en croma absoluta hacen falta 4.
+    shown = f"{ceiling * SCALE:.4f}" if SCALE == 1 else f"{ceiling * SCALE:.1f}"
+    print(f"{yellow}>>WARN max excede el gamut en OkLCh; techo {shown}"
           f"; rango reescalado.{rst}", file=sys.stderr)
 else:
     factor = 1.0
@@ -485,7 +511,15 @@ fi
 for ((i = 1; i <= steps; i++)); do
     hex_color="${hexs[i]}"
     if [[ "$lview" == 'block' ]]; then
-        sat_pct=$(printf '%4.1f' "${pcts[i]}")
+        # En la escala 0-100 basta 1 decimal y lleva %; en abs el valor es
+        # 0.0-0.4 de croma OkLCh y no es un porcentaje.
+        if ((divisor == 1)); then
+            sat_pct=$(printf '%7.4f' "${pcts[i]}")
+            sat_unit=''
+        else
+            sat_pct=$(printf '%4.1f' "${pcts[i]}")
+            sat_unit='%'
+        fi
         marker=''
         ((i == closest)) && marker=' [*]'
 
@@ -494,10 +528,10 @@ for ((i = 1; i <= steps; i++)); do
             name_suffix=''
             [[ -n "${color_names[i]:-}" ]] && name_suffix=" ── ${color_names[i]}"
             pastel paint "$hex_color" \
-                "▋  ${ICON}   Lorem ipsum dolor sit amet  │ $label ├── $hex_color ── $sat_pct% ──┤  🮍███🮌${name_suffix}${marker}"
+                "▋  ${ICON}   Lorem ipsum dolor sit amet  │ $label ├── $hex_color ── $sat_pct${sat_unit} ──┤  🮍███🮌${name_suffix}${marker}"
         else
             pastel paint "$hex_color" \
-                "▋  ${ICON}   Lorem ipsum dolor sit amet  │ $label ├── $hex_color ── $sat_pct% ──┤  🮍███🮌${marker}"
+                "▋  ${ICON}   Lorem ipsum dolor sit amet  │ $label ├── $hex_color ── $sat_pct${sat_unit} ──┤  🮍███🮌${marker}"
         fi
     else
         # Coordenadas medidas del hex, con nombre y unidad inferibles.
