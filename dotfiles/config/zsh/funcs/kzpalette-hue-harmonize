@@ -319,13 +319,12 @@ done
 local de_state='ok' # ok | ausente | fallo
 if [[ "$view" == 'full' ]]; then
     # Carga perezosa por ruta absoluta: el helper vive en lib/ y se resuelve
-    # junto a este archivo, sin depender de fpath. 'autoload +X' por ruta deja
-    # functions_source marcado aunque el archivo falte, asi que la ausencia se
-    # decide con -f; el whence solo no la distingue.
-    autoload +X -Uz "$NEAREST_HELPER_FILE" 2> /dev/null || true
+    # junto a este archivo, sin depender de fpath. La ausencia se decide con
+    # -f: whence y functions_source no la distinguen con autoload ni con +X.
     if [[ ! -f "$NEAREST_HELPER_FILE" ]]; then
         de_state='ausente'
     else
+        autoload -Uz "$NEAREST_HELPER_FILE"
         # --oklab-stdin: el helper no reconvierte los colores, reusa el lote
         # del score. Sin esto serian dos pastel + dos bc para los mismos hex.
         distances=("${(@f)$(print -r -- "${(F)oklabs}" | "${NEAREST_HELPER_FILE:t}" --distances --oklab-stdin 2> /dev/null)}")

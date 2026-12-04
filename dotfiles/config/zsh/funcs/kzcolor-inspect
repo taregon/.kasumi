@@ -377,7 +377,13 @@ fi
 # ──「 SALIDA HUMANA 」───────────────────────────────────────
 # La caja mantiene 40 columnas interiores: 2 de margen, 14 de rotulo y 24 de
 # valor. tagline y nouns se omiten por verbosidad: solo viajan en JSON.
-# Helper de render; carga por ruta absoluta desde lib/, sin fpath.
+# Helper de render; carga por ruta absoluta desde lib/, sin fpath. La ausencia
+# se decide con -f: autoload marca functions_source aunque el archivo falte.
+if [[ ! -f "$SWATCH_HELPER_FILE" ]]; then
+    printf '%s>>FAIL helper %s no disponible.%s\n' \
+        "$C_RED" "${SWATCH_HELPER_FILE:t}" "$C_RST" >&2
+    return 1
+fi
 autoload -Uz "$SWATCH_HELPER_FILE"
 local name_disp="${name:-"-"}"
 ((${#name_disp} > NAME_WIDTH)) && name_disp="${name_disp[1,NAME_PREVIEW]}..."

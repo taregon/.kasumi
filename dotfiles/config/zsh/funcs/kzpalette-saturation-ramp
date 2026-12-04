@@ -423,9 +423,14 @@ fi
 
 if [[ "$lview" == 'block' ]]; then
     # dEOKr2 identifica el paso mas cercano al base. Ante empate exacto gana
-    # el primero en el orden de la rampa. La ruta absoluta carga el helper
-    # desde lib/ sin depender de fpath.
-    autoload -Uz "$NEAREST_HELPER_FILE" 2> /dev/null || true
+    # el primero en el orden de la rampa. El helper se carga por ruta absoluta
+    # desde lib/, sin depender de fpath; -f decide la ausencia.
+    if [[ ! -f "$NEAREST_HELPER_FILE" ]]; then
+        printf '%s>>FAIL helper %s no disponible.%s\n' \
+            "$C_RED" "${NEAREST_HELPER_FILE:t}" "$C_RST" >&2
+        return 1
+    fi
+    autoload -Uz "$NEAREST_HELPER_FILE"
     closest="$("${NEAREST_HELPER_FILE:t}" "$base" "${hexs[@]}")" || {
         printf '%s>>FAIL no se pudo identificar el color mas cercano al base.%s\n' "$C_RED" "$C_RST" >&2
         return 1
