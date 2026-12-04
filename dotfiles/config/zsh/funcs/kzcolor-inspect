@@ -3,9 +3,11 @@
 # de color.pizza, y su contraste WCAG. Salida humana por defecto; --json para
 # consumo agentico.
 #
-# Uso: kzcolor-inspect <color> [--json] [--list LIST]
-#   <color>       Hex, nombre o cualquier formato que acepte pastel
-#   --json        JSON compacto de una linea (alias: --agent)
+# Uso: kzcolor-inspect <color...> [--json | --names] [--list LIST]
+#   <color...>    Hex, nombre o cualquier formato que acepte pastel
+#   --json        JSON compacto de un color (alias: --agent)
+#   --names       Un nombre por color, en orden; vacio si falta el servicio.
+#                 Acepta varios colores o stdin.
 #   --list LIST   Lista de color.pizza (defecto: default; o --list=LIST)
 #
 # Requiere: pastel. color.pizza es opcional: sin curl, sin jaq, sin el servicio
@@ -36,11 +38,13 @@
 # --list acepta solo letras, digitos, guion y guion bajo.
 # Niveles: >>HELP en stdout; >>FAIL en stderr.
 # Codigos: 0 exito; 1 falta pastel; 2 uso invalido o color no parseable.
+# --names siempre devuelve 0: stdout transporta el artefacto y una linea vacia
+# por color conserva la correspondencia posicional.
 
 emulate -L zsh
 setopt localoptions noksharrays
 
-local -r USAGE='kzcolor-inspect <color> [--json] [--list LIST]'
+local -r USAGE='kzcolor-inspect <color...> [--json | --names] [--list LIST]'
 local -r SERVICE='http://127.0.0.1:8080/v1/'
 local -r SERVICE_TIMEOUT=3
 local -r LIST_RE='^[A-Za-z0-9_-]+$'
@@ -71,8 +75,9 @@ help_lines=(
     '  :: Que hace'
     '      Muestra coordenadas, nombre, grupo descriptivo y luminancias.'
     '  :: Argumentos'
-    '      <color>         Color base (hex, nombre o formato pastel)'
+    '      <color...>      Hex, nombre o formato pastel; uno o varios con --names'
     '      --json          JSON compacto para consumo agentico (alias: --agent)'
+    '      --names         Un nombre por color, en orden; vacio sin servicio.'
     '      --list LIST     Lista de color.pizza (defecto: default; o --list=LIST)'
     '  :: Salida'
     '      Humana: caja con color, coincidencia de paleta y accesibilidad.'
@@ -92,12 +97,14 @@ help_lines=(
     '      es la luminancia relativa de WCAG.'
     '      La temperatura es un indice CCT del dataset color-description:'
     '      orientativo, no una medicion fisica de la luz.'
+    '      --names no inspecciona: emite solo el nombre, uno por linea; una'
+    '      linea vacia por color si faltan curl, jaq o la instancia local.'
 )
 
 # ──「 ARGUMENTOS 」──────────────────────────────────────────
 # Parsea flags y operandos en una pasada; `--` corta la interpretacion de
 # flags y todo lo posterior se toma como color.
-local base='' json=0 list='default' help=0
+local base='' json=0 names=0 list='default' help=0
 local -a operands=()
 while (($# > 0)); do
     case "$1" in
@@ -106,6 +113,9 @@ while (($# > 0)); do
             ;;
         --json | --agent)
             json=1
+            ;;
+        --names)
+            names=1
             ;;
         --list)
             shift
@@ -140,6 +150,71 @@ base="${operands[1]:-}"
 # ──「 AYUDA SOLICITADA 」────────────────────────────────────
 if ((help)); then
     printf '%s\n' "${help_lines[@]}"
+    return 0
+fi
+
+# ──「 MODO NOMBRES 」────────────────────────────────────────
+# Transporte puro: un nombre por color, en el mismo orden. No inspecciona ni
+# emite niveles; una linea vacia por entrada conserva la posicion cuando faltan
+# pastel, curl, jaq o el servicio.
+if ((json && names)); then
+    printf '%s>>FAIL --json y --names son excluyentes.%s\n' "$C_RED" "$C_RST" >&2
+    printf '   Uso: %s.\n' "$USAGE" >&2
+    return 2
+fi
+
+if ((names)); then
+    if [[ ! "$list" =~ $LIST_RE ]]; then
+        printf '%s>>FAIL lista invalida: %s.%s\n' "$C_RED" "$list" "$C_RST" >&2
+        printf '   Admitido: letras, digitos, guion y guion bajo.\n' >&2
+        return 2
+    fi
+
+    local -a raw_colors=()
+    local line
+    if ((${#operands[@]} > 0)); then
+        raw_colors=("${operands[@]}")
+    else
+        while IFS= read -r line || [[ -n "$line" ]]; do
+            [[ -z "$line" ]] && continue
+            raw_colors+=(${=line})
+        done
+    fi
+    ((${#raw_colors[@]} == 0)) && return 0
+
+    # Normaliza a hex en un solo pastel; si algun color no parsea, el conteo
+    # no cuadra y se degrada a lineas vacias.
+    local -a hexs=() normalized=() names_out=()
+    if command -v pastel > /dev/null 2>&1; then
+        hexs=("${(@f)$(pastel format hex "${raw_colors[@]}" 2> /dev/null)}")
+        ((${#hexs[@]} == ${#raw_colors[@]})) || hexs=()
+    fi
+    if ((${#hexs[@]} == 0)); then
+        printf '\n%.0s' "${raw_colors[@]}"
+        return 0
+    fi
+    local h
+    for h in "${hexs[@]}"; do
+        normalized+=("${h#\#}")
+    done
+
+    # La lista se acepta solo completa: mezclar nombres y entradas desalinearia
+    # a quien consume por posicion.
+    if command -v curl > /dev/null 2>&1 && command -v jaq > /dev/null 2>&1; then
+        local joined="${(j:,:)normalized}" resp
+        resp="$(curl -fsS -m "$SERVICE_TIMEOUT" \
+            "${SERVICE}?values=${joined}&list=${list}" 2> /dev/null)" || resp=''
+        if [[ -n "$resp" ]]; then
+            names_out=("${(@f)$(printf '%s' "$resp" | jaq -r '.colors[].name // empty' 2> /dev/null)}")
+            ((${#names_out[@]} == ${#normalized[@]})) || names_out=()
+        fi
+    fi
+
+    if ((${#names_out[@]} == ${#normalized[@]})); then
+        printf '%s\n' "${names_out[@]}"
+    else
+        printf '\n%.0s' "${normalized[@]}"
+    fi
     return 0
 fi
 
