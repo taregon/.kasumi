@@ -42,10 +42,8 @@
 # bloque completo de Van der Corput en base 2 (indices [n, 2n)): un bloque
 # reparte la rueda de tono por igual, cosa que los primeros terminos no hacen.
 # --vdc-count elige cuantas filas: potencia de dos de 1 a 16, defecto 4. El tope
-# de 16 no es arbitrario: el rotulo mas largo ("VDC 16 (281.25°)", 16 columnas)
-# mas el espacio de separacion es lo que cabe en VDC_LABEL_WIDTH (las filas VDC
-# usan ese ancho propio, no LABEL_WIDTH). A partir de ahi el paso es tan fino
-# (11.25° con 16) que las filas dejan de distinguirse.
+# de 16 limita el paso minimo entre tonos a 11.25°; mas filas dejarian diferencias
+# demasiado sutiles para la comparacion visual.
 # Se conserva H, se acota L a [0.35, 0.80] para que el croma no se hunda, y el
 # modulo reduce C hasta que cada rotacion quepa en sRGB. Un color con croma
 # despreciable no se aclara: sus filas repiten el color pedido. No se
@@ -220,9 +218,9 @@ fi
 # las filas: aceptar en silencio un valor que la vista humana rechaza obliga a
 # recordar cuando vale y cuando no. El modulo python repite la comprobacion
 # por si alguien lo llama con otra cosa; esa segunda red no reemplaza a esta.
-if [[ "$vdc_count" != <-> ]] ||
-    ((vdc_count < VDC_COUNT_MIN || vdc_count > VDC_COUNT_MAX)) ||
-    ((vdc_count & (vdc_count - 1))); then
+if [[ "$vdc_count" != <-> ]] \
+    || ((vdc_count < VDC_COUNT_MIN || vdc_count > VDC_COUNT_MAX)) \
+    || ((vdc_count & (vdc_count - 1))); then
     printf '%s>>FAIL --vdc-count admite potencias de dos de %d a %d: %s.%s\n' \
         "$C_RED" "$VDC_COUNT_MIN" "$VDC_COUNT_MAX" "$vdc_count" "$C_RST" >&2
     printf '   Uso: %s.\n' "$USAGE" >&2
@@ -471,12 +469,12 @@ autoload -Uz "$SWATCH_HELPER_FILE"
 # Ya validado y como numero: el calculo no repite el rango, solo la potencia
 # de dos. Sale de --vdc-count, con defecto VDC_COUNT_DEFAULT.
 local -r VDC_COUNT=$vdc_count
-# Estas filas tienen su propio ancho de rotulo porque "VDC 16 (281.25°)" mide 16
-# columnas, dos mas que WCAG CONTRAST; el resto de la caja no puede ensancharse
-# sin pasar de BOX_WIDTH, asi que la fila VDC cede el ancho al rotulo y el
-# recuadro de color queda 3 columnas mas corto. La suma sigue dando INNER_WIDTH.
-local -r VDC_LABEL_WIDTH=17
-local -r VDC_VALUE_WIDTH=$((INNER_WIDTH - VDC_LABEL_WIDTH))
+# En la etiqueta, numero, separador e icono usan el color de la muestra sin
+# fondo. El hex y el angulo comparten un fondo que llena todo el campo de valor.
+local -r VDC_VALUE_WIDTH=$VALUE_WIDTH
+local -r VDC_HEX_WIDTH=7 VDC_ANGLE_WIDTH=6 VDC_MARKER='' VDC_DEGREE='°'
+local -r VDC_LABEL_SEP=' ── '
+local -r VDC_VALUE_GAP=$((VDC_VALUE_WIDTH - VDC_HEX_WIDTH - VDC_ANGLE_WIDTH - ${#VDC_DEGREE}))
 local -a vdc_rotations=() vdc_colors=()
 local vdc_output
 vdc_output="$(python3 - "$hex" "$OKLCH_FIT_MODULE" "$VDC_COUNT" << 'PY'
@@ -603,9 +601,21 @@ printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "RGB" "$V
 printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "HSL" "$VALUE_WIDTH" "$hsl_c" "$C_FRAME" "$C_RST"
 printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "OKLCH" "$VALUE_WIDTH" "$oklch_c" "$C_FRAME" "$C_RST"
 local vdc_index=1
+local vdc_color vdc_fg rotation_display vdc_label vdc_value vdc_label_padding vdc_value_gap
 for rotation in "${vdc_rotations[@]}"; do
-    printf '%s│%s  %-*s' "$C_FRAME" "$C_RST" "$VDC_LABEL_WIDTH" "VDC ${vdc_index} (${rotation}°)"
-    "${SWATCH_HELPER_FILE:t}" "${vdc_colors[vdc_index]}" '' "$VDC_VALUE_WIDTH"
+    printf '%s│%s  ' "$C_FRAME" "$C_RST"
+    vdc_color="${vdc_colors[vdc_index]}"
+    printf -v rotation_display "%${VDC_ANGLE_WIDTH}s" "$rotation"
+    vdc_label="VDC ${vdc_index}${VDC_LABEL_SEP}${VDC_MARKER}"
+    printf -v vdc_label_padding '%-*s' "$((LABEL_WIDTH - ${#vdc_label}))" ''
+    printf -v vdc_value_gap '%*s' "$VDC_VALUE_GAP" ''
+    vdc_value="${vdc_color}${vdc_value_gap}${rotation_display}${VDC_DEGREE}"
+    vdc_fg="$(pastel textcolor "$vdc_color" 2> /dev/null \
+        | pastel format hex - 2> /dev/null)"
+    [[ -n "$vdc_fg" ]] || vdc_fg='black'
+    pastel paint "$vdc_color" -n "$vdc_label"
+    printf '%s' "$vdc_label_padding"
+    pastel paint "$vdc_fg" -o "$vdc_color" -n "$vdc_value"
     printf '%s│%s\n' "$C_FRAME" "$C_RST"
     ((vdc_index++))
 done
