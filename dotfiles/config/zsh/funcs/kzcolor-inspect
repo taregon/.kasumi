@@ -3,11 +3,14 @@
 # de color.pizza, y su contraste WCAG. Salida humana por defecto; --json para
 # consumo agentico.
 #
-# Uso: kzcolor-inspect <color...> [--json | --names]
+# Uso: kzcolor-inspect <color...> [--json | --names] [--vdc-count N]
 #   <color...>    Hex, nombre o cualquier formato que acepte pastel
 #   --json        JSON compacto de un color
 #   --names       Un nombre por color, en orden; vacio si falta el servicio.
 #                 Acepta varios colores o stdin.
+#   --vdc-count N Filas de variantes de tono: potencia de dos de 1 a 16.
+#                 Defecto 4. Solo cambia la vista humana, pero se valida
+#                 siempre.
 #
 # Requiere: pastel. La vista humana necesita python3 y los modulos
 # lib/_kzcolor-swatch y lib/_kzpalette_oklch_fit.py.
@@ -38,9 +41,13 @@
 # VDC: las filas VDC n son variantes de tono del color pedido en OkLCh, un
 # bloque completo de Van der Corput en base 2 (indices [n, 2n)): un bloque
 # reparte la rueda de tono por igual, cosa que los primeros terminos no hacen.
+# --vdc-count elige cuantas filas: potencia de dos de 1 a 16, defecto 4. El tope
+# de 16 no es arbitrario: el rotulo mas largo ("VDC 16 (281.25°)", 16 columnas)
+# mas el espacio de separacion es lo que cabe en LABEL_WIDTH. A partir de ahi
+# el paso es tan fino (11.25° con 16) que las filas dejan de distinguirse.
 # Se conserva H, se acota L a [0.35, 0.80] para que el croma no se hunda, y el
 # modulo reduce C hasta que cada rotacion quepa en sRGB. Un color con croma
-# despreciable no se aclara: sus cuatro filas repiten el color pedido. No se
+# despreciable no se aclara: sus filas repiten el color pedido. No se
 # usa `pastel rotate`: gira en HSL, donde un giro no mide la misma distancia
 # percibida en todos los tonos.
 #
@@ -60,7 +67,12 @@
 emulate -L zsh
 setopt localoptions noksharrays
 
-local -r USAGE='kzcolor-inspect <color...> [--json | --names]'
+local -r USAGE='kzcolor-inspect <color...> [--json | --names] [--vdc-count N]'
+# Rango de --vdc-count: potencias de dos, de 1 a 16. El tope sale del ancho del
+# rotulo (ver LABEL_WIDTH), no de un limite del algoritmo.
+local -r VDC_COUNT_MIN=1
+local -r VDC_COUNT_MAX=16
+local -r VDC_COUNT_DEFAULT=4
 local -r SERVICE='http://127.0.0.1:8080/v1/'
 local -r SERVICE_TIMEOUT=3
 # Umbral donde los ratios contra negro y blanco se igualan (WCAG 2.1); sobre
@@ -76,7 +88,9 @@ local -r WCAG_FLIP=0.179
 # debe seguir dando 42. 40 interiores = 2 de margen, 14 de rotulo, 24 de valor.
 local -r BOX_WIDTH=40
 local -r INNER_WIDTH=$((BOX_WIDTH - 2))
-# El rotulo mas largo es WCAG CONTRAST (13) mas el espacio de separacion.
+# El rotulo mas largo de la caja es WCAG CONTRAST (13): 14 deja el margen de
+# una columna. El valor necesita 24 para OKLCH, que es el texto mas largo
+# ("0.5325, 0.1679, 262.3078"); recortarlo desborda la caja, no la ensancha.
 local -r LABEL_WIDTH=14
 local -r VALUE_WIDTH=$((INNER_WIDTH - LABEL_WIDTH))
 # Cabecera: el separador ocupa 9 caracteres; se reservan 3 para los puntos
@@ -112,6 +126,8 @@ help_lines=(
     '      <color...>      Hex, nombre o formato pastel; uno o varios con --names'
     '      --json          JSON compacto para consumo agentico'
     '      --names         Un nombre por color, en orden; vacio sin servicio.'
+    '      --vdc-count N   Filas de variantes de tono (defecto 4). Solo potencias'
+    '                      de dos de 1 a 16: 1, 2, 4, 8 o 16.'
     '  :: Salida'
     '      Humana: cabecera con hex coloreado y nombre, y caja con coordenadas,'
     '      coincidencia de paleta y accesibilidad.'
@@ -125,6 +141,9 @@ help_lines=(
     '      DISTANCE compara el color solicitado con el hex asignado.'
     '      VDC n son variantes de tono en OkLCh; L se acota a 0.35-0.80 para'
     '      que el croma no se hunda y la variante no salga casi blanca.'
+    '      --vdc-count no admite 0 ni negativos ni valores que no sean potencia'
+    '      de dos; fuera de 1..16 se rechaza con codigo 2, tambien con --json y'
+    '      --names, aunque esas salidas no lleven filas VDC.'
     '      HSP BRIGHT. es brillo percibido del hex asignado; no es luminancia WCAG.'
     '      --names emite solo nombres; conserva una linea por color.'
 )
@@ -133,6 +152,7 @@ help_lines=(
 # Parsea flags y operandos en una pasada; `--` corta la interpretacion de
 # flags y todo lo posterior se toma como color.
 local base='' json=0 names=0 help=0
+local vdc_count=$VDC_COUNT_DEFAULT
 local -a operands=()
 while (($# > 0)); do
     case "$1" in
@@ -144,6 +164,28 @@ while (($# > 0)); do
             ;;
         --names)
             names=1
+            ;;
+        --vdc-count | --vdc-count=*)
+            # Admite las dos formas y consume el valor aqui: sin el shift extra
+            # el numero quedaria como operando y competiria con <color>.
+            if [[ "$1" == --vdc-count ]]; then
+                if (($# < 2)); then
+                    printf '%s>>FAIL --vdc-count necesita un valor.%s\n' \
+                        "$C_RED" "$C_RST" >&2
+                    printf '   Uso: %s.\n' "$USAGE" >&2
+                    return 2
+                fi
+                vdc_count="$2"
+                shift
+            else
+                vdc_count="${1#*=}"
+                if [[ -z "$vdc_count" ]]; then
+                    printf '%s>>FAIL --vdc-count necesita un valor.%s\n' \
+                        "$C_RED" "$C_RST" >&2
+                    printf '   Uso: %s.\n' "$USAGE" >&2
+                    return 2
+                fi
+            fi
             ;;
         --)
             shift
@@ -164,9 +206,26 @@ done
 base="${operands[1]:-}"
 
 # ──「 AYUDA SOLICITADA 」────────────────────────────────────
+# Antes que --vdc-count: -h y --help informan aunque el resto no valga.
 if ((help)); then
     printf '%s\n' "${help_lines[@]}"
     return 0
+fi
+
+# ──「 VALIDACION VDC ───────────────────────────────────────
+# Se valida aqui y no en el calculo: --vdc-count es entrada del usuario y el
+# error debe salir antes de gastar una conversion de pastel o una consulta al
+# servicio. Se comprueba siempre, tambien con --json y --names, que no pintan
+# las filas: aceptar en silencio un valor que la vista humana rechaza obliga a
+# recordar cuando vale y cuando no. El modulo python repite la comprobacion
+# por si alguien lo llama con otra cosa; esa segunda red no reemplaza a esta.
+if [[ "$vdc_count" != <-> ]] ||
+    ((vdc_count < VDC_COUNT_MIN || vdc_count > VDC_COUNT_MAX)) ||
+    ((vdc_count & (vdc_count - 1))); then
+    printf '%s>>FAIL --vdc-count admite potencias de dos de %d a %d: %s.%s\n' \
+        "$C_RED" "$VDC_COUNT_MIN" "$VDC_COUNT_MAX" "$vdc_count" "$C_RST" >&2
+    printf '   Uso: %s.\n' "$USAGE" >&2
+    return 2
 fi
 
 # ──「 MODO NOMBRES 」────────────────────────────────────────
@@ -408,7 +467,15 @@ autoload -Uz "$SWATCH_HELPER_FILE"
 #     contrato que documenta --help, no es un olvido.
 # Los desplazamientos se calculan, no se listan: la etiqueta que se imprime y
 # el hex que se pinta salen del mismo valor, asi no pueden desviarse.
-local -r VDC_COUNT=4
+# Ya validado y como numero: el calculo no repite el rango, solo la potencia
+# de dos. Sale de --vdc-count, con defecto VDC_COUNT_DEFAULT.
+local -r VDC_COUNT=$vdc_count
+# Estas filas tienen su propio ancho de rotulo porque "VDC 16 (281.25°)" mide 16
+# columnas, dos mas que WCAG CONTRAST; el resto de la caja no puede ensancharse
+# sin pasar de BOX_WIDTH, asi que la fila VDC cede el ancho al rotulo y el
+# recuadro de color queda 3 columnas mas corto. La suma sigue dando INNER_WIDTH.
+local -r VDC_LABEL_WIDTH=17
+local -r VDC_VALUE_WIDTH=$((INNER_WIDTH - VDC_LABEL_WIDTH))
 local -a vdc_rotations=() vdc_colors=()
 local vdc_output
 vdc_output="$(python3 - "$hex" "$OKLCH_FIT_MODULE" "$VDC_COUNT" << 'PY'
@@ -536,8 +603,8 @@ printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "HSL" "$V
 printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "OKLCH" "$VALUE_WIDTH" "$oklch_c" "$C_FRAME" "$C_RST"
 local vdc_index=1
 for rotation in "${vdc_rotations[@]}"; do
-    printf '%s│%s  %-*s' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "VDC ${vdc_index} (${rotation}°)"
-    "${SWATCH_HELPER_FILE:t}" "${vdc_colors[vdc_index]}" '' "$VALUE_WIDTH"
+    printf '%s│%s  %-*s' "$C_FRAME" "$C_RST" "$VDC_LABEL_WIDTH" "VDC ${vdc_index} (${rotation}°)"
+    "${SWATCH_HELPER_FILE:t}" "${vdc_colors[vdc_index]}" '' "$VDC_VALUE_WIDTH"
     printf '%s│%s\n' "$C_FRAME" "$C_RST"
     ((vdc_index++))
 done
