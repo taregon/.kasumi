@@ -472,9 +472,8 @@ local -r VDC_COUNT=$vdc_count
 # En la etiqueta, numero, separador e icono usan el color de la muestra sin
 # fondo. El hex y el angulo comparten un fondo que llena todo el campo de valor.
 local -r VDC_VALUE_WIDTH=$VALUE_WIDTH
-local -r VDC_HEX_WIDTH=7 VDC_ANGLE_WIDTH=6 VDC_MARKER='' VDC_DEGREE='°'
-local -r VDC_LABEL_SEP=' ── '
-local -r VDC_VALUE_GAP=$((VDC_VALUE_WIDTH - VDC_HEX_WIDTH - VDC_ANGLE_WIDTH - ${#VDC_DEGREE}))
+local -r VDC_MARKER='' VDC_DEGREE='°' VDC_ANGLE_WIDTH=6
+local -r VDC_LABEL_PREFIX="── ${VDC_MARKER}  "
 local -a vdc_rotations=() vdc_colors=()
 local vdc_output
 vdc_output="$(python3 - "$hex" "$OKLCH_FIT_MODULE" "$VDC_COUNT" << 'PY'
@@ -601,15 +600,16 @@ printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "RGB" "$V
 printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "HSL" "$VALUE_WIDTH" "$hsl_c" "$C_FRAME" "$C_RST"
 printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "OKLCH" "$VALUE_WIDTH" "$oklch_c" "$C_FRAME" "$C_RST"
 local vdc_index=1
-local vdc_color vdc_fg rotation_display vdc_label vdc_value vdc_label_padding vdc_value_gap
+local vdc_color vdc_fg vdc_label vdc_value vdc_label_padding vdc_value_padding rotation_display
 for rotation in "${vdc_rotations[@]}"; do
     printf '%s│%s  ' "$C_FRAME" "$C_RST"
     vdc_color="${vdc_colors[vdc_index]}"
-    printf -v rotation_display "%${VDC_ANGLE_WIDTH}s" "$rotation"
-    vdc_label="VDC ${vdc_index}${VDC_LABEL_SEP}${VDC_MARKER}"
+    vdc_label="${VDC_LABEL_PREFIX}VDC ${vdc_index}"
     printf -v vdc_label_padding '%-*s' "$((LABEL_WIDTH - ${#vdc_label}))" ''
-    printf -v vdc_value_gap '%*s' "$VDC_VALUE_GAP" ''
-    vdc_value="${vdc_color}${vdc_value_gap}${rotation_display}${VDC_DEGREE}"
+    printf -v rotation_display "%${VDC_ANGLE_WIDTH}s" "$rotation"
+    vdc_value="${vdc_color} ${rotation_display}${VDC_DEGREE}"
+    printf -v vdc_value_padding '%-*s' "$((VDC_VALUE_WIDTH - ${#vdc_value}))" ''
+    vdc_value="${vdc_value}${vdc_value_padding}"
     vdc_fg="$(pastel textcolor "$vdc_color" 2> /dev/null \
         | pastel format hex - 2> /dev/null)"
     [[ -n "$vdc_fg" ]] || vdc_fg='black'
