@@ -424,6 +424,13 @@ except ValueError:
 if count < 1:
     print(f">>FAIL cantidad VDC invalida: {count}", file=sys.stderr)
     raise SystemExit(2)
+# Solo un bloque de potencia de dos reparte la rueda por igual: sin esto, un
+# VDC_COUNT que no lo sea cambia las rotaciones a huecos desiguales y la caja
+# no lo delataria (con 3 saldrian 90/90/180). Es un error de configuracion,
+# no de uso: se avisa y no se pinta nada a medias.
+if count & (count - 1):
+    print(f">>FAIL VDC_COUNT debe ser potencia de dos: {count}", file=sys.stderr)
+    raise SystemExit(2)
 
 sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location("kz_oklch_fit", module_path)
@@ -473,11 +480,16 @@ except fit.FitError as error:
     print(f">>FAIL {error}", file=sys.stderr)
     raise SystemExit(1)
 PY
-)" || {
-    printf '%s>>FAIL no se pudieron calcular las muestras VDC en OkLCh.%s\n' \
+)"
+# Codigos de python: 1 fallo de pastel o del modulo (ya explica el motivo en
+# stderr), 2 argumento invalido (VDC_COUNT mal puesto). El aviso generico solo
+# cubre el caso que llega sin explicacion, para no repetir lo que ya se dijo.
+local vdc_rc=$?
+if ((vdc_rc != 0)); then
+    ((vdc_rc == 2)) || printf '%s>>FAIL no se pudieron calcular las muestras VDC en OkLCh.%s\n' \
         "$C_RED" "$C_RST" >&2
     return 1
-}
+fi
 local vdc_line
 for vdc_line in "${(@f)vdc_output}"; do
     # Dos campos por linea: hex y grados. Una linea coja no se acepta.
