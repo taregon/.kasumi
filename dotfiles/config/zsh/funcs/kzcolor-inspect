@@ -5,7 +5,7 @@
 #
 # Uso: kzcolor-inspect <color...> [--json | --names]
 #   <color...>    Hex, nombre o cualquier formato que acepte pastel
-#   --json        JSON compacto de un color (alias: --agent)
+#   --json        JSON compacto de un color
 #   --names       Un nombre por color, en orden; vacio si falta el servicio.
 #                 Acepta varios colores o stdin.
 #
@@ -15,9 +15,11 @@
 # 127.0.0.1:8080 o sin coincidencia, los campos de paleta y descripcion quedan
 # sin datos y el resto se calcula igual. Se consulta siempre la lista default.
 #
-# Salida humana: cabecera con el hex coloreado y el nombre; rotulos RGB, HSL,
-# OKLCH, COMPLEMENT, ASSIGNED, DISTANCE y ACCESSIBILITY; este ultimo con
-# LUMINANCE, PIZZA HSP, CONTRAST, TEMP y CRATIO. La caja mide 42 columnas y el
+# Salida humana: cabecera con el nombre; muestra tipografica en una linea
+# propia y en el color analizado; rotulos HEX, RGB, HSL, OKLCH, TRIAD,
+# ASSIGNED, DISTANCE,
+# HSP BRIGHT. y WCAG CONTRAST; este
+# ultimo con REL. LUM., CONTRAST y CRATIO. La caja mide 42 columnas y el
 # nombre se recorta por columnas visibles: CJK y emoji ocupan dos y las marcas
 # sin avance (devanagari, arabes) ninguna.
 # JSON: una linea con las claves que lista --help; los textos libres van
@@ -33,12 +35,12 @@
 # ratio WCAG 2.1. No certifica contraste con otros colores de texto ni el
 # cumplimiento completo de una interfaz.
 #
-# Brillo: PIZZA HSP es la etiqueta de luminancePizza, el brillo percibido de
+# Brillo: HSP BRIGHT. es la etiqueta de luminancePizza, el brillo percibido de
 # color.pizza en escala 0-255: aplica la formula HSP con los canales ya
 # ponderados, sqrt((0.299R)^2 + (0.587G)^2 + (0.114B)^2), sobre el hex
 # asignado y no sobre el pedido. No es luminancia WCAG.
 #
-# Paleta: assigned_hex, distance y PIZZA HSP describen la coincidencia del
+# Paleta: assigned_hex, distance y HSP BRIGHT. describen la coincidencia del
 # servicio; no sustituyen el color de entrada ni se aplican a ningun archivo.
 #
 # Niveles: >>HELP en stdout; >>FAIL en stderr.
@@ -90,7 +92,7 @@ help_lines=(
     '      lista default de color.pizza.'
     '  :: Argumentos'
     '      <color...>      Hex, nombre o formato pastel; uno o varios con --names'
-    '      --json          JSON compacto para consumo agentico (alias: --agent)'
+    '      --json          JSON compacto para consumo agentico'
     '      --names         Un nombre por color, en orden; vacio sin servicio.'
     '  :: Salida'
     '      Humana: cabecera con hex coloreado y nombre, y caja con coordenadas,'
@@ -100,21 +102,11 @@ help_lines=(
     '      contrast_ratio, assigned_hex, distance, temperature, nouns y'
     '      adjectives. tagline y nouns solo se emiten en JSON.'
     '  :: Notas'
-    '      Sin servicio o sin coincidencia la salida sigue siendo exitosa: los'
-    '      campos de paleta quedan vacios.'
-    '      Sin color.pizza o sin coincidencia, name, hueGroup, tagline,'
-    '      luminancePizza, assigned_hex, distance y temperature salen como'
-    '      cadena vacia en JSON (null nouns y adjectives); en la caja, los'
-    '      campos visibles salen como guion (-).'
-    '      El grupo descriptivo se deriva de nouns; no es un campo group de la API.'
-    '      bestContrast elige negro o blanco por ratio WCAG 2.1; PIZZA HSP es la'
-    '      etiqueta de luminancePizza (brillo percibido 0-255 del hex asignado,'
-    '      sqrt((0.299R)^2 + (0.587G)^2 + (0.114B)^2)) y luminanceWCAG es la'
-    '      luminancia relativa de WCAG.'
-    '      La temperatura es un indice CCT del dataset color-description:'
-    '      orientativo, no una medicion fisica de la luz.'
-    '      --names no inspecciona: emite solo el nombre, uno por linea; una'
-    '      linea vacia por color si faltan curl, jaq o la instancia local.'
+    '      Sin color.pizza o sin coincidencia, los datos opcionales quedan'
+    '      vacios; bestContrast elige texto negro o blanco por ratio WCAG 2.1.'
+    '      DISTANCE compara el color solicitado con el hex asignado.'
+    '      HSP BRIGHT. es brillo percibido del hex asignado; no es luminancia WCAG.'
+    '      --names emite solo nombres; conserva una linea por color.'
 )
 
 # ──「 ARGUMENTOS 」──────────────────────────────────────────
@@ -127,7 +119,7 @@ while (($# > 0)); do
         -h | --help)
             help=1
             ;;
-        --json | --agent)
+        --json)
             json=1
             ;;
         --names)
@@ -258,9 +250,14 @@ local rgb hsl oklch
 rgb="$(pastel format rgb "$base" 2> /dev/null)"
 hsl="$(pastel format hsl "$base" 2> /dev/null)"
 oklch="$(pastel format oklch "$base" 2> /dev/null)"
-# Complementario (rotacion 180°).
+# Complementario para el contrato JSON; colores de triada para la vista humana.
 local complement
 complement="$(pastel rotate 180 "$hex" 2> /dev/null \
+    | pastel format hex - 2> /dev/null)"
+local triad_plus triad_minus
+triad_plus="$(pastel rotate 120 "$hex" 2> /dev/null \
+    | pastel format hex - 2> /dev/null)"
+triad_minus="$(pastel rotate 240 "$hex" 2> /dev/null \
     | pastel format hex - 2> /dev/null)"
 
 # Vistas compactas para la caja: se quita el nombre del espacio y el cierre.
@@ -271,7 +268,7 @@ hsl_c="${hsl_c%)}"
 local oklch_c="${oklch#OkLCh\(}"
 oklch_c="${oklch_c%)}"
 
-# ──「 COLOR.PIZZA 」─────────────────────────────────────────
+# ──「 COLOR PIZZA 」─────────────────────────────────────────
 # El servicio aporta nombre, descripcion y coincidencia; su ausencia no degrada
 # las coordenadas ni el contraste, por eso no se emite aviso y la salida sigue
 # siendo exitosa. curl -f convierte cualquier respuesta no 2xx en "sin datos".
@@ -382,16 +379,26 @@ printf '%s│%s' "$C_FRAME" "$C_RST"
 pastel paint "$contrast" -o "$hex" -n "  ${NAME_SEP}${name_disp}  ${header_fill}"
 printf '%s│%s\n' "$C_FRAME" "$C_RST"
 printf '%s%s%s\n' "$C_FRAME" "$RULE_MID" "$C_RST"
+local sample_text='Lorem ipsum dolor sit amet consect...'
+local sample_padding
+printf -v sample_padding '%-*s' "$((INNER_WIDTH - ${#sample_text}))" ''
+printf '%s│%s  ' "$C_FRAME" "$C_RST"
+pastel paint "$hex" -n "$sample_text"
+printf '%s%s│%s\n' "$sample_padding" "$C_FRAME" "$C_RST"
+printf '%s%s%s\n' "$C_FRAME" "$RULE_MID" "$C_RST"
 printf '%s│%s  %-*s%s│%s\n' "$C_FRAME" "$C_RST" "$INNER_WIDTH" "COLOR" "$C_FRAME" "$C_RST"
 printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "HEX" "$VALUE_WIDTH" "$hex" "$C_FRAME" "$C_RST"
 printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "RGB" "$VALUE_WIDTH" "$rgb_c" "$C_FRAME" "$C_RST"
 printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "HSL" "$VALUE_WIDTH" "$hsl_c" "$C_FRAME" "$C_RST"
 printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "OKLCH" "$VALUE_WIDTH" "$oklch_c" "$C_FRAME" "$C_RST"
-printf '%s│%s  %-*s' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "COMPLEMENT"
-"${SWATCH_HELPER_FILE:t}" "$complement" '' "$VALUE_WIDTH"
+printf '%s│%s  %-*s' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "TRIAD +120"
+"${SWATCH_HELPER_FILE:t}" "$triad_plus" '' "$VALUE_WIDTH"
+printf '%s│%s\n' "$C_FRAME" "$C_RST"
+printf '%s│%s  %-*s' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "TRIAD -120"
+"${SWATCH_HELPER_FILE:t}" "$triad_minus" '' "$VALUE_WIDTH"
 printf '%s│%s\n' "$C_FRAME" "$C_RST"
 printf '%s%s%s\n' "$C_FRAME" "$RULE_MID" "$C_RST"
-printf '%s│%s  %-*s%s│%s\n' "$C_FRAME" "$C_RST" "$INNER_WIDTH" "PALETTE MATCH" "$C_FRAME" "$C_RST"
+printf '%s│%s  %-*s%s│%s\n' "$C_FRAME" "$C_RST" "$INNER_WIDTH" "COLOR PIZZA" "$C_FRAME" "$C_RST"
 if [[ -n "$assigned" ]]; then
     printf '%s│%s  %-*s' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "ASSIGNED"
     "${SWATCH_HELPER_FILE:t}" "$assigned" '' "$VALUE_WIDTH"
@@ -400,11 +407,10 @@ else
     printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "ASSIGNED" "$VALUE_WIDTH" "-" "$C_FRAME" "$C_RST"
 fi
 printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "DISTANCE" "$VALUE_WIDTH" "${distance:-"-"}" "$C_FRAME" "$C_RST"
+printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "HSP BRIGHT." "$VALUE_WIDTH" "${pizza_luminance:-"-"}" "$C_FRAME" "$C_RST"
 printf '%s%s%s\n' "$C_FRAME" "$RULE_MID" "$C_RST"
-printf '%s│%s  %-*s%s│%s\n' "$C_FRAME" "$C_RST" "$INNER_WIDTH" "ACCESSIBILITY" "$C_FRAME" "$C_RST"
-printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "LUMINANCE" "$VALUE_WIDTH" "$luminance" "$C_FRAME" "$C_RST"
-printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "PIZZA HSP" "$VALUE_WIDTH" "${pizza_luminance:-"-"}" "$C_FRAME" "$C_RST"
+printf '%s│%s  %-*s%s│%s\n' "$C_FRAME" "$C_RST" "$INNER_WIDTH" "WCAG CONTRAST" "$C_FRAME" "$C_RST"
+printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "REL. LUM." "$VALUE_WIDTH" "$luminance" "$C_FRAME" "$C_RST"
 printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "CONTRAST" "$VALUE_WIDTH" "$contrast_disp" "$C_FRAME" "$C_RST"
-printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "TEMP" "$VALUE_WIDTH" "${temperature:-"-"}" "$C_FRAME" "$C_RST"
 printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "CRATIO" "$VALUE_WIDTH" "$ratio" "$C_FRAME" "$C_RST"
 printf '%s%s%s\n' "$C_FRAME" "$RULE_BOTTOM" "$C_RST"
