@@ -3,14 +3,13 @@
 # de color.pizza, y su contraste WCAG. Salida humana por defecto; --json para
 # consumo agentico.
 #
-# Uso: kzcolor-inspect <color...> [--json | --names] [--vdc-count N]
+# Uso: kzcolor-inspect <color...> [--json | --names] [--vdc-preset N]
 #   <color...>    Hex, nombre o cualquier formato que acepte pastel
 #   --json        JSON compacto de un color
 #   --names       Un nombre por color, en orden; vacio si falta el servicio.
 #                 Acepta varios colores o stdin.
-#   --vdc-count N Filas de variantes de tono: potencia de dos de 1 a 16.
-#                 Defecto 4. Solo cambia la vista humana, pero se valida
-#                 siempre.
+#   --vdc-preset N Cantidad de filas VDC: preset 1–5 genera 1, 2, 4, 8 o 16.
+#                  Defecto 3 (4 filas). Solo cambia la vista humana.
 #
 # Requiere: pastel. La vista humana necesita python3 y los modulos
 # lib/_kzcolor-swatch y lib/_kzpalette_oklch_fit.py.
@@ -41,9 +40,8 @@
 # VDC: las filas VDC n son variantes de tono del color pedido en OkLCh, un
 # bloque completo de Van der Corput en base 2 (indices [n, 2n)): un bloque
 # reparte la rueda de tono por igual, cosa que los primeros terminos no hacen.
-# --vdc-count elige cuantas filas: potencia de dos de 1 a 16, defecto 4. El tope
-# de 16 limita el paso minimo entre tonos a 11.25°; mas filas dejarian diferencias
-# demasiado sutiles para la comparacion visual.
+# --vdc-preset elige una cantidad fija de filas: 1, 2, 4, 8 o 16. El tope de 16
+# limita el paso minimo entre tonos a 11.25°; mas filas serian demasiado sutiles.
 # Se conserva H, se acota L a [0.35, 0.80] para que el croma no se hunda, y el
 # modulo reduce C hasta que cada rotacion quepa en sRGB. Un color con croma
 # despreciable no se aclara: sus filas repiten el color pedido. No se
@@ -66,12 +64,10 @@
 emulate -L zsh
 setopt localoptions noksharrays
 
-local -r USAGE='kzcolor-inspect <color...> [--json | --names] [--vdc-count N]'
-# Rango de --vdc-count: potencias de dos, de 1 a 16. El tope sale del ancho del
-# rotulo de las filas VDC (ver VDC_LABEL_WIDTH), no de un limite del algoritmo.
-local -r VDC_COUNT_MIN=1
-local -r VDC_COUNT_MAX=16
-local -r VDC_COUNT_DEFAULT=4
+local -r USAGE='kzcolor-inspect <color...> [--json | --names] [--vdc-preset N]'
+# Presets 1–5 seleccionan 1, 2, 4, 8 o 16 filas; el defecto es el preset 3.
+local -ar VDC_PRESET_COUNTS=(1 2 4 8 16)
+local -r VDC_PRESET_MIN=1 VDC_PRESET_MAX=5 VDC_PRESET_DEFAULT=3
 local -r SERVICE='http://127.0.0.1:8080/v1/'
 local -r SERVICE_TIMEOUT=3
 # Umbral donde los ratios contra negro y blanco se igualan (WCAG 2.1); sobre
@@ -125,8 +121,8 @@ help_lines=(
     '      <color...>      Hex, nombre o formato pastel; uno o varios con --names'
     '      --json          JSON compacto para consumo agentico'
     '      --names         Un nombre por color, en orden; vacio sin servicio.'
-    '      --vdc-count N   Filas de variantes de tono (defecto 4). Solo potencias'
-    '                      de dos de 1 a 16: 1, 2, 4, 8 o 16.'
+    '      --vdc-preset N  Preset de filas VDC (defecto 3): 1→1, 2→2, 3→4,'
+    '                      4→8, 5→16.'
     '  :: Salida'
     '      Humana: cabecera con hex coloreado y nombre, y caja con coordenadas,'
     '      coincidencia de paleta y accesibilidad.'
@@ -140,9 +136,8 @@ help_lines=(
     '      DISTANCE compara el color solicitado con el hex asignado.'
     '      VDC n son variantes de tono en OkLCh; L se acota a 0.35-0.80 para'
     '      que el croma no se hunda y la variante no salga casi blanca.'
-    '      --vdc-count no admite 0 ni negativos ni valores que no sean potencia'
-    '      de dos; fuera de 1..16 se rechaza con codigo 2, tambien con --json y'
-    '      --names, aunque esas salidas no lleven filas VDC.'
+    '      --vdc-preset acepta solo valores de 1 a 5; se valida tambien con'
+    '      --json y --names, aunque esas salidas no lleven filas VDC.'
     '      HSP BRIGHT. es brillo percibido del hex asignado; no es luminancia WCAG.'
     '      --names emite solo nombres; conserva una linea por color.'
 )
@@ -151,7 +146,7 @@ help_lines=(
 # Parsea flags y operandos en una pasada; `--` corta la interpretacion de
 # flags y todo lo posterior se toma como color.
 local base='' json=0 names=0 help=0
-local vdc_count=$VDC_COUNT_DEFAULT
+local vdc_preset=$VDC_PRESET_DEFAULT
 local -a operands=()
 while (($# > 0)); do
     case "$1" in
@@ -164,22 +159,22 @@ while (($# > 0)); do
         --names)
             names=1
             ;;
-        --vdc-count | --vdc-count=*)
+        --vdc-preset | --vdc-preset=*)
             # Admite las dos formas y consume el valor aqui: sin el shift extra
             # el numero quedaria como operando y competiria con <color>.
-            if [[ "$1" == --vdc-count ]]; then
+            if [[ "$1" == --vdc-preset ]]; then
                 if (($# < 2)); then
-                    printf '%s>>FAIL --vdc-count necesita un valor.%s\n' \
+                    printf '%s>>FAIL --vdc-preset necesita un valor.%s\n' \
                         "$C_RED" "$C_RST" >&2
                     printf '   Uso: %s.\n' "$USAGE" >&2
                     return 2
                 fi
-                vdc_count="$2"
+                vdc_preset="$2"
                 shift
             else
-                vdc_count="${1#*=}"
-                if [[ -z "$vdc_count" ]]; then
-                    printf '%s>>FAIL --vdc-count necesita un valor.%s\n' \
+                vdc_preset="${1#*=}"
+                if [[ -z "$vdc_preset" ]]; then
+                    printf '%s>>FAIL --vdc-preset necesita un valor.%s\n' \
                         "$C_RED" "$C_RST" >&2
                     printf '   Uso: %s.\n' "$USAGE" >&2
                     return 2
@@ -205,27 +200,26 @@ done
 base="${operands[1]:-}"
 
 # ──「 AYUDA SOLICITADA 」────────────────────────────────────
-# Antes que --vdc-count: -h y --help informan aunque el resto no valga.
+# Antes que --vdc-preset: -h y --help informan aunque el resto no valga.
 if ((help)); then
     printf '%s\n' "${help_lines[@]}"
     return 0
 fi
 
 # ──「 VALIDACION VDC ───────────────────────────────────────
-# Se valida aqui y no en el calculo: --vdc-count es entrada del usuario y el
+# Se valida aqui y no en el calculo: --vdc-preset es entrada del usuario y el
 # error debe salir antes de gastar una conversion de pastel o una consulta al
 # servicio. Se comprueba siempre, tambien con --json y --names, que no pintan
 # las filas: aceptar en silencio un valor que la vista humana rechaza obliga a
 # recordar cuando vale y cuando no. El modulo python repite la comprobacion
 # por si alguien lo llama con otra cosa; esa segunda red no reemplaza a esta.
-if [[ "$vdc_count" != <-> ]] \
-    || ((vdc_count < VDC_COUNT_MIN || vdc_count > VDC_COUNT_MAX)) \
-    || ((vdc_count & (vdc_count - 1))); then
-    printf '%s>>FAIL --vdc-count admite potencias de dos de %d a %d: %s.%s\n' \
-        "$C_RED" "$VDC_COUNT_MIN" "$VDC_COUNT_MAX" "$vdc_count" "$C_RST" >&2
+if [[ "$vdc_preset" != (1|2|3|4|5) ]]; then
+    printf '%s>>FAIL --vdc-preset admite valores de %d a %d: %s.%s\n' \
+        "$C_RED" "$VDC_PRESET_MIN" "$VDC_PRESET_MAX" "$vdc_preset" "$C_RST" >&2
     printf '   Uso: %s.\n' "$USAGE" >&2
     return 2
 fi
+local vdc_count="${VDC_PRESET_COUNTS[vdc_preset]}"
 
 # ──「 MODO NOMBRES 」────────────────────────────────────────
 # Transporte puro: un nombre por color, en el mismo orden. No inspecciona ni
@@ -467,7 +461,7 @@ autoload -Uz "$SWATCH_HELPER_FILE"
 # Los desplazamientos se calculan, no se listan: la etiqueta que se imprime y
 # el hex que se pinta salen del mismo valor, asi no pueden desviarse.
 # Ya validado y como numero: el calculo no repite el rango, solo la potencia
-# de dos. Sale de --vdc-count, con defecto VDC_COUNT_DEFAULT.
+# de dos. Sale de --vdc-preset, con defecto VDC_PRESET_DEFAULT.
 local -r VDC_COUNT=$vdc_count
 # En la etiqueta, numero, separador e icono usan el color de la muestra sin
 # fondo. El hex y el angulo comparten un fondo que llena todo el campo de valor.
