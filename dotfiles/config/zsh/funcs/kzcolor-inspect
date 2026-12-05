@@ -61,23 +61,22 @@ local -r WCAG_FLIP=0.179
 local -r BOX_WIDTH=40
 local -r INNER_WIDTH=$((BOX_WIDTH - 2))
 local -r LABEL_WIDTH=14
-local -r VALUE_WIDTH=24
-# Cabecera: el hex ocupa 7 columnas sobre su propio fondo, el separador 3 y los
-# puntos del recorte otros 3; la ultima columna queda libre antes del borde.
-local -r HEX_SWATCH_WIDTH=7
-local -r NAME_SEP=' · '
+local -r VALUE_WIDTH=$((INNER_WIDTH - LABEL_WIDTH))
+# Cabecera: el separador ocupa 9 caracteres; se reservan 3 para los puntos
+# del recorte del nombre.
+local -r NAME_SEP='──   ──  '
 local -r ELLIPSIS='...'
 local -r NAME_WIDTH=$((INNER_WIDTH - 1))
-local -r NAME_MAX=$((NAME_WIDTH - HEX_SWATCH_WIDTH - ${#NAME_SEP}))
+local -r NAME_MAX=$((NAME_WIDTH - ${#NAME_SEP}))
 local -r NAME_PREVIEW=$((NAME_MAX - ${#ELLIPSIS}))
 local -r BOX_DASH="${(l:BOX_WIDTH::─:)}"
-local -r RULE_TOP="╭${BOX_DASH}╮" RULE_MID="├${BOX_DASH}┤" RULE_BOTTOM="╰${BOX_DASH}╯"
+local -r RULE_TOP="┌${BOX_DASH}┐" RULE_MID="├${BOX_DASH}┤" RULE_BOTTOM="└${BOX_DASH}┘"
 local -r SWATCH_HELPER_FILE="${${(%):-%x}:h}/lib/_kzcolor-swatch"
 
 if [[ -t 1 ]]; then
-    local -r C_BLU=$'\033[0;34m' C_RED=$'\033[0;31m' C_RST=$'\033[0m'
+    local -r C_BLU=$'\033[0;34m' C_RED=$'\033[0;31m' C_FRAME=$'\033[38;5;8m' C_RST=$'\033[0m'
 else
-    local -r C_BLU='' C_RED='' C_RST=''
+    local -r C_BLU='' C_RED='' C_FRAME='' C_RST=''
 fi
 
 # ──「 AYUDA 」───────────────────────────────────────────────
@@ -239,7 +238,7 @@ fi
 # La vista humana pinta las muestras con el helper de lib/, asi que se exige
 # antes de gastar conversiones y una consulta al servicio; --json no lo usa.
 # Se decide con -f: autoload marca functions_source aunque el archivo falte.
-if ((!json)) && [[ ! -f "$SWATCH_HELPER_FILE" ]]; then
+if ((! json)) && [[ ! -f "$SWATCH_HELPER_FILE" ]]; then
     printf '%s>>FAIL helper %s no disponible.%s\n' \
         "$C_RED" "${SWATCH_HELPER_FILE:t}" "$C_RST" >&2
     return 1
@@ -369,40 +368,43 @@ fi
 autoload -Uz "$SWATCH_HELPER_FILE"
 
 # El catalogo es siempre la lista default, en ingles y ASCII: el recorte y el
-# relleno cuentan caracteres. name_disp no lleva el separador, que va aparte.
+# relleno cuentan caracteres.
 local name_disp="${name:-"-"}"
 ((${#name_disp} > NAME_MAX)) && name_disp="${name_disp[1,NAME_PREVIEW]}${ELLIPSIS}"
 local contrast_disp="${contrast[1]:u}${contrast[2,-1]}"
+local header_padding=$((BOX_WIDTH - 4 - ${#NAME_SEP} - ${#name_disp}))
+local header_fill
+printf -v header_fill '%*s' "$header_padding" ''
 
-printf '%s\n' "$RULE_TOP"
-printf '│  '
-# pastel normaliza el hex a minusculas: se pinta directo para conservar la
-# mayuscula pedida en la cabecera.
-pastel paint "$contrast" -o "$hex" -n "${hex:u}"
-printf '%-*s │\n' "$((NAME_WIDTH - HEX_SWATCH_WIDTH))" "${NAME_SEP}${name_disp}"
-printf '%s\n' "$RULE_MID"
-printf '│  %-*s│\n' "$INNER_WIDTH" "COLOR"
-printf '│  %-*s%-*s│\n' "$LABEL_WIDTH" "RGB" "$VALUE_WIDTH" "$rgb_c"
-printf '│  %-*s%-*s│\n' "$LABEL_WIDTH" "HSL" "$VALUE_WIDTH" "$hsl_c"
-printf '│  %-*s%-*s│\n' "$LABEL_WIDTH" "OKLCH" "$VALUE_WIDTH" "$oklch_c"
-printf '│  %-*s' "$LABEL_WIDTH" "COMPLEMENT"
+printf '%s%s%s\n' "$C_FRAME" "$RULE_TOP" "$C_RST"
+printf '%s│%s' "$C_FRAME" "$C_RST"
+# Conserva dos espacios iniciales y extiende el fondo del nombre hasta el borde.
+pastel paint "$contrast" -o "$hex" -n "  ${NAME_SEP}${name_disp}  ${header_fill}"
+printf '%s│%s\n' "$C_FRAME" "$C_RST"
+printf '%s%s%s\n' "$C_FRAME" "$RULE_MID" "$C_RST"
+printf '%s│%s  %-*s%s│%s\n' "$C_FRAME" "$C_RST" "$INNER_WIDTH" "COLOR" "$C_FRAME" "$C_RST"
+printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "HEX" "$VALUE_WIDTH" "$hex" "$C_FRAME" "$C_RST"
+printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "RGB" "$VALUE_WIDTH" "$rgb_c" "$C_FRAME" "$C_RST"
+printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "HSL" "$VALUE_WIDTH" "$hsl_c" "$C_FRAME" "$C_RST"
+printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "OKLCH" "$VALUE_WIDTH" "$oklch_c" "$C_FRAME" "$C_RST"
+printf '%s│%s  %-*s' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "COMPLEMENT"
 "${SWATCH_HELPER_FILE:t}" "$complement" '' "$VALUE_WIDTH"
-printf '│\n'
-printf '%s\n' "$RULE_MID"
-printf '│  %-*s│\n' "$INNER_WIDTH" "PALETTE MATCH"
+printf '%s│%s\n' "$C_FRAME" "$C_RST"
+printf '%s%s%s\n' "$C_FRAME" "$RULE_MID" "$C_RST"
+printf '%s│%s  %-*s%s│%s\n' "$C_FRAME" "$C_RST" "$INNER_WIDTH" "PALETTE MATCH" "$C_FRAME" "$C_RST"
 if [[ -n "$assigned" ]]; then
-    printf '│  %-*s' "$LABEL_WIDTH" "ASSIGNED"
+    printf '%s│%s  %-*s' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "ASSIGNED"
     "${SWATCH_HELPER_FILE:t}" "$assigned" '' "$VALUE_WIDTH"
-    printf '│\n'
+    printf '%s│%s\n' "$C_FRAME" "$C_RST"
 else
-    printf '│  %-*s%-*s│\n' "$LABEL_WIDTH" "ASSIGNED" "$VALUE_WIDTH" "-"
+    printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "ASSIGNED" "$VALUE_WIDTH" "-" "$C_FRAME" "$C_RST"
 fi
-printf '│  %-*s%-*s│\n' "$LABEL_WIDTH" "DISTANCE" "$VALUE_WIDTH" "${distance:-"-"}"
-printf '%s\n' "$RULE_MID"
-printf '│  %-*s│\n' "$INNER_WIDTH" "ACCESSIBILITY"
-printf '│  %-*s%-*s│\n' "$LABEL_WIDTH" "LUMINANCE" "$VALUE_WIDTH" "$luminance"
-printf '│  %-*s%-*s│\n' "$LABEL_WIDTH" "PIZZA HSP" "$VALUE_WIDTH" "${pizza_luminance:-"-"}"
-printf '│  %-*s%-*s│\n' "$LABEL_WIDTH" "CONTRAST" "$VALUE_WIDTH" "$contrast_disp"
-printf '│  %-*s%-*s│\n' "$LABEL_WIDTH" "TEMP" "$VALUE_WIDTH" "${temperature:-"-"}"
-printf '│  %-*s%-*s│\n' "$LABEL_WIDTH" "CRATIO" "$VALUE_WIDTH" "$ratio"
-printf '%s\n' "$RULE_BOTTOM"
+printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "DISTANCE" "$VALUE_WIDTH" "${distance:-"-"}" "$C_FRAME" "$C_RST"
+printf '%s%s%s\n' "$C_FRAME" "$RULE_MID" "$C_RST"
+printf '%s│%s  %-*s%s│%s\n' "$C_FRAME" "$C_RST" "$INNER_WIDTH" "ACCESSIBILITY" "$C_FRAME" "$C_RST"
+printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "LUMINANCE" "$VALUE_WIDTH" "$luminance" "$C_FRAME" "$C_RST"
+printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "PIZZA HSP" "$VALUE_WIDTH" "${pizza_luminance:-"-"}" "$C_FRAME" "$C_RST"
+printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "CONTRAST" "$VALUE_WIDTH" "$contrast_disp" "$C_FRAME" "$C_RST"
+printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "TEMP" "$VALUE_WIDTH" "${temperature:-"-"}" "$C_FRAME" "$C_RST"
+printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "CRATIO" "$VALUE_WIDTH" "$ratio" "$C_FRAME" "$C_RST"
+printf '%s%s%s\n' "$C_FRAME" "$RULE_BOTTOM" "$C_RST"
