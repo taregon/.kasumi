@@ -9,14 +9,14 @@
 #   --names       Un nombre por color, en orden; vacio si falta el servicio.
 #                 Acepta varios colores o stdin.
 #
-# Requiere: pastel. La vista humana necesita ademas el helper
-# lib/_kzcolor-swatch, que se valida junto a las demas dependencias.
+# Requiere: pastel. La vista humana necesita python3 y los modulos
+# lib/_kzcolor-swatch y lib/_kzpalette_oklch_fit.py.
 # color.pizza es opcional: sin curl, sin jaq, sin el servicio en
 # 127.0.0.1:8080 o sin coincidencia, los campos de paleta y descripcion quedan
 # sin datos y el resto se calcula igual. Se consulta siempre la lista default.
 #
 # Salida humana: cabecera con el nombre; muestra tipografica en una linea
-# propia y en el color analizado; rotulos HEX, RGB, HSL, OKLCH, TRIAD,
+# propia y en el color analizado; rotulos HEX, RGB, HSL, OKLCH, VDC,
 # ASSIGNED, DISTANCE,
 # HSP BRIGHT. y WCAG CONTRAST; este
 # ultimo con REL. LUM., CONTRAST y CRATIO. La caja mide 42 columnas y el
@@ -35,6 +35,15 @@
 # ratio WCAG 2.1. No certifica contraste con otros colores de texto ni el
 # cumplimiento completo de una interfaz.
 #
+# VDC: las filas VDC n son variantes de tono del color pedido en OkLCh, un
+# bloque completo de Van der Corput en base 2 (indices [n, 2n)): un bloque
+# reparte la rueda de tono por igual, cosa que los primeros terminos no hacen.
+# Se conserva H, se acota L a [0.35, 0.80] para que el croma no se hunda, y el
+# modulo reduce C hasta que cada rotacion quepa en sRGB. Un color con croma
+# despreciable no se aclara: sus cuatro filas repiten el color pedido. No se
+# usa `pastel rotate`: gira en HSL, donde un giro no mide la misma distancia
+# percibida en todos los tonos.
+#
 # Brillo: HSP BRIGHT. es la etiqueta de luminancePizza, el brillo percibido de
 # color.pizza en escala 0-255: aplica la formula HSP con los canales ya
 # ponderados, sqrt((0.299R)^2 + (0.587G)^2 + (0.114B)^2), sobre el hex
@@ -44,8 +53,7 @@
 # servicio; no sustituyen el color de entrada ni se aplican a ningun archivo.
 #
 # Niveles: >>HELP en stdout; >>FAIL en stderr.
-# Codigos: 0 exito; 1 falta pastel o el helper de la vista humana; 2 uso
-# invalido o color no parseable.
+# Codigos: 0 exito; 1 falta una dependencia; 2 uso invalido o color no parseable.
 # --names siempre devuelve 0: stdout transporta el artefacto y una linea vacia
 # por color conserva la correspondencia posicional.
 
@@ -58,10 +66,17 @@ local -r SERVICE_TIMEOUT=3
 # Umbral donde los ratios contra negro y blanco se igualan (WCAG 2.1); sobre
 # el, el texto legible es negro.
 local -r WCAG_FLIP=0.179
-# Caja de 40 columnas interiores: 2 de margen, 14 de rotulo y 24 de valor. Las
-# reglas y los anchos salen de BOX_WIDTH, no de literales repetidos.
+# Todo el dibujo cuelga de BOX_WIDTH: las tres reglas se generan a partir de
+# el y los anchos interiores se calculan, con
+# LABEL_WIDTH + VALUE_WIDTH == INNER_WIDTH por construccion, no por acuerdo.
+# No volver a los literales que habia antes (cuatro lineas de 40 guiones y
+# %-38s suelto): se desincronizan entre si y nada lo detecta, porque una linea
+# una columna mas corta no rompe ningun test; el desajuste se ve solo a ojo.
+# Tras tocar esto: `kzcolor-inspect '#ff0000' | awk '{print length}' | sort -u`
+# debe seguir dando 42. 40 interiores = 2 de margen, 14 de rotulo, 24 de valor.
 local -r BOX_WIDTH=40
 local -r INNER_WIDTH=$((BOX_WIDTH - 2))
+# El rotulo mas largo es WCAG CONTRAST (13) mas el espacio de separacion.
 local -r LABEL_WIDTH=14
 local -r VALUE_WIDTH=$((INNER_WIDTH - LABEL_WIDTH))
 # Cabecera: el separador ocupa 9 caracteres; se reservan 3 para los puntos
@@ -71,9 +86,12 @@ local -r ELLIPSIS='...'
 local -r NAME_WIDTH=$((INNER_WIDTH - 1))
 local -r NAME_MAX=$((NAME_WIDTH - ${#NAME_SEP}))
 local -r NAME_PREVIEW=$((NAME_MAX - ${#ELLIPSIS}))
+# Regla horizontal con el flag de relleno de zsh: hereda el ancho de BOX_WIDTH
+# y no lanza procesos, en vez de 40 guiones a mano en cada linea.
 local -r BOX_DASH="${(l:BOX_WIDTH::─:)}"
 local -r RULE_TOP="┌${BOX_DASH}┐" RULE_MID="├${BOX_DASH}┤" RULE_BOTTOM="└${BOX_DASH}┘"
 local -r SWATCH_HELPER_FILE="${${(%):-%x}:h}/lib/_kzcolor-swatch"
+local -r OKLCH_FIT_MODULE="${${(%):-%x}:h}/lib/_kzpalette_oklch_fit.py"
 
 if [[ -t 1 ]]; then
     local -r C_BLU=$'\033[0;34m' C_RED=$'\033[0;31m' C_FRAME=$'\033[38;5;8m' C_RST=$'\033[0m'
@@ -105,6 +123,8 @@ help_lines=(
     '      Sin color.pizza o sin coincidencia, los datos opcionales quedan'
     '      vacios; bestContrast elige texto negro o blanco por ratio WCAG 2.1.'
     '      DISTANCE compara el color solicitado con el hex asignado.'
+    '      VDC n son variantes de tono en OkLCh; L se acota a 0.35-0.80 para'
+    '      que el croma no se hunda y la variante no salga casi blanca.'
     '      HSP BRIGHT. es brillo percibido del hex asignado; no es luminancia WCAG.'
     '      --names emite solo nombres; conserva una linea por color.'
 )
@@ -235,6 +255,13 @@ if ((! json)) && [[ ! -f "$SWATCH_HELPER_FILE" ]]; then
         "$C_RED" "${SWATCH_HELPER_FILE:t}" "$C_RST" >&2
     return 1
 fi
+if ((! json)); then
+    if ! command -v python3 > /dev/null 2>&1 || [[ ! -f "$OKLCH_FIT_MODULE" ]]; then
+        printf '%s>>FAIL python3 o el modulo de ajuste OkLCh no esta disponible.%s\n' \
+            "$C_RED" "$C_RST" >&2
+        return 1
+    fi
+fi
 
 # ──「 PASTEL 」──────────────────────────────────────────────
 # La primera conversion valida el color; las siguientes ya no pueden fallar.
@@ -250,14 +277,9 @@ local rgb hsl oklch
 rgb="$(pastel format rgb "$base" 2> /dev/null)"
 hsl="$(pastel format hsl "$base" 2> /dev/null)"
 oklch="$(pastel format oklch "$base" 2> /dev/null)"
-# Complementario para el contrato JSON; colores de triada para la vista humana.
+# Complementario HSL para el contrato JSON.
 local complement
 complement="$(pastel rotate 180 "$hex" 2> /dev/null \
-    | pastel format hex - 2> /dev/null)"
-local triad_plus triad_minus
-triad_plus="$(pastel rotate 120 "$hex" 2> /dev/null \
-    | pastel format hex - 2> /dev/null)"
-triad_minus="$(pastel rotate 240 "$hex" 2> /dev/null \
     | pastel format hex - 2> /dev/null)"
 
 # Vistas compactas para la caja: se quita el nombre del espacio y el cierre.
@@ -364,8 +386,117 @@ fi
 # absoluta desde lib/, sin fpath.
 autoload -Uz "$SWATCH_HELPER_FILE"
 
-# El catalogo es siempre la lista default, en ingles y ASCII: el recorte y el
-# relleno cuentan caracteres.
+# Variantes de tono en OkLCh, repartidas con Van der Corput en base 2.
+#
+# Decisiones que no conviene deshacer sin medir el resultado:
+#   - Espacio OkLCh, no HSL: `pastel rotate` gira en HSL, donde un giro no mide
+#     la misma distancia percibida en todos los tonos, asi que las filas
+#     dejarian de ser equidistantes a ojo. Aqui se conserva H y se acota L (ver
+#     VDC_L_MIN/VDC_L_MAX); la claridad del pedido solo sobrevive dentro de
+#     ese rango.
+#   - Bloque completo [COUNT, 2*COUNT) y COUNT potencia de dos: da las
+#     rotaciones a 360/COUNT grados exactos y deja fuera el indice que daria 0
+#     grados, la fila identica al color pedido. Dos limites para no leerlo de
+#     mas: un prefijo del bloque no queda equidistante (con COUNT=4, tres filas
+#     dan huecos 90/90/180), y cambiar COUNT elige otro bloque, asi que rehace
+#     las rotaciones en vez de anadir filas a las que ya estaban. i*360/COUNT
+#     da la misma equidistancia para cualquier COUNT, pero incluye la rotacion
+#     0 y por tanto el color pedido repetido.
+#   - Un solo proceso python que carga el modulo de lib/ y resuelve las COUNT
+#     rotaciones; no COUNT llamadas a pastel, que ademas girarian en HSL.
+#   - Solo vista humana: el JSON no lleva estas filas. Anadirlas cambia el
+#     contrato que documenta --help, no es un olvido.
+# Los desplazamientos se calculan, no se listan: la etiqueta que se imprime y
+# el hex que se pinta salen del mismo valor, asi no pueden desviarse.
+local -r VDC_COUNT=4
+local -a vdc_rotations=() vdc_colors=()
+local vdc_output
+vdc_output="$(python3 - "$hex" "$OKLCH_FIT_MODULE" "$VDC_COUNT" << 'PY'
+import importlib.util
+import sys
+
+color, module_path, raw_count = sys.argv[1:4]
+try:
+    count = int(raw_count)
+except ValueError:
+    print(f">>FAIL cantidad VDC invalida: {raw_count}", file=sys.stderr)
+    raise SystemExit(2)
+if count < 1:
+    print(f">>FAIL cantidad VDC invalida: {count}", file=sys.stderr)
+    raise SystemExit(2)
+
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("kz_oklch_fit", module_path)
+fit = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(fit)
+
+# Extremos que evitan la variante casi blanca: a L muy alta el gamut sRGB
+# apenas admite croma, asi que un amarillo (L=0.97) rotado sale grisaceo y las
+# cuatro filas se vuelven indistinguibles. Acotar L es apartarse a proposito
+# del color pedido: se conserva el tono, no la claridad.
+VDC_L_MIN = 0.35
+VDC_L_MAX = 0.80
+# Sin croma no hay tono que girar: las filas repiten el color pedido.
+NEUTRAL_CHROMA = 0.005
+
+def radical_inverse(index, base=2):
+    """Van der Corput: inversa radical del indice en la base dada.
+
+    Reparte una rejilla de indices sobre [0, 1) sin que dos consecutivos
+    caigan juntos: de ahi que el bloque [n, 2n) cubra la rueda de tono por
+    igual. No sustituir por (indice - n) / n: para n potencia de dos da las
+    mismas rotaciones, pero se pierde el reparto al cambiar el numero de filas.
+    """
+    value = 0.0
+    factor = 1.0 / base
+    while index:
+        value += factor * (index % base)
+        index //= base
+        factor /= base
+    return value
+
+try:
+    lightness, chroma, hue = fit.read_oklch(color)
+    target_lightness = lightness
+    if chroma > NEUTRAL_CHROMA:
+        target_lightness = min(VDC_L_MAX, max(VDC_L_MIN, lightness))
+    for index in range(count, 2 * count):
+        rotation = 360.0 * radical_inverse(index)
+        # fit_chroma, no pastel directo: pastel no falla, recorta, y al
+        # recortar el hex pierde el tono pedido sin avisar. El modulo baja el
+        # croma lo justo para que el ida y vuelta conserve L, C y H.
+        rounded_hex, _ = fit.fit_chroma(
+            target_lightness, (hue + rotation) % 360.0, chroma
+        )
+        print(f"{rounded_hex} {rotation:g}")
+except fit.FitError as error:
+    print(f">>FAIL {error}", file=sys.stderr)
+    raise SystemExit(1)
+PY
+)" || {
+    printf '%s>>FAIL no se pudieron calcular las muestras VDC en OkLCh.%s\n' \
+        "$C_RED" "$C_RST" >&2
+    return 1
+}
+local vdc_line
+for vdc_line in "${(@f)vdc_output}"; do
+    # Dos campos por linea: hex y grados. Una linea coja no se acepta.
+    [[ "$vdc_line" == *" "* ]] || continue
+    vdc_colors+=("${vdc_line%% *}")
+    vdc_rotations+=("${vdc_line##* }")
+done
+if ((${#vdc_colors[@]} != VDC_COUNT || ${#vdc_rotations[@]} != VDC_COUNT)); then
+    printf '%s>>FAIL calculo incompleto de las muestras VDC.%s\n' \
+        "$C_RED" "$C_RST" >&2
+    return 1
+fi
+
+# Recorte y relleno por CARACTERES, a proposito: la unica lista que se
+# consulta es la default, con nombres en ingles (a lo sumo diacriticos
+# precompuestos, un caracter por columna), asi que caracteres y columnas
+# coinciden. No reintroducir la medida de columnas visibles (wcwidth, rangos
+# CJK, marcas sin avance): solo hace falta si vuelve --list con otros
+# alfabetos, y mientras tanto es codigo que nadie ejercita.
 local name_disp="${name:-"-"}"
 ((${#name_disp} > NAME_MAX)) && name_disp="${name_disp[1,NAME_PREVIEW]}${ELLIPSIS}"
 local contrast_disp="${contrast[1]:u}${contrast[2,-1]}"
@@ -391,12 +522,13 @@ printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "HEX" "$V
 printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "RGB" "$VALUE_WIDTH" "$rgb_c" "$C_FRAME" "$C_RST"
 printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "HSL" "$VALUE_WIDTH" "$hsl_c" "$C_FRAME" "$C_RST"
 printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "OKLCH" "$VALUE_WIDTH" "$oklch_c" "$C_FRAME" "$C_RST"
-printf '%s│%s  %-*s' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "TRIAD +120"
-"${SWATCH_HELPER_FILE:t}" "$triad_plus" '' "$VALUE_WIDTH"
-printf '%s│%s\n' "$C_FRAME" "$C_RST"
-printf '%s│%s  %-*s' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "TRIAD -120"
-"${SWATCH_HELPER_FILE:t}" "$triad_minus" '' "$VALUE_WIDTH"
-printf '%s│%s\n' "$C_FRAME" "$C_RST"
+local vdc_index=1
+for rotation in "${vdc_rotations[@]}"; do
+    printf '%s│%s  %-*s' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "VDC ${vdc_index} (${rotation}°)"
+    "${SWATCH_HELPER_FILE:t}" "${vdc_colors[vdc_index]}" '' "$VALUE_WIDTH"
+    printf '%s│%s\n' "$C_FRAME" "$C_RST"
+    ((vdc_index++))
+done
 printf '%s%s%s\n' "$C_FRAME" "$RULE_MID" "$C_RST"
 printf '%s│%s  %-*s%s│%s\n' "$C_FRAME" "$C_RST" "$INNER_WIDTH" "COLOR PIZZA" "$C_FRAME" "$C_RST"
 if [[ -n "$assigned" ]]; then
