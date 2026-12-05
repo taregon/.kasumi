@@ -43,8 +43,9 @@
 # reparte la rueda de tono por igual, cosa que los primeros terminos no hacen.
 # --vdc-count elige cuantas filas: potencia de dos de 1 a 16, defecto 4. El tope
 # de 16 no es arbitrario: el rotulo mas largo ("VDC 16 (281.25°)", 16 columnas)
-# mas el espacio de separacion es lo que cabe en LABEL_WIDTH. A partir de ahi
-# el paso es tan fino (11.25° con 16) que las filas dejan de distinguirse.
+# mas el espacio de separacion es lo que cabe en VDC_LABEL_WIDTH (las filas VDC
+# usan ese ancho propio, no LABEL_WIDTH). A partir de ahi el paso es tan fino
+# (11.25° con 16) que las filas dejan de distinguirse.
 # Se conserva H, se acota L a [0.35, 0.80] para que el croma no se hunda, y el
 # modulo reduce C hasta que cada rotacion quepa en sRGB. Un color con croma
 # despreciable no se aclara: sus filas repiten el color pedido. No se
@@ -69,7 +70,7 @@ setopt localoptions noksharrays
 
 local -r USAGE='kzcolor-inspect <color...> [--json | --names] [--vdc-count N]'
 # Rango de --vdc-count: potencias de dos, de 1 a 16. El tope sale del ancho del
-# rotulo (ver LABEL_WIDTH), no de un limite del algoritmo.
+# rotulo de las filas VDC (ver VDC_LABEL_WIDTH), no de un limite del algoritmo.
 local -r VDC_COUNT_MIN=1
 local -r VDC_COUNT_MAX=16
 local -r VDC_COUNT_DEFAULT=4
