@@ -116,6 +116,11 @@ local -r HEADER_NAME_PREVIEW=$((HEADER_NAME_MAX - ${#HEADER_ELLIPSIS}))
 # el bloque. El campo de valor reparte su ancho entre el hex y la muestra.
 local -r VDC_SAMPLE_TEXT='Grumpy wizards '
 local -r VDC_MARKER_PREFIX='▒' VDC_MARKER_SUFFIX=$'\ue0b0'
+# Defecto conocido: ancho fijo. El angulo mas largo con el preset 5 (16 filas)
+# mide 6 columnas (348.75) y entra; un preset mayor pediria 7 y el rotulo
+# desbordaria BOX_LABEL_WIDTH, donde printf '%-*s' con ancho negativo no falla,
+# solo desalinea la caja. Si se anade un preset, subir esto y comprobar que el
+# rotulo sigue cabiendo en BOX_LABEL_WIDTH.
 local -r VDC_DEGREE='°' VDC_ANGLE_WIDTH=6
 local -r VDC_LABEL_PREFIX="${VDC_MARKER_PREFIX} "
 
@@ -495,8 +500,9 @@ autoload -Uz "$SWATCH_HELPER_FILE"
 #     contrato que documenta --help, no es un olvido.
 # Los desplazamientos se calculan, no se listan: la etiqueta que se imprime y
 # el hex que se pinta salen del mismo valor, asi no pueden desviarse.
-# Ya validado y como numero: el calculo no repite el rango, solo la potencia
-# de dos. Sale de --vdc-preset, con defecto VDC_PRESET_DEFAULT.
+# La cantidad viene de VDC_PRESET_COUNTS, ya validada y con potencia de dos
+# garantizada por la tabla (1, 2, 4, 8, 16): aqui no se revalida, no hay rama
+# que pueda dispararse.
 local -a vdc_rotations=() vdc_colors=()
 local vdc_output
 vdc_output="$(python3 - "$color_hex" "$OKLCH_FIT_MODULE" "$VDC_COUNT" << 'PY'
@@ -504,21 +510,7 @@ import importlib.util
 import sys
 
 color, module_path, raw_count = sys.argv[1:4]
-try:
-    count = int(raw_count)
-except ValueError:
-    print(f">>FAIL cantidad VDC invalida: {raw_count}", file=sys.stderr)
-    raise SystemExit(2)
-if count < 1:
-    print(f">>FAIL cantidad VDC invalida: {count}", file=sys.stderr)
-    raise SystemExit(2)
-# Solo un bloque de potencia de dos reparte la rueda por igual: sin esto, un
-# VDC_COUNT que no lo sea cambia las rotaciones a huecos desiguales y la caja
-# no lo delataria (con 3 saldrian 90/90/180). Es un error de configuracion,
-# no de uso: se avisa y no se pinta nada a medias.
-if count & (count - 1):
-    print(f">>FAIL VDC_COUNT debe ser potencia de dos: {count}", file=sys.stderr)
-    raise SystemExit(2)
+count = int(raw_count)
 
 sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location("kz_oklch_fit", module_path)
@@ -569,12 +561,10 @@ except fit.FitError as error:
     raise SystemExit(1)
 PY
 )"
-# Codigos de python: 1 fallo de pastel o del modulo (ya explica el motivo en
-# stderr), 2 argumento invalido (VDC_COUNT mal puesto). El aviso generico solo
-# cubre el caso que llega sin explicacion, para no repetir lo que ya se dijo.
+# Unico fallo posible: pastel o el modulo, que ya dejan su motivo en stderr.
 local vdc_rc=$?
 if ((vdc_rc != 0)); then
-    ((vdc_rc == 2)) || printf '%s>>FAIL no se pudieron calcular las muestras VDC en OkLCh.%s\n' \
+    printf '%s>>FAIL no se pudieron calcular las muestras VDC en OkLCh.%s\n' \
         "$C_RED" "$C_RST" >&2
     return 1
 fi
