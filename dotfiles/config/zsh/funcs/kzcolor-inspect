@@ -124,8 +124,8 @@ help_lines=(
     '      --vdc-preset N  Preset de filas VDC (defecto 3): 1→1, 2→2, 3→4,'
     '                      4→8, 5→16.'
     '  :: Salida'
-    '      Humana: cabecera con hex coloreado y nombre, y caja con coordenadas,'
-    '      coincidencia de paleta y accesibilidad.'
+    '      Humana: caja con color, armonia Van der Corput, datos de color.pizza'
+    '      y contraste WCAG.'
     '      JSON: una linea con hex, name, hueGroup, tagline, rgb, hsl, oklch,'
     '      complement, luminanceWCAG, luminancePizza, bestContrast,'
     '      contrast_ratio, assigned_hex, distance, temperature, nouns y'
@@ -593,15 +593,17 @@ printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "HEX" "$V
 printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "RGB" "$VALUE_WIDTH" "$rgb_c" "$C_FRAME" "$C_RST"
 printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "HSL" "$VALUE_WIDTH" "$hsl_c" "$C_FRAME" "$C_RST"
 printf '%s│%s  %-*s%-*s%s│%s\n' "$C_FRAME" "$C_RST" "$LABEL_WIDTH" "OKLCH" "$VALUE_WIDTH" "$oklch_c" "$C_FRAME" "$C_RST"
+printf '%s%s%s\n' "$C_FRAME" "$RULE_MID" "$C_RST"
+printf '%s│%s  %-*s%s│%s\n' "$C_FRAME" "$C_RST" "$INNER_WIDTH" "VAN DER CORPUT" "$C_FRAME" "$C_RST"
 local vdc_index=1
 local vdc_color vdc_fg vdc_label vdc_value vdc_label_padding vdc_value_padding rotation_display
 for rotation in "${vdc_rotations[@]}"; do
     printf '%s│%s  ' "$C_FRAME" "$C_RST"
     vdc_color="${vdc_colors[vdc_index]}"
-    vdc_label="${VDC_LABEL_PREFIX}VDC ${vdc_index}"
-    printf -v vdc_label_padding '%-*s' "$((LABEL_WIDTH - ${#vdc_label}))" ''
     printf -v rotation_display "%${VDC_ANGLE_WIDTH}s" "$rotation"
-    vdc_value="${vdc_color} ${rotation_display}${VDC_DEGREE}"
+    vdc_label="${VDC_LABEL_PREFIX}${rotation_display}${VDC_DEGREE}"
+    printf -v vdc_label_padding '%-*s' "$((LABEL_WIDTH - ${#vdc_label}))" ''
+    vdc_value="$vdc_color"
     printf -v vdc_value_padding '%-*s' "$((VDC_VALUE_WIDTH - ${#vdc_value}))" ''
     vdc_value="${vdc_value}${vdc_value_padding}"
     vdc_fg="$(pastel textcolor "$vdc_color" 2> /dev/null \
