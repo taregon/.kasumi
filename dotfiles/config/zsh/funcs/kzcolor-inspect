@@ -463,11 +463,17 @@ autoload -Uz "$SWATCH_HELPER_FILE"
 # Ya validado y como numero: el calculo no repite el rango, solo la potencia
 # de dos. Sale de --vdc-preset, con defecto VDC_PRESET_DEFAULT.
 local -r VDC_COUNT=$vdc_count
-# En la etiqueta, numero, separador e icono usan el color de la muestra sin
-# fondo. El hex y el angulo comparten un fondo que llena todo el campo de valor.
+# El ángulo usa el fondo de la muestra y texto de contraste; el hex se pinta con
+# el color de la muestra, sin fondo ni texto de contraste. Los espacios junto a
+# los marcadores van dentro de la llamada del ángulo con -o: pintados aparte
+# quedan como huecos del color del terminal entre el marcador y el bloque. El
+# campo de valor reparte su ancho entre el hex y la muestra de texto, y ambos
+# usan el color de la muestra.
 local -r VDC_VALUE_WIDTH=$VALUE_WIDTH
-local -r VDC_MARKER='' VDC_DEGREE='°' VDC_ANGLE_WIDTH=6
-local -r VDC_LABEL_PREFIX="── ${VDC_MARKER}  "
+local -r VDC_SAMPLE_TEXT='Grumpy wizards '
+local -r VDC_MARKER_PREFIX='▒' VDC_MARKER_SUFFIX=$'\ue0b0'
+local -r VDC_DEGREE='°' VDC_ANGLE_WIDTH=6
+local -r VDC_LABEL_PREFIX="${VDC_MARKER_PREFIX} "
 local -a vdc_rotations=() vdc_colors=()
 local vdc_output
 vdc_output="$(python3 - "$hex" "$OKLCH_FIT_MODULE" "$VDC_COUNT" << 'PY'
@@ -601,17 +607,19 @@ for rotation in "${vdc_rotations[@]}"; do
     printf '%s│%s  ' "$C_FRAME" "$C_RST"
     vdc_color="${vdc_colors[vdc_index]}"
     printf -v rotation_display "%${VDC_ANGLE_WIDTH}s" "$rotation"
-    vdc_label="${VDC_LABEL_PREFIX}${rotation_display}${VDC_DEGREE}"
+    vdc_label="${VDC_LABEL_PREFIX}${rotation_display}${VDC_DEGREE} ${VDC_MARKER_SUFFIX}"
     printf -v vdc_label_padding '%-*s' "$((LABEL_WIDTH - ${#vdc_label}))" ''
-    vdc_value="$vdc_color"
-    printf -v vdc_value_padding '%-*s' "$((VDC_VALUE_WIDTH - ${#vdc_value}))" ''
-    vdc_value="${vdc_value}${vdc_value_padding}"
+    printf -v vdc_value_padding '%-*s' \
+        "$((VDC_VALUE_WIDTH - ${#vdc_color} - ${#VDC_SAMPLE_TEXT}))" ''
+    vdc_value="${vdc_color}${vdc_value_padding}"
     vdc_fg="$(pastel textcolor "$vdc_color" 2> /dev/null \
         | pastel format hex - 2> /dev/null)"
     [[ -n "$vdc_fg" ]] || vdc_fg='black'
-    pastel paint "$vdc_color" -n "$vdc_label"
+    pastel paint "$vdc_color" -n "$VDC_MARKER_PREFIX"
+    pastel paint "$vdc_fg" -o "$vdc_color" -n " ${rotation_display}${VDC_DEGREE} "
+    pastel paint "$vdc_color" -n "$VDC_MARKER_SUFFIX"
     printf '%s' "$vdc_label_padding"
-    pastel paint "$vdc_fg" -o "$vdc_color" -n "$vdc_value"
+    pastel paint "$vdc_color" -n "${vdc_value}${VDC_SAMPLE_TEXT}"
     printf '%s│%s\n' "$C_FRAME" "$C_RST"
     ((vdc_index++))
 done
