@@ -40,8 +40,9 @@
 # guion (-); hueGroup y tagline solo viajan en JSON.
 #
 # Contraste: bestContrast elige entre negro y blanco, los dos extremos, por
-# ratio WCAG 2.1. No certifica contraste con otros colores de texto ni el
-# cumplimiento completo de una interfaz.
+# ratio WCAG 2.1. En la caja se rotula BEST TEXT y CONTRAST; en JSON son
+# bestContrast y contrast_ratio. No certifica contraste con otros colores de
+# texto ni el cumplimiento completo de una interfaz.
 #
 # VDC: las filas VDC n son variantes de tono del color pedido en OkLCh, un
 # bloque completo de Van der Corput en base 2 (indices [n, 2n)): un bloque
@@ -96,7 +97,7 @@ local -r WCAG_FLIP=0.179
 # dando 42. BOX_CONTENT_WIDTH descuenta el margen izquierdo de 2 columnas.
 local -r BOX_WIDTH=40
 local -r BOX_CONTENT_WIDTH=$((BOX_WIDTH - 2))
-# El rotulo mas largo de la caja es WCAG CONTRAST (13): 14 deja el margen de
+# El rotulo mas largo de la caja es ACCESSIBILITY (13): 14 deja el margen de
 # una columna. El valor necesita 24 para OKLCH, que es el texto mas largo
 # ("0.5325, 0.1679, 262.3078"); recortarlo desborda la caja, no la ensancha.
 local -r BOX_LABEL_WIDTH=14
@@ -687,15 +688,15 @@ printf '%s│%s  %-*s%-*s%s│%s\n' \
     "${pizza_luminance:-"-"}" "$C_FRAME" "$C_RST"
 printf '%s%s%s\n' "$C_FRAME" "$BOX_RULE_MID" "$C_RST"
 printf '%s│%s  %-*s%s│%s\n' \
-    "$C_FRAME" "$C_RST" "$BOX_CONTENT_WIDTH" "WCAG CONTRAST" \
+    "$C_FRAME" "$C_RST" "$BOX_CONTENT_WIDTH" "ACCESSIBILITY" \
     "$C_FRAME" "$C_RST"
 printf '%s│%s  %-*s%-*s%s│%s\n' \
     "$C_FRAME" "$C_RST" "$BOX_LABEL_WIDTH" "REL. LUM." "$BOX_VALUE_WIDTH" \
     "$wcag_luminance" "$C_FRAME" "$C_RST"
 printf '%s│%s  %-*s%-*s%s│%s\n' \
-    "$C_FRAME" "$C_RST" "$BOX_LABEL_WIDTH" "CONTRAST" "$BOX_VALUE_WIDTH" \
+    "$C_FRAME" "$C_RST" "$BOX_LABEL_WIDTH" "BEST TEXT" "$BOX_VALUE_WIDTH" \
     "$wcag_text_display" "$C_FRAME" "$C_RST"
 printf '%s│%s  %-*s%-*s%s│%s\n' \
-    "$C_FRAME" "$C_RST" "$BOX_LABEL_WIDTH" "CRATIO" "$BOX_VALUE_WIDTH" \
+    "$C_FRAME" "$C_RST" "$BOX_LABEL_WIDTH" "CONTRAST" "$BOX_VALUE_WIDTH" \
     "$wcag_ratio" "$C_FRAME" "$C_RST"
 printf '%s%s%s\n' "$C_FRAME" "$BOX_RULE_BOTTOM" "$C_RST"
