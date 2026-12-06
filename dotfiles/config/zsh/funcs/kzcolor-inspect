@@ -364,8 +364,9 @@ color_oklch="$(pastel format oklch "$color_input" 2> /dev/null)"
 # Complementario HSL para el contrato JSON.
 color_complement="$(pastel rotate 180 "$color_hex" 2> /dev/null \
     | pastel format hex - 2> /dev/null)"
-# Nombre CSS/X11 mas cercano, local: no depende del servicio. Va antes del HEX
-# en la caja y se deja en minusculas, como el identificador de la especificacion.
+# Nombre CSS/X11 mas cercano, local: no depende del servicio. Va justo debajo
+# del HEX en la caja y se deja en minusculas, como el identificador de la
+# especificacion.
 local color_css_name
 color_css_name="$(pastel format name "$color_hex" 2> /dev/null)"
 
@@ -617,11 +618,11 @@ printf '%s│%s  %-*s%s│%s\n' \
     "$C_FRAME" "$C_RST" "$BOX_CONTENT_WIDTH" "COLOR" \
     "$C_FRAME" "$C_RST"
 printf '%s│%s  %-*s%-*s%s│%s\n' \
-    "$C_FRAME" "$C_RST" "$BOX_LABEL_WIDTH" "NAME" "$BOX_VALUE_WIDTH" \
-    "${color_css_name:--}" "$C_FRAME" "$C_RST"
-printf '%s│%s  %-*s%-*s%s│%s\n' \
     "$C_FRAME" "$C_RST" "$BOX_LABEL_WIDTH" "HEX" "$BOX_VALUE_WIDTH" \
     "$color_hex" "$C_FRAME" "$C_RST"
+printf '%s│%s  %-*s%-*s%s│%s\n' \
+    "$C_FRAME" "$C_RST" "$BOX_LABEL_WIDTH" "NAME" "$BOX_VALUE_WIDTH" \
+    "${color_css_name:--}" "$C_FRAME" "$C_RST"
 printf '%s│%s  %-*s%-*s%s│%s\n' \
     "$C_FRAME" "$C_RST" "$BOX_LABEL_WIDTH" "RGB" "$BOX_VALUE_WIDTH" \
     "$color_rgb_core" "$C_FRAME" "$C_RST"
