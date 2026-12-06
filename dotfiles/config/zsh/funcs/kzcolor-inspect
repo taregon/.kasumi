@@ -168,6 +168,8 @@ help_lines=(
     '      Sin color.pizza o sin coincidencia, los datos opcionales quedan'
     '      vacios; bestContrast elige texto negro o blanco por ratio WCAG 2.1.'
     '      DISTANCE compara el color solicitado con el hex asignado.'
+    '      CSS NAME sale de la lista CSS (no X11) y es el nombre mas cercano,'
+    '      no una equivalencia: puede nombrar un color distinto al pedido.'
     '      VDC n son variantes de tono en OkLCh; L se acota a 0.35-0.80 para'
     '      que el croma no se hunda y la variante no salga casi blanca.'
     '      --vdc-preset acepta solo valores de 1 a 5; se valida tambien con'
