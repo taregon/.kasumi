@@ -587,7 +587,7 @@ printf '%s│%s' "$C_FRAME" "$C_RST"
 pastel paint "$contrast" -o "$hex" -n "  ${NAME_SEP}${name_disp}  ${header_fill}"
 printf '%s│%s\n' "$C_FRAME" "$C_RST"
 printf '%s%s%s\n' "$C_FRAME" "$RULE_MID" "$C_RST"
-local sample_text='Lorem ipsum dolor sit amet consect...'
+local sample_text='Sphinx of black quartz, judge my vow.'
 local sample_padding
 printf -v sample_padding '%-*s' "$((INNER_WIDTH - ${#sample_text}))" ''
 printf '%s│%s  ' "$C_FRAME" "$C_RST"
