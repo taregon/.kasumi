@@ -22,6 +22,9 @@
 # coincidencia con color.pizza y contraste WCAG. La caja mide 42 columnas y el
 # nombre se recorta por caracteres: la lista default usa nombres en ingles, de
 # un caracter por columna.
+# NAME es el nombre CSS/X11 mas cercano que calcula pastel, en minusculas como
+# en la especificacion; no es el nombre de color.pizza de la cabecera ni
+# depende del servicio, asi que se ve aunque color.pizza no responda.
 # JSON: una linea con las claves que lista --help; los textos libres van
 # escapados (barra invertida, comilla, salto de linea, tabulador y retorno).
 #
@@ -150,8 +153,8 @@ help_lines=(
     '      --vdc-preset N  Preset de filas VDC (defecto 3): 1→1, 2→2, 3→4,'
     '                      4→8, 5→16.'
     '  :: Salida'
-    '      Humana: caja con color, armonia Van der Corput, datos de color.pizza'
-    '      y contraste WCAG.'
+    '      Humana: caja con color (nombre CSS y coordenadas), armonia Van der'
+    '      Corput, datos de color.pizza y contraste WCAG.'
     '      JSON: una linea con hex, name, hueGroup, tagline, rgb, hsl, oklch,'
     '      complement, luminanceWCAG, luminancePizza, bestContrast,'
     '      contrast_ratio, assigned_hex, distance, temperature, nouns y'
@@ -361,6 +364,10 @@ color_oklch="$(pastel format oklch "$color_input" 2> /dev/null)"
 # Complementario HSL para el contrato JSON.
 color_complement="$(pastel rotate 180 "$color_hex" 2> /dev/null \
     | pastel format hex - 2> /dev/null)"
+# Nombre CSS/X11 mas cercano, local: no depende del servicio. Va antes del HEX
+# en la caja y se deja en minusculas, como el identificador de la especificacion.
+local color_css_name
+color_css_name="$(pastel format name "$color_hex" 2> /dev/null)"
 
 # Vistas compactas para la caja: se quita el nombre del espacio y el cierre.
 local color_rgb_core="${color_rgb#rgb\(}"
@@ -609,6 +616,9 @@ printf '%s%s%s\n' "$C_FRAME" "$BOX_RULE_MID" "$C_RST"
 printf '%s│%s  %-*s%s│%s\n' \
     "$C_FRAME" "$C_RST" "$BOX_CONTENT_WIDTH" "COLOR" \
     "$C_FRAME" "$C_RST"
+printf '%s│%s  %-*s%-*s%s│%s\n' \
+    "$C_FRAME" "$C_RST" "$BOX_LABEL_WIDTH" "NAME" "$BOX_VALUE_WIDTH" \
+    "${color_css_name:--}" "$C_FRAME" "$C_RST"
 printf '%s│%s  %-*s%-*s%s│%s\n' \
     "$C_FRAME" "$C_RST" "$BOX_LABEL_WIDTH" "HEX" "$BOX_VALUE_WIDTH" \
     "$color_hex" "$C_FRAME" "$C_RST"
