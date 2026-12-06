@@ -64,9 +64,13 @@
 # servicio; no sustituyen el color de entrada ni se aplican a ningun archivo.
 #
 # Niveles: >>HELP en stdout; >>FAIL en stderr.
-# Codigos: 0 exito; 1 falta una dependencia; 2 uso invalido o color no parseable.
+# Codigos: 0 exito; 1 falta una dependencia; 2 uso invalido, color no
+# parseable o color con alfa (la vista humana y el JSON lo rechazan; --names
+# lo transporta, porque no evalua el color).
 # --names siempre devuelve 0: stdout transporta el artefacto y una linea vacia
-# por color conserva la correspondencia posicional.
+# por color conserva la correspondencia posicional. Un color con alfa se
+# transporta tal cual: el servicio no lo reconoce, pero la respuesta completa
+# se sigue exigiendo, asi que esa entrada degrada el lote a lineas vacias.
 
 emulate -L zsh
 setopt localoptions noksharrays
@@ -169,6 +173,8 @@ help_lines=(
     '      Sin color.pizza o sin coincidencia, los datos opcionales quedan'
     '      vacios; bestContrast elige texto negro o blanco por ratio WCAG 2.1.'
     '      DISTANCE compara el color solicitado con el hex asignado.'
+    '      El alfa no se evalua: la caja y --json rechazan un color con'
+    '      transparencia; --names lo acepta porque solo transporta nombres.'
     '      CSS NAME sale de la lista CSS (no X11) y es el nombre mas cercano,'
     '      no una equivalencia: puede nombrar un color distinto al pedido.'
     '      VDC n son variantes de tono en OkLCh; L se acota a 0.35-0.80 para'
@@ -364,6 +370,16 @@ pastel_output="$(pastel format hex "$color_input" 2>&1)" || {
     return 2
 }
 color_hex="$pastel_output"
+# pastel acepta alfa y lo devuelve como octavo digito (#rrggbbaa), pero este
+# informe no evalua transparencia: la luminancia WCAG, el contraste y las filas
+# VDC describen un color opaco, y seguir con alfa daria cifras que no
+# corresponden a lo que se ve. Se rechaza aqui, donde empieza la evaluacion;
+# --names ya retorno antes, porque solo transporta nombres y no calcula nada.
+if ((${#color_hex} != 7)); then
+    printf '%s>>FAIL color con transparencia: %s; se espera opaco (#rrggbb).%s\n' \
+        "$C_RED" "$color_hex" "$C_RST" >&2
+    return 2
+fi
 
 local color_rgb color_hsl color_oklch color_complement
 color_rgb="$(pastel format rgb "$color_input" 2> /dev/null)"
