@@ -9,7 +9,7 @@
 # color (a diferencia del croma OkLCh, que si tiene techo por gamut). Por eso
 # aca no hay recorte ni pasos repetidos; el maximo por defecto es 100.
 #
-# Uso: kzpalette-hsl-ramp <color> [min] [max] [steps] [view] [--names] [--]
+# Uso: kzpalette-hsl-ramp <color> [min] [max] [steps] [view] [--names]
 #   min       — saturacion HSL inicial 0-100 (default: 0)
 #   max       — saturacion HSL final 0-100 (default: techo HSL, 100).
 #               "" (vacio) deja el techo: asi se dan steps sin fijar max
@@ -30,13 +30,14 @@ else
 fi
 
 # El uso completo se define antes del parser: un flag invalido lo cita.
-local -r USAGE='kzpalette-hsl-ramp <color> [min] [max] [steps] [view] [--names] [--]'
+local -r USAGE='kzpalette-hsl-ramp <color> [min] [max] [steps] [view] [--names]'
 
 # ──「 ARGUMENTOS 」────────────────────────────────────────
-# Parsea flags y operandos en una pasada; `--` corta la interpretacion de flags
-# y todo lo posterior se toma como color. Un flag desconocido es uso invalido
+# Parsea flags y operandos en una pasada. Un flag desconocido es uso invalido
 # (rc 2) en vez de colarse como color; un numero negativo si es operando, para
-# que el error hable de min/max y no de la opcion.
+# que el error hable de min/max y no de la opcion. No hay `--`: el unico motivo
+# para escribirlo seria pasar un color que empieza por guion, y pastel solo
+# admite `-` (stdin), que no sirve aqui porque el base se relee por paso.
 local show_names=0 help=0
 local -a _pos=()
 while (($# > 0)); do
@@ -46,11 +47,6 @@ while (($# > 0)); do
             ;;
         --names)
             show_names=1
-            ;;
-        --)
-            shift
-            _pos+=("$@")
-            break
             ;;
         -[0-9]*)
             _pos+=("$1")
@@ -83,7 +79,7 @@ local int_re='^[0-9]+$'
 # ──「 AYUDA 」───────────────────────────────────────────────
 if ((help)); then
     printf '%s>>HELP Uso: kzpalette-hsl-ramp <color> [min] [max]%s\n' "$C_BLU" "$C_RST"
-    printf '            [steps] [view] [--names] [--]\n'
+    printf '            [steps] [view] [--names]\n'
     printf '  :: Que hace\n'
     printf '      Rampa de saturacion HSL desde un color: de gris al base.\n'
     printf '  :: Argumentos\n'
@@ -95,7 +91,6 @@ if ((help)); then
     printf '      [steps]     Entero >= 2 (defecto: 20)\n'
     printf '      [view]      block|data (defecto: block en terminal, data en pipe)\n'
     printf '      [--names]   Anade el nombre color.pizza (instancia local) por color.\n'
-    printf '      [--]        Fin de opciones; lo posterior se toma como color.\n'
     printf '  :: Notas\n'
     printf '      Sin max, la rampa termina en el techo de HSL (S=100), que siempre\n'
     printf '      cabe en sRGB: esta propiedad no se recorta al gamut ni repite\n'

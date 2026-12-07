@@ -24,7 +24,7 @@
 # Para saturacion HSL: ver kzpalette-hsl-ramp.
 #
 # Uso: kzpalette-saturation-ramp <color> [min] [max] [steps] [view]
-#      [--abs] [--names] [--]
+#      [--abs] [--names]
 #   min       — croma inicial (default: 0); con --abs, C cruda
 #   max       — croma final (default: el techo del gamut a L/H del base); con
 #               --abs, C cruda. Si excede el techo, se recorta a el (>>WARN).
@@ -49,13 +49,14 @@ else
 fi
 
 # El uso completo se define antes del parser: un flag invalido lo cita.
-local -r USAGE='kzpalette-saturation-ramp <color> [min] [max] [steps] [view] [--abs] [--names] [--]'
+local -r USAGE='kzpalette-saturation-ramp <color> [min] [max] [steps] [view] [--abs] [--names]'
 
 # ──「 ARGUMENTOS 」────────────────────────────────────────
-# Parsea flags y operandos en una pasada; `--` corta la interpretacion de flags
-# y todo lo posterior se toma como color. Un flag desconocido es uso invalido
+# Parsea flags y operandos en una pasada. Un flag desconocido es uso invalido
 # (rc 2) en vez de colarse como color; un numero negativo si es operando, para
-# que el error hable de min/max y no de la opcion.
+# que el error hable de min/max y no de la opcion. No hay `--`: el unico motivo
+# para escribirlo seria pasar un color que empieza por guion, y pastel solo
+# admite `-` (stdin), que no sirve aqui porque el base se relee por paso.
 local show_names=0 raw=0 help=0
 local -a _pos=()
 while (($# > 0)); do
@@ -68,11 +69,6 @@ while (($# > 0)); do
             ;;
         --names)
             show_names=1
-            ;;
-        --)
-            shift
-            _pos+=("$@")
-            break
             ;;
         -[0-9]*)
             _pos+=("$1")
@@ -105,7 +101,7 @@ local int_re='^[0-9]+$'
 # ──「 AYUDA 」───────────────────────────────────────────────
 if ((help)); then
     printf '%s>>HELP Uso: kzpalette-saturation-ramp <color> [min] [max]%s\n' "$C_BLU" "$C_RST"
-    printf '            [steps] [view] [--abs] [--names] [--]\n'
+    printf '            [steps] [view] [--abs] [--names]\n'
     printf '  :: Que hace\n'
     printf '      Rampa de croma OkLCh desde un color: de gris al techo del gamut.\n'
     printf '  :: Argumentos\n'
@@ -118,7 +114,6 @@ if ((help)); then
     printf '      [view]      block|data (defecto: block en terminal, data en pipe)\n'
     printf '      [--abs]     Min, max y etiqueta en C OkLCh cruda (0.0-0.4).\n'
     printf '      [--names]   Anade el nombre color.pizza (instancia local) por color.\n'
-    printf '      [--]        Fin de opciones; lo posterior se toma como color.\n'
     printf '  :: Vistas\n'
     printf '      block      Hex, color y croma aplicada (1 decimal; 4 con --abs);\n'
     printf '                 [*] marca el mas cercano al base por dEOKr2.\n'
