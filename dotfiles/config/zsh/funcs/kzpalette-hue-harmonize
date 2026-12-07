@@ -124,6 +124,12 @@
 # 10°       Variación leve.
 #           Cambio cromático visible pero menor que 15°.
 #           Funciona para jerarquías sutiles en interfaces monocromáticas.
+#
+# Gamut: las rotaciones se aplican en HSL, cuyo cilindro entero cae dentro de
+# sRGB, así que ninguna harmonía se recorta y no hay techo que recortar (a
+# diferencia del croma OkLCh, ver kzpalette-saturation-ramp). Lo que sí cambia
+# con el ángulo es la claridad y el croma perceptivos: eso es inherente a HSL
+# y es lo que mide la columna Pts.
 
 setopt localoptions noksharrays
 
