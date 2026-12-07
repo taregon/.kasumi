@@ -27,7 +27,8 @@
 #      [--abs] [--names] [--]
 #   min       — croma inicial (default: 0); con --abs, C cruda
 #   max       — croma final (default: el techo del gamut a L/H del base); con
-#               --abs, C cruda. Si excede el techo, se recorta a el (>>WARN)
+#               --abs, C cruda. Si excede el techo, se recorta a el (>>WARN).
+#               "" (vacio) deja el techo: asi se dan steps sin fijar max
 #   steps     — entero >= 2 (default: 20)
 #   view      — block | data (default: block en terminal, data en pipe)
 #   --abs     — interpretar y mostrar min/max como C OkLCh cruda (0.0-0.4)
@@ -111,6 +112,8 @@ if ((help)); then
     printf '      <color>     Color base (hex, nombre o formato pastel)\n'
     printf '      [min]       Croma inicial (defecto: 0); con --abs, C cruda\n'
     printf '      [max]       Croma final (defecto: techo del gamut); con --abs, C cruda\n'
+    printf '                  "" (vacio) deja el techo: es la forma de dar steps sin\n'
+    printf '                  fijar max, p. ej. <color> "" "" 20\n'
     printf '      [steps]     Entero >= 2 (defecto: 20)\n'
     printf '      [view]      block|data (defecto: block en terminal, data en pipe)\n'
     printf '      [--abs]     Min, max y etiqueta en C OkLCh cruda (0.0-0.4).\n'

@@ -11,7 +11,8 @@
 #
 # Uso: kzpalette-hsl-ramp <color> [min] [max] [steps] [view] [--names] [--]
 #   min       — saturacion HSL inicial 0-100 (default: 0)
-#   max       — saturacion HSL final 0-100 (default: techo HSL, 100)
+#   max       — saturacion HSL final 0-100 (default: techo HSL, 100).
+#               "" (vacio) deja el techo: asi se dan steps sin fijar max
 #   steps     — entero >= 2 (default: 20)
 #   view      — block | data (default: block en terminal, data en pipe)
 #
@@ -89,6 +90,8 @@ if ((help)); then
     printf '      <color>     Color base (hex, nombre o formato pastel)\n'
     printf '      [min]       Saturacion HSL inicial 0-100 (defecto: 0)\n'
     printf '      [max]       Saturacion HSL final 0-100 (defecto: techo HSL, 100)\n'
+    printf '                  "" (vacio) deja el techo: es la forma de dar steps sin\n'
+    printf '                  fijar max, p. ej. <color> 0 "" 20\n'
     printf '      [steps]     Entero >= 2 (defecto: 20)\n'
     printf '      [view]      block|data (defecto: block en terminal, data en pipe)\n'
     printf '      [--names]   Anade el nombre color.pizza (instancia local) por color.\n'

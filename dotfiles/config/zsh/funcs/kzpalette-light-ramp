@@ -30,7 +30,8 @@
 #
 # Uso: kzpalette-light-ramp <color> <min> <max> <steps> [property] [view]
 #   min       — luminosidad inicial 0-100 (default: 30)
-#   max       — luminosidad final 0-100 (default: el techo medido del color)
+#   max       — luminosidad final 0-100 (default: el techo medido del color).
+#               "" (vacio) deja el techo: asi se dan steps sin fijar max
 #   steps     — entero >= 2 (default: 20)
 #   property  — lightness|l | oklab-l|o | hsl-lightness|hs (default: oklab-l)
 #   view      — block | data (default: block en terminal, data en pipe)
@@ -79,6 +80,8 @@ if [[ "$base" == "-h" || "$base" == "--help" ]]; then
     printf '      <color>     Color base (hex, nombre o formato pastel)\n'
     printf '      [min]       Luminosidad inicial 0-100 (defecto: 30)\n'
     printf '      [max]       Luminosidad final 0-100 (defecto: techo del color)\n'
+    printf '                  "" (vacio) deja el techo: es la forma de dar steps sin\n'
+    printf '                  fijar max, p. ej. <color> 30 "" 20\n'
     printf '      [steps]     Entero >= 2 (defecto: 20)\n'
     printf '      [property]  lightness|l | oklab-l|o | hsl-lightness|hs\n'
     printf '                  (defecto: oklab-l)\n'
