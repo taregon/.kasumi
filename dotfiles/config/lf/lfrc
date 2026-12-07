@@ -56,7 +56,7 @@
   map <delete> delete
   map <enter> open
   map ? $rofi -dmenu -i -no-custom -p 'Atajos' -theme ~/.config/rofi/themes/keybind-helper.rasi < ~/.config/lf/shortcuts.txt
-  map gN cd ~/Syncthing/OsiriaFS/Notas
+  map gN cd ~/Syncthing/OsiriaFS/Apuntes
 
 # ──「 ARCHIVOS Y DIRECTORIOS 」──────────────────────────────
   map . set hidden!
