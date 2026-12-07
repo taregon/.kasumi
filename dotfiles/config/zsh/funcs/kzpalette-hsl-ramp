@@ -1,19 +1,17 @@
 # vim: filetype=zsh
 # Genera una rampa de saturacion HSL a partir de un color base, de gris al
-# color original: H y L de HSL quedan fijos y solo se mueve S. El croma OkLCh
-# cambia como consecuencia; no es una rampa perceptual.
+# color de saturacion maxima: H y L de HSL quedan fijos y solo se mueve S. El
+# croma OkLCh cambia como consecuencia; no es una rampa perceptual.
 #
-# La saturacion HSL es geometrica y `pastel set` la aplica en HSL; despues
-# recorta al gamut sRGB. Con max mayor que el base, los pasos altos pueden
-# repetir el mismo hex.
-#
-# El maximo por defecto es la saturacion HSL que ya tiene el base: sin
-# argumentos la rampa va de gris al color base. Por el redondeo de
-# `pastel format hsl`, el ultimo paso puede no reproducir el hex exacto.
+# La saturacion HSL es geometrica y `pastel set` la aplica en HSL. Todo el
+# cilindro HSL cae dentro de sRGB, asi que S=100 es siempre representable: el
+# techo valido de esta propiedad es el final del dominio y no depende del
+# color (a diferencia del croma OkLCh, que si tiene techo por gamut). Por eso
+# aca no hay recorte ni pasos repetidos; el maximo por defecto es 100.
 #
 # Uso: kzpalette-hsl-ramp <color> [min] [max] [steps] [view] [--names] [--]
 #   min       — saturacion HSL inicial 0-100 (default: 0)
-#   max       — saturacion HSL final 0-100 (default: la del base)
+#   max       — saturacion HSL final 0-100 (default: techo HSL, 100)
 #   steps     — entero >= 2 (default: 20)
 #   view      — block | data (default: block en terminal, data en pipe)
 #
@@ -90,16 +88,16 @@ if ((help)); then
     printf '  :: Argumentos\n'
     printf '      <color>     Color base (hex, nombre o formato pastel)\n'
     printf '      [min]       Saturacion HSL inicial 0-100 (defecto: 0)\n'
-    printf '      [max]       Saturacion HSL final 0-100 (defecto: la del base)\n'
+    printf '      [max]       Saturacion HSL final 0-100 (defecto: techo HSL, 100)\n'
     printf '      [steps]     Entero >= 2 (defecto: 20)\n'
     printf '      [view]      block|data (defecto: block en terminal, data en pipe)\n'
     printf '      [--names]   Anade el nombre color.pizza (instancia local) por color.\n'
     printf '      [--]        Fin de opciones; lo posterior se toma como color.\n'
     printf '  :: Notas\n'
-    printf '      Sin max, la rampa termina en la saturacion HSL del base; por\n'
-    printf '      redondeo el ultimo hex puede no ser el base exacto.\n'
-    printf '      Con max mayor sobresatura: pastel recorta al gamut y los pasos\n'
-    printf '      altos pueden repetir el mismo hex.\n'
+    printf '      Sin max, la rampa termina en el techo de HSL (S=100), que siempre\n'
+    printf '      cabe en sRGB: esta propiedad no se recorta al gamut ni repite\n'
+    printf '      pasos. El techo del croma OkLCh, que si depende del color, esta en\n'
+    printf '      kzpalette-saturation-ramp.\n'
     printf '      H y L de HSL quedan fijos; el croma OkLCh cambia.\n'
     printf '      Para croma OkLCh: ver kzpalette-saturation-ramp.\n'
     return 0
@@ -174,10 +172,11 @@ case "$lview" in
         ;;
 esac
 
-# ──「 MAXIMO IMPLICITO 」───────────────────────────────────
-# Sin max, el techo es la saturacion HSL que ya tiene el base: la rampa va de
-# gris al color original. Se mide con pastel porque el base puede venir en
-# cualquier formato.
+# ──「 TECHO 」─────────────────────────────────────────────
+# Todo el cilindro HSL cae dentro de sRGB, asi que el techo de la saturacion
+# es el final del dominio: sin max la rampa va de gris a S=100. Un base gris no
+# tiene matiz (pastel informa H=0) y la rampa saldria hacia ese matiz
+# arbitrario: sin max se rechaza, con max explicito se acepta.
 local -r ACROM_LIMIT=2.5
 if [[ -z "$sat_max" ]]; then
     local cur_hsl cur_field
@@ -189,15 +188,16 @@ if [[ -z "$sat_max" ]]; then
     cur_hsl="${cur_hsl%\)*}"
     cur_field="${cur_hsl#*, }"
     cur_field="${cur_field%%,*}"
-    sat_max="${cur_field%\%}"
+    cur_field="${cur_field%\%}"
     # La saturacion HSL de un gris es 0 o casi 0; por debajo del umbral el base
     # es cromaticamente indistinguible de un gris.
-    if (($(bc -l <<< "$sat_max <= $ACROM_LIMIT"))); then
+    if (($(bc -l <<< "$cur_field <= $ACROM_LIMIT"))); then
         printf '%s>>FAIL el base es acromatico en hsl-saturation; pasa max explicito.%s\n' \
             "$C_RED" "$C_RST" >&2
         printf '   Base: %s (saturacion 0).\n' "$base" >&2
         return 2
     fi
+    sat_max=100
 fi
 
 if (($(bc -l <<< "$sat_min < 0 || $sat_min > 100 || $sat_max < 0 || $sat_max > 100"))); then

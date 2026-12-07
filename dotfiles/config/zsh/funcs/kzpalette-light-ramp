@@ -16,12 +16,22 @@
 # La propiedad seleccionada se interpola linealmente entre los valores
 # mínimo y máximo indicados, generando una secuencia de colores desde
 # tonos más oscuros hasta tonos más claros del mismo color base.
-# La interpolacion vive aqui (bc); la conversion, el recorte a gamut y
-# la cuantizacion a 8 bits por canal los delega en `pastel`
-# (extra/pastel). La propiedad se resuelve una vez fuera del bucle
-# porque es constante en la ejecucion.
+#
+# El rango pedido se recorta al techo de la propiedad para ese color: el mayor
+# valor que pastel representa sin recortar (con el croma y el matiz del base).
+# Un max mayor termina en el techo con aviso (>>WARN); si min alcanza o supera
+# el techo, falla (rc 2). Así los últimos pasos no repiten hex ni lavan el
+# croma. El techo se mide con pastel (bisección sobre ida y vuelta), no se
+# asume: es 100 para hsl-lightness y ~96 (L*) o ~95 (OkLab) con croma.
+#
+# La repartición de los pasos y el recorte al techo viven en un bloque python
+# que carga `lib/_kzpalette_oklch_fit.py` solo por `run_pastel`; la
+# cuantización a 8 bits por canal la sigue haciendo `pastel` (extra/pastel).
 #
 # Uso: kzpalette-light-ramp <color> <min> <max> <steps> [property] [view]
+#   min       — luminosidad inicial 0-100 (default: 30)
+#   max       — luminosidad final 0-100 (default: el techo medido del color)
+#   steps     — entero >= 2 (default: 20)
 #   property  — lightness|l | oklab-l|o | hsl-lightness|hs (default: oklab-l)
 #   view      — block | data (default: block en terminal, data en pipe)
 #
@@ -41,7 +51,7 @@ for _arg in "$@"; do
 done
 local base="${_pos[1]:-}"
 local light_min="${_pos[2]:-30}"
-local light_max="${_pos[3]:-96}"
+local light_max="${_pos[3]:-}"
 local steps="${_pos[4]:-20}"
 local property="${_pos[5]:-oklab-l}"
 local view="${_pos[6]:-}"
@@ -68,7 +78,7 @@ if [[ "$base" == "-h" || "$base" == "--help" ]]; then
     printf '  :: Argumentos\n'
     printf '      <color>     Color base (hex, nombre o formato pastel)\n'
     printf '      [min]       Luminosidad inicial 0-100 (defecto: 30)\n'
-    printf '      [max]       Luminosidad final 0-100 (defecto: 96)\n'
+    printf '      [max]       Luminosidad final 0-100 (defecto: techo del color)\n'
     printf '      [steps]     Entero >= 2 (defecto: 20)\n'
     printf '      [property]  lightness|l | oklab-l|o | hsl-lightness|hs\n'
     printf '                  (defecto: oklab-l)\n'
@@ -85,9 +95,11 @@ if [[ "$base" == "-h" || "$base" == "--help" ]]; then
     printf '                     Cabecera: >>INFO Columnas y >>INFO Propiedad.\n'
     printf '  :: Notas\n'
     printf '      Las propiedades solo mueven luminosidad: croma y matiz no se fijan.\n'
+    printf '      El rango se recorta al techo medido para ese color (el mayor valor\n'
+    printf '      que pastel representa sin recortar): un max mayor termina en el\n'
+    printf '      techo (>>WARN) y un min que lo alcanza falla (rc 2).\n'
     printf '      En data, L_oklch y C_oklch son coordenadas medidas del hex final, no\n'
-    printf '      el escalar aplicado. El hex cuantiza a 8 bits por canal y el recorte\n'
-    printf '      a gamut puede mover ambas.\n'
+    printf '      el escalar aplicado. El hex cuantiza a 8 bits por canal.\n'
     printf '      Oklch cilindrico (croma/hue): ver kzpalette-oklch-scale.\n'
     printf '      Croma con matiz fijo: ver kzpalette-saturation-ramp.\n'
     printf '      Saturacion HSL: ver kzpalette-hsl-ramp.\n'
@@ -100,7 +112,7 @@ if [[ -z "$base" ]]; then
     return 2
 fi
 
-if [[ ! "$light_min" =~ $num_re || ! "$light_max" =~ $num_re ]]; then
+if [[ ! "$light_min" =~ $num_re || (-n "$light_max" && ! "$light_max" =~ $num_re) ]]; then
     printf '%s>>FAIL min y max deben ser numeros entre 0 y 100.%s\n' "$C_RED" "$C_RST" >&2
     printf '   Recibido: min=%s max=%s.\n' "$light_min" "$light_max" >&2
     return 2
@@ -118,13 +130,15 @@ fi
     return 2
 }
 
-if (($(bc -l <<< "$light_min < 0 || $light_min > 100 || $light_max < 0 || $light_max > 100"))); then
+local range_check="$light_min < 0 || $light_min > 100"
+[[ -n "$light_max" ]] && range_check+=" || $light_max < 0 || $light_max > 100"
+if (($(bc -l <<< "$range_check"))); then
     printf '%s>>FAIL min y max deben estar entre 0 y 100.%s\n' "$C_RED" "$C_RST" >&2
-    printf '   Recibido: min=%s max=%s.\n' "$light_min" "$light_max" >&2
+    printf '   Recibido: min=%s max=%s.\n' "$light_min" "${light_max:--}" >&2
     return 2
 fi
 
-if (($(bc -l <<< "$light_min >= $light_max"))); then
+if [[ -n "$light_max" ]] && (($(bc -l <<< "$light_min >= $light_max"))); then
     printf '%s>>FAIL min debe ser menor que max.%s\n' "$C_RED" "$C_RST" >&2
     printf '   Recibido: min=%s max=%s.\n' "$light_min" "$light_max" >&2
     return 2
@@ -189,50 +203,133 @@ case "$property" in
 esac
 
 local -r ICON=$'\uf4ee'
-local i pctv lvl light_pct hex_color oklch col lch Lval Cval rest closest marker name_suffix
-local -a rows levels pcts cols hexes lchs
-# Un solo bc calcula todos los niveles. El divisor depende de la propiedad:
-# oklab-l/hsl-lightness esperan 0.0-1.0 y lightness usa 0-100.
-local divisor=100
-if [[ "$pastel_property" == 'lightness' ]]; then
-    divisor=1
-fi
-local bc_in="scale=4;"
-for ((i = 0; i < steps; i++)); do
-    bc_in+="p=$light_min + $i * ($light_max - $light_min) / ($steps - 1); print p, \" \", p/$divisor, \"\n\";"
-done
-rows=("${(@f)$(print -r -- "$bc_in" | bc -l)}")
-if ((${#rows[@]} != steps)); then
-    printf '%s>>FAIL no se pudieron calcular %s niveles.%s\n' "$C_RED" "$steps" "$C_RST" >&2
-    return 1
-fi
-for ((i = 1; i <= steps; i++)); do
-    pctv="${rows[i]%% *}"
-    lvl="${rows[i]##* }"
-    # bc omite el cero inicial; printf y pastel lo aceptan, pero se
-    # normaliza para no depender de ello.
-    [[ "$pctv" == .* ]] && pctv="0$pctv"
-    [[ "$lvl" == .* ]] && lvl="0$lvl"
-    pcts+=("$pctv")
-    levels+=("$lvl")
-done
+local i light_pct hex_color oklch lch Lval Cval rest closest marker name_suffix
+local -a pcts hexes lchs
+# Un solo python: mide el techo de la propiedad para ese color, recorta el
+# rango a el, reparte los pasos y convierte. `pastel set` no acepta varios
+# valores por llamada, asi que se genera color a color; el hex se pide en una
+# sola conversion al final.
+local pyout rc
+local -r OKLCH_FIT_MODULE="${${(%):-%x}:h}/lib/_kzpalette_oklch_fit.py"
+pyout="$(
+    python3 - "$base" "$pastel_property" "$light_min" "$light_max" "$steps" \
+        "$C_RED" "$C_YEL" "$C_RST" "$OKLCH_FIT_MODULE" << 'PY'
+import importlib.util
+import re
+import sys
 
-# pastel set no acepta varios valores por llamada, pero format hex acepta
-# varios colores: se genera cada nivel y se convierte todo en un proceso.
-for ((i = 1; i <= steps; i++)); do
-    col="$(pastel set "$pastel_property" "${levels[i]}" "$base")"
-    if [[ -z "$col" ]]; then
-        printf '%s>>FAIL pastel no genero color para %s (nivel %s).%s\n' \
-            "$C_RED" "$base" "${pcts[i]}" "$C_RST" >&2
-        return 1
-    fi
-    cols+=("$col")
-done
-hexes=("${(@f)$(pastel format hex "${cols[@]}")}")
-if ((${#hexes[@]} != steps)); then
-    printf '%s>>FAIL pastel no convirtio los %s colores a hex.%s\n' "$C_RED" "$steps" "$C_RST" >&2
+# El modulo compartido aporta run_pastel (y FitError) para no repetir el
+# manejo de subprocess; el ajuste OkLCh de ese modulo no se usa aqui.
+fit_module_path = sys.argv[-1]
+sys.dont_write_bytecode = True
+fit_spec = importlib.util.spec_from_file_location("kz_oklch_fit", fit_module_path)
+fit = importlib.util.module_from_spec(fit_spec)
+fit_spec.loader.exec_module(fit)
+
+base, property_name = sys.argv[1], sys.argv[2]
+LIGHTNESS_START = float(sys.argv[3])
+LIGHTNESS_END_TEXT = sys.argv[4]
+STEP_COUNT = int(sys.argv[5])
+red, yellow, rst = sys.argv[6], sys.argv[7], sys.argv[8]
+# Tolerancia de la ida y vuelta, en la unidad escrita (0-100). Por debajo de
+# 1 el hex de 8 bits ya no distingue; por encima de 1, pastel recorto.
+TOLERANCE = 1.0
+BISECTION_ITERATIONS = 11
+DOMAIN_END = 100.0
+
+# Propiedad -> (formato de pastel, patron de la medida, factor a valor de
+# pastel desde 0-100, factor de la medida a 0-100).
+PROPERTIES = {
+    "lightness": ("lab", r"Lab\(\s*([-\d.]+)", 1.0, 1.0),
+    "oklab-l": ("oklab", r"OkLab\(\s*([-\d.]+)", 0.01, 100.0),
+    "hsl-lightness": ("hsl", r"hsl\([^,]+,\s*[^,]+,\s*([-\d.]+)%", 0.01, 1.0),
+}
+if property_name not in PROPERTIES:
+    print(f"{red}>>FAIL propiedad desconocida: {property_name}.{rst}", file=sys.stderr)
+    raise SystemExit(2)
+format_name, measure_pattern, pastel_scale, measure_scale = PROPERTIES[property_name]
+measure_regex = re.compile(measure_pattern)
+
+def fail(message, return_code=1):
+    print(f"{red}>>FAIL {message}{rst}", file=sys.stderr)
+    raise SystemExit(return_code)
+
+def set_property(value):
+    # `pastel set` recorta al gamut; no falla, asi que el techo se detecta
+    # midiendo el resultado.
+    return fit.run_pastel("set", property_name, f"{value * pastel_scale:.6f}", base)
+
+def measured(value):
+    output = fit.run_pastel("format", format_name, set_property(value))
+    match = measure_regex.search(output)
+    return None if not match else float(match.group(1)) * measure_scale
+
+def representable(value):
+    got = measured(value)
+    return got is not None and abs(got - value) <= TOLERANCE
+
+def ceiling_of_representable():
+    """Mayor valor de la propiedad que pastel reproduce sin recortar."""
+    low, high = 0.0, DOMAIN_END
+    if representable(high):
+        return high
+    for _ in range(BISECTION_ITERATIONS):
+        middle = (low + high) / 2.0
+        if representable(middle):
+            low = middle
+        else:
+            high = middle
+    return low
+
+try:
+    ceiling = ceiling_of_representable()
+except fit.FitError as error:
+    fail(str(error))
+
+# Con min en el techo o por encima no hay rango representable: los pasos se
+# aplanarian o descenderian. Es uso invalido, no un recorte silencioso.
+if LIGHTNESS_START >= ceiling:
+    fail(f"min {LIGHTNESS_START:.1f} no deja rango en {property_name}; maximo "
+         f"valido {ceiling:.1f}; reduce min o usa otro color", return_code=2)
+if LIGHTNESS_END_TEXT:
+    LIGHTNESS_END = float(LIGHTNESS_END_TEXT)
+    if LIGHTNESS_END > ceiling:
+        print(f"{yellow}>>WARN max excede lo representable en {property_name}; "
+              f"techo {ceiling:.1f}; rampa hasta el techo.{rst}", file=sys.stderr)
+        LIGHTNESS_END = ceiling
+else:
+    # Sin max el final es el techo medido para ese color.
+    LIGHTNESS_END = ceiling
+
+step_values = [
+    LIGHTNESS_START + (LIGHTNESS_END - LIGHTNESS_START) * index / (STEP_COUNT - 1)
+    for index in range(STEP_COUNT)
+]
+
+try:
+    colors = [set_property(value) for value in step_values]
+    hexes = fit.run_pastel("format", "hex", *colors).split()
+except fit.FitError as error:
+    fail(str(error))
+if len(hexes) != STEP_COUNT:
+    fail(f"pastel no convirtio los {STEP_COUNT} colores a hex")
+
+for value, hex_color in zip(step_values, hexes):
+    print(f"{value:.1f} {hex_color}")
+PY
+)"
+rc=$?
+((rc != 0)) && return "$rc"
+local -a generated=("${(@f)pyout}")
+((${#generated[@]} == steps)) || {
+    printf '%s>>FAIL no se pudieron generar %s colores.%s\n' "$C_RED" "$steps" "$C_RST" >&2
     return 1
-fi
+}
+# python devuelve "valor hex": el valor ya esta recortado al techo.
+for ((i = 1; i <= steps; i++)); do
+    pcts+=("${generated[i]%% *}")
+    hexes+=("${generated[i]##* }")
+done
 
 # Nombres opcionales desde color.pizza (instancia local). La lista se acepta
 # solo completa: el helper degrada a lineas vacias y (@f) las colapsa, asi
