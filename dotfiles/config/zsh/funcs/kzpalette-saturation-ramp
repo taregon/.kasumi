@@ -245,7 +245,7 @@ local i sat_pct sat_unit hex_color oklch lch Lval Cval rest closest marker name_
 local -a labels hexs lchs color_names
 
 hexs=()
-# Un solo python: lee el base en OkLCh, mide el techo de croma que entra en
+# Un solo python: lee el base en OkLCh, estima el techo de croma que entra en
 # gamut a esa L/H, reparte los pasos entre min y ese techo (o entre min y el
 # max pedido, si no lo pasa) y convierte todo por lotes con pastel.
 local pyout rc
@@ -266,77 +266,85 @@ fit = importlib.util.module_from_spec(fit_spec)
 fit_spec.loader.exec_module(fit)
 
 # Factor de la unidad: 250 en la escala 0-100, 1 con --abs (el valor ya es
-# croma OkLCh). ACROM es el croma indistinguible de gris en esa misma unidad.
-SCALE = float(sys.argv[5])
-ACROM = float(sys.argv[6])
+# croma OkLCh). ACHROMATIC_CHROMA es el croma indistinguible de gris en esa
+# misma unidad.
+UNIT_SCALE = float(sys.argv[5])
+ACHROMATIC_CHROMA = float(sys.argv[6])
 base, red, rst, yellow = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 # min y max llegan en la unidad escrita; aqui pasan a croma OkLCh.
-LOW = float(sys.argv[7]) / SCALE
-MAX_TEXT = sys.argv[8]
-STEPS = int(sys.argv[9])
+CHROMA_START = float(sys.argv[7]) / UNIT_SCALE
+CHROMA_END_TEXT = sys.argv[8]
+STEP_COUNT = int(sys.argv[9])
 
-def fail(msg, rc=1):
-    print(f"{red}>>FAIL {msg}{rst}", file=sys.stderr)
-    raise SystemExit(rc)
+def fail(message, return_code=1):
+    print(f"{red}>>FAIL {message}{rst}", file=sys.stderr)
+    raise SystemExit(return_code)
 
 try:
-    base_l, base_c, base_h = fit.read_oklch(base)
+    base_lightness, base_chroma, base_hue = fit.read_oklch(base)
 except fit.FitError as error:
     fail(str(error), rc=2)
 
 # Formato unico de la croma en la unidad activa. Se trunca en vez de redondear:
 # un acarreo (0.09996 -> 0.1000) cambiaria el primer digito significativo.
 # Decimal evita que el float introduzca acarreos.
-def shown(value):
-    quantum = Decimal('0.0001') if SCALE == 1 else Decimal('0.1')
-    number = (Decimal(str(value)) * Decimal(str(SCALE))).quantize(
+def format_chroma(chroma):
+    quantum = Decimal('0.0001') if UNIT_SCALE == 1 else Decimal('0.1')
+    number = (Decimal(str(chroma)) * Decimal(str(UNIT_SCALE))).quantize(
         quantum, rounding=ROUND_DOWN)
-    return f"{number:.4f}" if SCALE == 1 else f"{number:.1f}"
+    return f"{number:.4f}" if UNIT_SCALE == 1 else f"{number:.1f}"
 
-# Techo: el mayor croma que entra en gamut a la L/H del base. La rampa nunca lo
-# pasa: por encima pastel recorta y los ultimos pasos repetirian el mismo hex.
+# Techo: la estimacion del mayor croma que entra en gamut a la L/H del base. La
+# rampa nunca lo pasa: por encima pastel recorta y los ultimos pasos repetirian
+# el mismo hex.
 try:
-    ceiling = fit.gamut_ceiling(base_l, base_h)
+    chroma_ceiling = fit.gamut_ceiling(base_lightness, base_hue)
 except fit.FitError as error:
     fail(str(error), rc=2)
-if ceiling <= 0:
+if chroma_ceiling <= 0:
     fail(f"{base} no admite croma OkLCh a esa L/H; usa un base con croma", rc=2)
 
-if MAX_TEXT:
-    high = float(MAX_TEXT) / SCALE
-    if high > ceiling:
+if CHROMA_END_TEXT:
+    chroma_end = float(CHROMA_END_TEXT) / UNIT_SCALE
+    if chroma_end > chroma_ceiling:
         print(f"{yellow}>>WARN max excede el gamut en OkLCh; techo "
-              f"{shown(ceiling)}; rampa hasta el techo.{rst}", file=sys.stderr)
-        high = ceiling
+              f"{format_chroma(chroma_ceiling)}; rampa hasta el techo.{rst}",
+              file=sys.stderr)
+        chroma_end = chroma_ceiling
 else:
     # Sin max el final es el techo. Un base acromatico no tiene matiz y su
     # techo seria otra familia de colores: ahi el max es obligatorio.
-    if base_c * SCALE <= ACROM:
+    if base_chroma * UNIT_SCALE <= ACHROMATIC_CHROMA:
         fail(f"el base es acromatico en OkLCh; pasa max explicito "
              f"(base {base}, croma 0)", rc=2)
-    high = ceiling
+    chroma_end = chroma_ceiling
 
 # Con min en el techo o por encima no hay rango representable: los pasos se
 # aplanarian o descendarian. Es uso invalido, no un recorte silencioso.
-if LOW >= high:
-    fail(f"min {shown(LOW)} no deja rango dentro del gamut en OkLCh; "
-         f"maximo valido {shown(high)}; reduce min o usa otro base", rc=2)
+if CHROMA_START >= chroma_end:
+    fail(f"min {format_chroma(CHROMA_START)} no deja rango dentro del gamut en "
+         f"OkLCh; maximo valido {format_chroma(chroma_end)}; reduce min o usa "
+         f"otro base", rc=2)
 
-applied = [LOW + (high - LOW) * index / (STEPS - 1) for index in range(STEPS)]
+step_chromas = [
+    CHROMA_START + (chroma_end - CHROMA_START) * index / (STEP_COUNT - 1)
+    for index in range(STEP_COUNT)
+]
 
 # L y H del base constantes: solo se mueve el croma.
 try:
     hexes = fit.run_pastel(
         "format", "hex",
-        *[f"oklch({base_l:.6f} {value:.6f} {base_h:.6f})" for value in applied],
+        *[f"oklch({base_lightness:.6f} {chroma:.6f} {base_hue:.6f})"
+          for chroma in step_chromas],
     ).split()
 except fit.FitError as error:
     fail(str(error))
-if len(hexes) != len(applied):
-    fail(f"pastel no convirtio los {len(applied)} colores a hex")
+if len(hexes) != len(step_chromas):
+    fail(f"pastel no convirtio los {len(step_chromas)} colores a hex")
 
-for value, hex_color in zip(applied, hexes):
-    print(f"{shown(value)} {hex_color}")
+for chroma, hex_color in zip(step_chromas, hexes):
+    print(f"{format_chroma(chroma)} {hex_color}")
 PY
 )"
 rc=$?
