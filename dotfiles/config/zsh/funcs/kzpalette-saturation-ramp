@@ -416,7 +416,7 @@ for ((i = 1; i <= steps; i++)); do
             sat_pct=$(printf '%7s' "${labels[i]}")
             sat_unit=''
         else
-            sat_pct=$(printf '%4s' "${labels[i]}")
+            sat_pct=$(printf '%5s' "${labels[i]}")
             sat_unit='%'
         fi
         marker=''

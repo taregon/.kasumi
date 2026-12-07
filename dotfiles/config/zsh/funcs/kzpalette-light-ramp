@@ -380,7 +380,7 @@ fi
 for ((i = 1; i <= steps; i++)); do
     hex_color="${hexes[i]}"
     if [[ "$lview" == 'block' ]]; then
-        light_pct=$(printf '%4.1f' "${pcts[i]}")
+        light_pct=$(printf '%5.1f' "${pcts[i]}")
         marker=''
         ((i == closest)) && marker=' [*]'
 

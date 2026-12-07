@@ -305,7 +305,7 @@ fi
 for ((i = 1; i <= steps; i++)); do
     hex_color="${hexs[i]}"
     if [[ "$lview" == 'block' ]]; then
-        sat_pct=$(printf '%4.1f' "${pcts[i]}")
+        sat_pct=$(printf '%5.1f' "${pcts[i]}")
         sat_unit='%'
         marker=''
         ((i == closest)) && marker=' [*]'
