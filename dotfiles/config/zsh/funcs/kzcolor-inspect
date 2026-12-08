@@ -80,7 +80,7 @@ local -r USAGE='kzcolor-inspect <color...> [--json | --names] [--vdc-preset N]'
 
 # Presets 1–5 seleccionan 1, 2, 4, 8 o 16 filas; el defecto es el preset 3.
 local -ar VDC_PRESET_COUNTS=(1 2 4 8 16)
-local -r VDC_PRESET_MIN=1 VDC_PRESET_MAX=5 VDC_PRESET_DEFAULT=3
+local -r VDC_PRESET_MIN=1 VDC_PRESET_MAX=5 VDC_PRESET_DEFAULT=2
 
 # Servicio de color.pizza.
 local -r SERVICE_URL='http://127.0.0.1:8080/v1/'
