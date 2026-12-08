@@ -329,7 +329,8 @@ if [[ -n "$vdc_angles" ]]; then
         return 2
     fi
     local -a angle_fields=() seen_labels=()
-    local angle_field angle_label
+    local angle_field angle_label seen_label
+    local -i duplicate_angle
     local -F 6 angle_value
     angle_fields=(${=vdc_angles//,/ })
     if ((${#angle_fields[@]} == 0 || ${#angle_fields[@]} > VDC_ANGLES_MAX)); then
@@ -355,7 +356,14 @@ if [[ -n "$vdc_angles" ]]; then
             return 2
         fi
         printf -v angle_label '%g' "$angle_value"
-        if [[ " ${seen_labels[*]} " == *" ${angle_label} "* ]]; then
+        duplicate_angle=0
+        for seen_label in "${seen_labels[@]}"; do
+            if [[ "$seen_label" == "$angle_label" ]]; then
+                duplicate_angle=1
+                break
+            fi
+        done
+        if ((duplicate_angle)); then
             printf '%s>>FAIL angulo repetido en --vdc-angles: %s.%s\n' \
                 "$C_RED" "$angle_label" "$C_RST" >&2
             return 2
