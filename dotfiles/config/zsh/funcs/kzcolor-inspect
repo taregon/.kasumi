@@ -4,17 +4,19 @@
 # consumo agentico.
 #
 # Uso: kzcolor-inspect <color...> [--json | --names] [--vdc-preset N]
-#                     [--vdc-angles LISTA]
+#                     [--hue-rotations LISTA]
 #   <color...>    Hex, nombre o cualquier formato que acepte pastel
 #   --json        JSON compacto de un color
 #   --names       Un nombre por color, en orden; vacio si falta el servicio.
 #                 Acepta varios colores o stdin.
 #   --vdc-preset N Cantidad de filas VDC: preset 1–5 genera 1, 2, 4, 8 o 16.
-#                  Defecto 3 (4 filas). Solo cambia la vista humana.
-#   --vdc-angles L Angulos propios en grados, separados por comas o espacios,
-#                  en lugar del preset: 1–16 filas, sin 0 y sin repetidos (el 0
-#                  repetiria el color pedido). Se normalizan a [0,360), asi que
-#                  -120 es 240. No se combina con --vdc-preset.
+#                  Defecto 2 (2 filas). Solo cambia la vista humana.
+#   --hue-rotations L Rotaciones de tono propias, en grados y relativas al
+#                  color pedido; separadas por comas o espacios, en lugar del
+#                  preset: 1–16 filas, sin 0 y sin repetidas (el 0 repetiria el
+#                  color pedido). Se normalizan a [0,360), asi que -120 es 240.
+#                  No se combina con --vdc-preset. El nombre no dice VDC porque
+#                  con rotaciones elegidas a mano las filas ya no lo son.
 #
 # Requiere: pastel. La vista humana necesita python3 y los modulos
 # lib/_kzcolor-swatch y lib/_kzpalette_oklch_fit.py.
@@ -60,11 +62,12 @@
 # usa `pastel rotate`: gira en HSL, donde un giro no mide la misma distancia
 # percibida en todos los tonos.
 #
-# --vdc-angles sustituye la lista calculada por angulos propios: conserva la
-# misma tuberia por fila (H rotado, L acotada, C ajustada, etiqueta = angulo
-# aplicado) pero NO el reparto de Van der Corput. La equidistancia y el orden
-# low-discrepancy son propiedades de la secuencia en base 2 sobre un bloque
-# [N, 2N); con angulos elegidos a mano el reparto lo decide quien los elige.
+# --hue-rotations sustituye la lista calculada por rotaciones propias: conserva
+# la misma tuberia por fila (H rotado, L acotada, C ajustada, etiqueta =
+# rotacion aplicada) pero NO el reparto de Van der Corput. La equidistancia y el
+# orden low-discrepancy son propiedades de la secuencia en base 2 sobre un
+# bloque [N, 2N); con rotaciones elegidas a mano el reparto lo decide quien las
+# elige, y por eso el flag no lleva VDC en el nombre.
 #
 # Brillo: HSP BRIGHT. es la etiqueta de luminancePizza, el brillo percibido de
 # color.pizza en escala 0-255: aplica la formula HSP con los canales ya
@@ -87,15 +90,15 @@ emulate -L zsh
 setopt localoptions noksharrays
 
 # ──「 CONSTANTES 」──────────────────────────────────────────
-local -r USAGE='kzcolor-inspect <color...> [--json | --names] [--vdc-preset N] [--vdc-angles LISTA]'
+local -r USAGE='kzcolor-inspect <color...> [--json | --names] [--vdc-preset N] [--hue-rotations LISTA]'
 
 # Presets 1–5 seleccionan 1, 2, 4, 8 o 16 filas; el defecto es el preset 3.
 local -ar VDC_PRESET_COUNTS=(1 2 4 8 16)
 local -r VDC_PRESET_MIN=1 VDC_PRESET_MAX=5 VDC_PRESET_DEFAULT=2
-# Tope de filas con --vdc-angles: el del preset mayor, para que la caja no
+# Tope de filas con --hue-rotations: el del preset mayor, para que la caja no
 # crezca sin control y siga leyendose de un vistazo.
-local -r VDC_ANGLES_MAX=16
-local -r VDC_ANGLE_RE='^[+-]?[0-9]+(\.[0-9]+)?$'
+local -r HUE_ROTATIONS_MAX=16
+local -r HUE_ROTATION_RE='^[+-]?[0-9]+(\.[0-9]+)?$'
 
 # Servicio de color.pizza.
 local -r SERVICE_URL='http://127.0.0.1:8080/v1/'
@@ -175,12 +178,13 @@ help_lines=(
     '      <color...>      Hex, nombre o formato pastel; uno o varios con --names'
     '      --json          JSON compacto para consumo agentico'
     '      --names         Un nombre por color, en orden; vacio sin servicio.'
-    '      --vdc-preset N  Preset de filas VDC (defecto 3): 1→1, 2→2, 3→4,'
+    '      --vdc-preset N  Preset de filas VDC (defecto 2): 1→1, 2→2, 3→4,'
     '                      4→8, 5→16.'
-    '      --vdc-angles L  Angulos propios en grados (comas o espacios) en lugar'
-    '                      del preset: 1-16 filas, sin 0 y sin repetidos. Se'
-    '                      normalizan a [0,360); -120 es 240. No se combina con'
-    '                      --vdc-preset.'
+    '      --hue-rotations L'
+    '                      Rotaciones de tono propias, en grados relativos al'
+    '                      color pedido (comas o espacios), en lugar del preset:'
+    '                      1-16 filas, sin 0 y sin repetidas. Se normalizan a'
+    '                      [0,360); -120 es 240. No se combina con --vdc-preset.'
     '  :: Salida'
     '      Humana: caja con color (hex, nombre CSS mas cercano y coordenadas),'
     '      armonia Van der Corput, datos de color.pizza y contraste WCAG.'
@@ -200,8 +204,9 @@ help_lines=(
     '      que el croma no se hunda y la variante no salga casi blanca.'
     '      --vdc-preset acepta solo valores de 1 a 5; se valida tambien con'
     '      --json y --names, aunque esas salidas no lleven filas VDC.'
-    '      Con --vdc-angles las filas ya no son Van der Corput: se conserva la'
-    '      tuberia (H rotado, L acotada, C ajustada) pero el reparto lo eliges tu.'
+    '      Con --hue-rotations las filas ya no son Van der Corput: se conserva'
+    '      la tuberia (H rotado, L acotada, C ajustada) pero el reparto lo'
+    '      eliges tu, y por eso el flag no lleva VDC en el nombre.'
     '      HSP BRIGHT. es brillo percibido del hex asignado; no es luminancia WCAG.'
     '      --names emite solo nombres; conserva una linea por color.'
 )
@@ -211,7 +216,7 @@ help_lines=(
 # flags y todo lo posterior se toma como color.
 local opt_json=0 opt_names=0 opt_help=0
 local vdc_preset=$VDC_PRESET_DEFAULT
-local vdc_preset_given=0 vdc_angles=''
+local vdc_preset_given=0 rotations_argument=''
 local -a operands=()
 while (($# > 0)); do
     case "$1" in
@@ -248,28 +253,28 @@ while (($# > 0)); do
                 vdc_preset_given=1
             fi
             ;;
-        --vdc-angles | --vdc-angles=*)
+        --hue-rotations | --hue-rotations=*)
             # Misma forma que --vdc-preset: valor en el argumento siguiente o
             # tras el '=', y el shift extra para que no quede como operando.
-            if [[ "$1" == --vdc-angles ]]; then
+            if [[ "$1" == --hue-rotations ]]; then
                 if (($# < 2)); then
-                    printf '%s>>FAIL --vdc-angles necesita una lista de angulos.%s\n' \
+                    printf '%s>>FAIL --hue-rotations necesita una lista de rotaciones.%s\n' \
                         "$C_RED" "$C_RST" >&2
                     printf '   Uso: %s.\n' "$USAGE" >&2
                     return 2
                 fi
-                vdc_angles="$2"
-                if [[ -z "$vdc_angles" ]]; then
-                    printf '%s>>FAIL --vdc-angles necesita una lista de angulos.%s\n' \
+                rotations_argument="$2"
+                if [[ -z "$rotations_argument" ]]; then
+                    printf '%s>>FAIL --hue-rotations necesita una lista de rotaciones.%s\n' \
                         "$C_RED" "$C_RST" >&2
                     printf '   Uso: %s.\n' "$USAGE" >&2
                     return 2
                 fi
                 shift
             else
-                vdc_angles="${1#*=}"
-                if [[ -z "$vdc_angles" ]]; then
-                    printf '%s>>FAIL --vdc-angles necesita una lista de angulos.%s\n' \
+                rotations_argument="${1#*=}"
+                if [[ -z "$rotations_argument" ]]; then
+                    printf '%s>>FAIL --hue-rotations necesita una lista de rotaciones.%s\n' \
                         "$C_RED" "$C_RST" >&2
                     printf '   Uso: %s.\n' "$USAGE" >&2
                     return 2
@@ -315,66 +320,69 @@ if [[ "$vdc_preset" != <-> ]] \
     printf '   Uso: %s.\n' "$USAGE" >&2
     return 2
 fi
-# ──「 VALIDACION ANGULOS 」──────────────────────────────────
-# --vdc-angles es entrada del usuario: se normaliza y se valida aqui, antes de
-# gastar una conversion. Se aceptan comas o espacios como separador.
-local -a vdc_angle_list=()
-if [[ -n "$vdc_angles" ]]; then
+# ──「 VALIDACION ROTACIONES 」───────────────────────────────
+# --hue-rotations es entrada del usuario: se normaliza y se valida aqui, antes
+# de gastar una conversion. Se aceptan comas o espacios como separador.
+local -a rotations_degrees=()
+if [[ -n "$rotations_argument" ]]; then
     # Los dos flags definen la misma lista de filas: resolverlo por precedencia
     # escondería cual se aplico.
     if ((vdc_preset_given)); then
-        printf '%s>>FAIL --vdc-preset y --vdc-angles no se combinan.%s\n' \
+        printf '%s>>FAIL --vdc-preset y --hue-rotations no se combinan.%s\n' \
             "$C_RED" "$C_RST" >&2
         printf '   Uso: %s.\n' "$USAGE" >&2
         return 2
     fi
-    local -a angle_fields=() seen_labels=()
-    local angle_field angle_label seen_label
-    local -i duplicate_angle
-    local -F 6 angle_value
-    angle_fields=(${=vdc_angles//,/ })
-    if ((${#angle_fields[@]} == 0 || ${#angle_fields[@]} > VDC_ANGLES_MAX)); then
-        printf '%s>>FAIL --vdc-angles admite de 1 a %d angulos: %s.%s\n' \
-            "$C_RED" "$VDC_ANGLES_MAX" "${#angle_fields[@]}" "$C_RST" >&2
+    # Nombres por rol y no por parecido: el texto crudo, los tokens ya
+    # separados, el grado normalizado y los grados aceptados. Evita pares que
+    # solo se distingan por la 's' final en el mismo bloque.
+    local -a raw_tokens=() seen_degrees=()
+    local token degrees_text previous_degree
+    local -i is_duplicate
+    local -F 6 degrees
+    raw_tokens=(${=rotations_argument//,/ })
+    if ((${#raw_tokens[@]} == 0 || ${#raw_tokens[@]} > HUE_ROTATIONS_MAX)); then
+        printf '%s>>FAIL --hue-rotations admite de 1 a %d rotaciones: %s.%s\n' \
+            "$C_RED" "$HUE_ROTATIONS_MAX" "${#raw_tokens[@]}" "$C_RST" >&2
         return 2
     fi
-    for angle_field in "${angle_fields[@]}"; do
-        if [[ ! "$angle_field" =~ $VDC_ANGLE_RE ]]; then
-            printf '%s>>FAIL angulo invalido en --vdc-angles: %s.%s\n' \
-                "$C_RED" "$angle_field" "$C_RST" >&2
+    for token in "${raw_tokens[@]}"; do
+        if [[ ! "$token" =~ $HUE_ROTATION_RE ]]; then
+            printf '%s>>FAIL rotacion invalida en --hue-rotations: %s.%s\n' \
+                "$C_RED" "$token" "$C_RST" >&2
             printf '   Admite grados con decimales (punto, no coma); separa con\n' >&2
             printf '   comas o espacios.\n' >&2
             return 2
         fi
         # Normaliza a [0,360): -120 y 240 son la misma rotacion y deben contar
         # como repetidas, no como dos filas distintas.
-        angle_value=$angle_field
-        angle_value=$(((angle_value % 360 + 360) % 360))
-        if ((angle_value == 0)); then
-            printf '%s>>FAIL --vdc-angles no admite el angulo 0: repetiria el color pedido.%s\n' \
+        degrees=$token
+        degrees=$(((degrees % 360 + 360) % 360))
+        if ((degrees == 0)); then
+            printf '%s>>FAIL --hue-rotations no admite la rotacion 0: repetiria el color pedido.%s\n' \
                 "$C_RED" "$C_RST" >&2
             return 2
         fi
-        printf -v angle_label '%g' "$angle_value"
-        duplicate_angle=0
-        for seen_label in "${seen_labels[@]}"; do
-            if [[ "$seen_label" == "$angle_label" ]]; then
-                duplicate_angle=1
+        printf -v degrees_text '%g' "$degrees"
+        is_duplicate=0
+        for previous_degree in "${seen_degrees[@]}"; do
+            if [[ "$previous_degree" == "$degrees_text" ]]; then
+                is_duplicate=1
                 break
             fi
         done
-        if ((duplicate_angle)); then
-            printf '%s>>FAIL angulo repetido en --vdc-angles: %s.%s\n' \
-                "$C_RED" "$angle_label" "$C_RST" >&2
+        if ((is_duplicate)); then
+            printf '%s>>FAIL rotacion repetida en --hue-rotations: %s.%s\n' \
+                "$C_RED" "$degrees_text" "$C_RST" >&2
             return 2
         fi
-        seen_labels+=("$angle_label")
-        vdc_angle_list+=("$angle_label")
+        seen_degrees+=("$degrees_text")
+        rotations_degrees+=("$degrees_text")
     done
 fi
 
-# Fuente de la cantidad de filas: angulos propios si los hay, si no el preset.
-local -i vdc_count=${#vdc_angle_list[@]}
+# Fuente de la cantidad de filas: rotaciones propias si las hay, si no el preset.
+local -i vdc_count=${#rotations_degrees[@]}
 ((vdc_count)) || vdc_count="${VDC_PRESET_COUNTS[vdc_preset]}"
 local -r VDC_COUNT=$vdc_count
 
@@ -651,15 +659,18 @@ autoload -Uz "$SWATCH_HELPER_FILE"
 local -a vdc_rotations=() vdc_colors=()
 local vdc_output
 vdc_output="$(python3 - "$color_hex" "$OKLCH_FIT_MODULE" "$VDC_COUNT" \
-    "${(j:,:)vdc_angle_list}" << 'PY'
+    "${(j:,:)rotations_degrees}" << 'PY'
 import importlib.util
 import sys
 
-color, module_path, raw_count, raw_angles = sys.argv[1:5]
+color, module_path, raw_count, rotations_argument = sys.argv[1:5]
 count = int(raw_count)
-# Lista vacia = preset Van der Corput; con angulos propios el reparto lo eligio
-# el usuario y solo se aplica la misma tuberia por fila.
-angles = [float(value) for value in raw_angles.split(",")] if raw_angles else []
+# Lista vacia = preset Van der Corput; con rotaciones propias el reparto lo
+# eligio el usuario y solo se aplica la misma tuberia por fila.
+requested_rotations = (
+    [float(value) for value in rotations_argument.split(",")]
+    if rotations_argument else []
+)
 
 sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location("kz_oklch_fit", module_path)
@@ -696,10 +707,10 @@ try:
     target_lightness = lightness
     if chroma > NEUTRAL_CHROMA:
         target_lightness = min(VDC_L_MAX, max(VDC_L_MIN, lightness))
-    rotations = angles or [
+    applied_rotations = requested_rotations or [
         360.0 * radical_inverse(index) for index in range(count, 2 * count)
     ]
-    for rotation in rotations:
+    for rotation in applied_rotations:
         # fit_chroma, no pastel directo: pastel no falla, recorta, y al
         # recortar el hex pierde el tono pedido sin avisar. El modulo baja el
         # croma lo justo para que el ida y vuelta conserve L, C y H.
