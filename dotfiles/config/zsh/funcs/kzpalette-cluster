@@ -1,33 +1,108 @@
 # vim: filetype=zsh
 # Genera un racimo de colores indistinguibles del ancla: los que caen bajo
-# el umbral dEOKr2 respecto del color de origen.
+# el threshold dEOKr2 respecto del color de origen.
 #
 # Muestrea una rejilla determinista en Oklch alrededor del ancla (sin azar:
-# misma entrada, misma salida) y conserva los candidatos bajo el umbral. La
+# misma entrada, misma salida) y conserva los candidatos bajo el threshold. La
 # conversion sRGB <-> Oklch/OkLab la hace `pastel` (extra/pastel). El dE se
 # calcula en Oklab con a/b escalados x2 y toe (dEOKr2, CSS Color 4
 # seccion 20.5). El candidato Oklch solo prefiltra; el dE emitido se
 # recalcula sobre el hex final, porque la cuantizacion a 8 bits y el recorte
 # de gamut pueden moverlo.
-# La metrica y el umbral siguen el catalogo dE (fx-deltae): dEOKr2 con JND
+# La metrica y el threshold siguen el catalogo dE (fx-deltae): dEOKr2 con JND
 # 0.02 en escala Oklab (CSS Color 4, gamut mapping), conservador en croma.
 #
-# Uso: kzpalette-cluster <color> [count] [threshold] [view]
-#   count      Cuantos emitir, o all (defecto: 8)
+# Uso: kzpalette-cluster <color> [count] [threshold] [view] [--all]
+#   count      Cuantos emitir (defecto: 8)
 #   threshold  dEOKr2 maximo (defecto: 0.02, JND de trabajo)
 #   view       block|data (defecto: block en terminal, data en pipe)
+#   --all      Emitir todos los que caigan bajo threshold, sin recortar a count
+#
+# Los posicionales se reconocen por tipo, no por orden: un block|data es la
+# vista, un entero es count, un decimal es threshold y el resto es el color.
+# Asi <color> --all data o <color> 0.01 data valen sin rellenar huecos.
 
 setopt localoptions noksharrays
 
-local color="${1:-}"
-local count="${2:-8}"
-local threshold="${3:-0.02}"
-local view="${4:-}"
+# Colores ANSI antes del parseo: un flag invalido tambien avisa con color.
 if [[ -t 1 ]]; then
     local -r C_BLU=$'\033[0;34m' C_YEL=$'\033[0;33m' C_RED=$'\033[0;31m' C_RST=$'\033[0m'
 else
     local -r C_BLU='' C_YEL='' C_RED='' C_RST=''
 fi
+
+# ──「 ARGUMENTOS 」────────────────────────────────────────
+# Una pasada: flags a un lado y el resto como operandos, que se clasifican
+# despues por tipo (vista, count, threshold o color).
+local -r USAGE='kzpalette-cluster <color> [count] [threshold] [view] [--all]'
+local color='' count='' threshold='' view=''
+local -i flag_all=0 flag_help=0
+local -a _pos=()
+local _arg _token
+for _arg in "$@"; do
+    case "$_arg" in
+        -h | --help)
+            flag_help=1
+            ;;
+        --all)
+            flag_all=1
+            ;;
+        -*)
+            printf '%s>>FAIL Opcion desconocida: %s.%s\n' "$C_RED" "$_arg" "$C_RST" >&2
+            printf '   Uso: %s.\n' "$USAGE" >&2
+            return 2
+            ;;
+        *)
+            _pos+=("$_arg")
+            ;;
+    esac
+done
+
+local int_re='^[0-9]+$'
+local num_re='^[0-9]+(\.[0-9]+)?$'
+local zero_re='^0+(\.0+)?$'
+
+# Clasificacion por tipo: view (block o data), count (entero), threshold
+# (decimal) y color (lo demas). Permite dar la vista sin rellenar los huecos
+# anteriores; `all` deja de ser un valor y avisa de que ahora es --all.
+for _token in "${_pos[@]}"; do
+    if [[ "${_token:l}" == 'block' || "${_token:l}" == 'data' ]]; then
+        if [[ -n "$view" ]]; then
+            printf '%s>>FAIL view repetido: %s.%s\n' "$C_RED" "$_token" "$C_RST" >&2
+            return 2
+        fi
+        view="$_token"
+    elif [[ "${_token:l}" == 'all' ]]; then
+        printf '%s>>FAIL all ya no es un valor: usa --all.%s\n' "$C_RED" "$C_RST" >&2
+        printf '   Uso: %s.\n' "$USAGE" >&2
+        return 2
+    elif [[ "$_token" =~ $int_re ]]; then
+        if [[ -z "$count" ]]; then
+            count="$_token"
+        elif [[ -z "$threshold" ]]; then
+            threshold="$_token"
+        else
+            printf '%s>>FAIL count y threshold ya estan dados: %s.%s\n' \
+                "$C_RED" "$_token" "$C_RST" >&2
+            printf '   Uso: %s.\n' "$USAGE" >&2
+            return 2
+        fi
+    elif [[ "$_token" =~ $num_re ]]; then
+        if [[ -n "$threshold" ]]; then
+            printf '%s>>FAIL threshold repetido: %s.%s\n' "$C_RED" "$_token" "$C_RST" >&2
+            return 2
+        fi
+        threshold="$_token"
+    else
+        if [[ -n "$color" ]]; then
+            printf '%s>>FAIL argumento de mas: %s.%s\n' "$C_RED" "$_token" "$C_RST" >&2
+            printf '   Ya hay color; la vista es block o data.\n' >&2
+            printf '   Uso: %s.\n' "$USAGE" >&2
+            return 2
+        fi
+        color="$_token"
+    fi
+done
 
 # ──「 VALIDACION 」──────────────────────────────────────────
 # Normaliza la vista (block en terminal, data en pipe) y valida argumentos y
@@ -42,29 +117,30 @@ if [[ -z "$lview" ]]; then
     fi
 fi
 
-local int_re='^[0-9]+$'
-local num_re='^[0-9]+(\.[0-9]+)?$'
-local zero_re='^0+(\.0+)?$'
-
 # ──「 AYUDA 」───────────────────────────────────────────────
-if [[ "$color" == "-h" || "$color" == "--help" ]]; then
-    printf '%s>>HELP Uso: kzpalette-cluster <color> [count|all] [threshold] [view]%s\n' "$C_BLU" "$C_RST"
+if ((flag_help)); then
+    printf '%s>>HELP Uso: %s%s\n' "$C_BLU" "$USAGE" "$C_RST"
     printf '  :: Que hace\n'
     printf '      Encuentra colores casi indistinguibles del tuyo.\n'
     printf '  :: Argumentos\n'
-    printf '      <color>     Color base, ej: #80c8a1\n'
-    printf '      [count]     Cuantos emitir, o all (defecto: 8)\n'
-    printf '      [threshold] dEOKr2 maximo (defecto: 0.02 = JND)\n'
-    printf '      [view]      block|data (defecto: block en terminal, data en pipe)\n'
+    printf '      <color>      Color base, ej: #80c8a1\n'
+    printf '      [count]      Cuantos emitir (defecto: 8)\n'
+    printf '      [threshold]  dEOKr2 maximo (defecto: 0.02 = JND)\n'
+    printf '      [view]       block|data (defecto: block en terminal, data en pipe)\n'
+    printf '      --all        Emitir todos los que caigan bajo threshold, sin\n'
+    printf '                   recortar a count\n'
     printf '  :: Vistas\n'
-    printf '      block      Hex y dEOKr2 de cada color\n'
-    printf '      data       Tabla parseable: hex dEOKr2\n'
-    printf '                 Cabecera: >>INFO Columnas y >>INFO Umbral.\n'
+    printf '      block        Hex y dEOKr2 de cada color\n'
+    printf '      data         Tabla parseable: hex dEOKr2\n'
+    printf '                   Cabecera: >>INFO Columnas y >>INFO Threshold.\n'
     printf '  :: Notas\n'
-    printf '      Conserva dEOKr2 < threshold, de menor a mayor; si sobran\n'
-    printf '      candidatos emite los mas cercanos (sube count para el efecto).\n'
+    printf '      Conserva dEOKr2 < threshold, de menor a mayor; sin --all y con\n'
+    printf '      mas candidatos que count, emite los mas cercanos.\n'
+    printf '      Los posicionales se reconocen por tipo, no por orden: block|data\n'
+    printf '      es la vista, un entero es count y un decimal es threshold, asi\n'
+    printf '      que <color> --all data o <color> 0.01 data valen sin huecos.\n'
     printf '      El dEOKr2 se mide sobre el hex emitido: el prefiltro Oklch y la\n'
-    printf '      cuantizacion a 8 bits pueden sacar algun candidato del umbral.\n'
+    printf '      cuantizacion a 8 bits pueden sacar algun candidato de threshold.\n'
     printf '      threshold util hasta ~0.011; por encima incluye el vecindario.\n'
     printf '      Rampas: kzpalette-light-ramp, kzpalette-saturation-ramp,\n'
     printf '      kzpalette-hsl-ramp; escala Oklch: kzpalette-oklch-scale.\n'
@@ -73,42 +149,26 @@ fi
 
 if [[ -z "$color" ]]; then
     printf '%s>>FAIL Falta el color de origen.%s\n' "$C_RED" "$C_RST" >&2
-    printf '   Uso: kzpalette-cluster <color> [count] [threshold] [view].\n' >&2
+    printf '   Uso: %s.\n' "$USAGE" >&2
     return 2
 fi
 
-case "$lview" in
-    block | data)
-        ;;
-    *)
-        printf '%s>>FAIL view invalido: %s.%s\n' "$C_RED" "$view" "$C_RST" >&2
-        printf '   Usa block (bloques con color) o data (tabla); -h para el uso.\n' >&2
-        return 2
-        ;;
-esac
+# Defaults despues del parseo: los operandos dados ya ganaron su lugar.
+[[ -n "$count" ]] || count=8
+[[ -n "$threshold" ]] || threshold=0.02
 
-if [[ "${count:l}" == "all" ]]; then
-    :
-else
-    if [[ ! "$count" =~ $int_re ]]; then
-        printf '%s>>FAIL count debe ser un entero mayor o igual a 1 o all.%s\n' "$C_RED" "$C_RST" >&2
-        printf '   Recibido: cantidad=%s.\n' "$count" >&2
-        return 2
-    fi
-
-    # 10# fuerza base 10, porque un conteo con cero inicial (08) seria octal en
-    # aritmetica zsh y rompe la comparacion.
-    if ((10#$count < 1)); then
-        printf '%s>>FAIL count debe ser mayor o igual a 1.%s\n' "$C_RED" "$C_RST" >&2
-        printf '   Recibido: cantidad=%s.\n' "$count" >&2
-        return 2
-    fi
-    count=$((10#$count))
+# 10# fuerza base 10, porque un count con cero inicial (08) seria octal en
+# aritmetica zsh y rompe la comparacion.
+if ((10#$count < 1)); then
+    printf '%s>>FAIL count debe ser un entero mayor o igual a 1.%s\n' "$C_RED" "$C_RST" >&2
+    printf '   Recibido: count=%s.\n' "$count" >&2
+    return 2
 fi
+count=$((10#$count))
 
-if [[ ! "$threshold" =~ $num_re || "$threshold" =~ $zero_re ]]; then
+if [[ "$threshold" =~ $zero_re ]]; then
     printf '%s>>FAIL threshold debe ser un numero mayor que 0.%s\n' "$C_RED" "$C_RST" >&2
-    printf '   Recibido: umbral=%s.\n' "$threshold" >&2
+    printf '   Recibido: threshold=%s.\n' "$threshold" >&2
     return 2
 fi
 
@@ -138,11 +198,11 @@ fi
 
 # ──「 GENERACION 」──────────────────────────────────────────
 # Un solo proceso python muestrea la rejilla, calcula dEOKr2 y emite una
-# linea HEX dE por candidato, ordenada de menor a mayor distancia. La causa
-# de un fallo interno la imprime el propio python en stderr.
+# linea HEX dEOKr2 por candidato, ordenada de menor a mayor distancia. La
+# causa de un fallo interno la imprime el propio python en stderr.
 local raw rc
 raw="$(
-    python3 - "$color" "$count" "$threshold" << 'PY'
+    python3 - "$color" "$count" "$threshold" "$flag_all" << 'PY'
 import math
 import re
 import subprocess
@@ -197,13 +257,11 @@ def to_lab(l, c, h):
     return toe(l), 2 * c * math.cos(rad), 2 * c * math.sin(rad)
 
 # ──「 MUESTREO 」────────────────────────────────────────────
-color, count_raw, threshold_raw = sys.argv[1], sys.argv[2], sys.argv[3]
-if count_raw.lower() == "all":
-    count = None
-else:
-    count = int(count_raw)
-    if count < 1:
-        raise SystemExit("count debe ser mayor o igual a 1 o all")
+color, count_raw, threshold_raw, all_raw = sys.argv[1:5]
+# --all viaja como "1": sin tope se emite todo lo que caiga bajo threshold.
+count = None if all_raw == "1" else int(count_raw)
+if count is not None and count < 1:
+    raise SystemExit("count debe ser mayor o igual a 1")
 threshold = float(threshold_raw)
 
 anchor_hex = run_pastel("format", "hex", color)
@@ -220,7 +278,7 @@ anchor = (toe(al), 2 * aa, 2 * ab)
 
 # Conserva el hex unico; el dE del candidato solo prefiltra. Descarta el
 # centro y el propio ancla. El prefiltro evita convertir candidatos lejanos;
-# el umbral definitivo se aplica al dE medido del hex.
+# el threshold definitivo se aplica al dE medido del hex.
 found = {}
 for dl in GRID_L:
     for dc in GRID_C:
@@ -268,43 +326,43 @@ if ((rc != 0)); then
 fi
 
 if [[ -z "$raw" ]]; then
-    printf '%s>>FAIL sin colores bajo el umbral %s.%s\n' "$C_RED" "$threshold" "$C_RST" >&2
-    printf '   Amplia el umbral o revisa el color ancla.\n' >&2
+    printf '%s>>FAIL sin colores bajo threshold %s.%s\n' "$C_RED" "$threshold" "$C_RST" >&2
+    printf '   Sube threshold o revisa el color ancla.\n' >&2
     return 1
 fi
 
 # ──「 VISTAS 」─────────────────────────────────────────────
 # pastel paint -n no emite salto; cada fila cierra con un unico printf.
 local -r ICON=$'\uf4ee'
-local line hex dE total
+local line hex de_okr2 total
 local -a lines=("${(@f)raw}")
 total=${#lines[@]}
-if [[ "$count" != "all" && "$total" -lt "$count" ]]; then
-    printf '%s>>WARN generados %s de %s colores bajo el umbral %s.%s\n' \
+if ((! flag_all)) && ((total < count)); then
+    printf '%s>>WARN generados %s de %s colores bajo threshold %s.%s\n' \
         "$C_YEL" "$total" "$count" "$threshold" "$C_RST" >&2
-    printf '   Amplia el umbral para cubrir mas candidatos.\n' >&2
+    printf '   Sube threshold o usa --all.\n' >&2
 fi
 
 if [[ "$lview" == 'data' ]]; then
     printf '>>INFO Columnas: hex dEOKr2\n'
-    printf '>>INFO Umbral: %s\n' "$threshold"
+    printf '>>INFO Threshold: %s\n' "$threshold"
 fi
 
 case "$lview" in
     block)
         for line in "${lines[@]}"; do
             hex="${line%% *}"
-            dE="${line##* }"
+            de_okr2="${line##* }"
             pastel paint -n "$hex" \
-                "▋  ${ICON}   Lorem ipsum dolor sit amet  │ dEOKr2 ├── ${hex} ── dE ${dE} ──┤  🮍███🮌 "
+                "▋  ${ICON}   Lorem ipsum dolor sit amet  │ dEOKr2 ├── ${hex} ── ${de_okr2} ──┤  🮍███🮌 "
             printf '\n'
         done
         ;;
     *)
         for line in "${lines[@]}"; do
             hex="${line%% *}"
-            dE="${line##* }"
-            printf '%s %s\n' "$hex" "$dE"
+            de_okr2="${line##* }"
+            printf '%s %s\n' "$hex" "$de_okr2"
         done
         ;;
 esac
