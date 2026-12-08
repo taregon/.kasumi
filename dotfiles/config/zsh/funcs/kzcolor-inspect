@@ -95,7 +95,7 @@ local -r VDC_PRESET_MIN=1 VDC_PRESET_MAX=5 VDC_PRESET_DEFAULT=2
 # Tope de filas con --vdc-angles: el del preset mayor, para que la caja no
 # crezca sin control y siga leyendose de un vistazo.
 local -r VDC_ANGLES_MAX=16
-local -r VDC_ANGLE_RE='^-?[0-9]+(\.[0-9]+)?$'
+local -r VDC_ANGLE_RE='^[+-]?[0-9]+(\.[0-9]+)?$'
 
 # Servicio de color.pizza.
 local -r SERVICE_URL='http://127.0.0.1:8080/v1/'
@@ -259,6 +259,12 @@ while (($# > 0)); do
                     return 2
                 fi
                 vdc_angles="$2"
+                if [[ -z "$vdc_angles" ]]; then
+                    printf '%s>>FAIL --vdc-angles necesita una lista de angulos.%s\n' \
+                        "$C_RED" "$C_RST" >&2
+                    printf '   Uso: %s.\n' "$USAGE" >&2
+                    return 2
+                fi
                 shift
             else
                 vdc_angles="${1#*=}"
@@ -335,7 +341,8 @@ if [[ -n "$vdc_angles" ]]; then
         if [[ ! "$angle_field" =~ $VDC_ANGLE_RE ]]; then
             printf '%s>>FAIL angulo invalido en --vdc-angles: %s.%s\n' \
                 "$C_RED" "$angle_field" "$C_RST" >&2
-            printf '   Admite grados con decimales; separa con comas o espacios.\n' >&2
+            printf '   Admite grados con decimales (punto, no coma); separa con\n' >&2
+            printf '   comas o espacios.\n' >&2
             return 2
         fi
         # Normaliza a [0,360): -120 y 240 son la misma rotacion y deben contar
