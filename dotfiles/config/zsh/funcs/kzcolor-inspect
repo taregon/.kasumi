@@ -63,8 +63,8 @@
 # percibida en todos los tonos.
 #
 # --hue-rotations sustituye la lista calculada por rotaciones propias: conserva
-# la misma tuberia por fila (H rotado, L acotada, C ajustada, etiqueta =
-# rotacion aplicada) pero NO el reparto de Van der Corput. La equidistancia y el
+# la misma tuberia por fila (H rotado en OkLCh, L acotada, C ajustada,
+# etiqueta = rotacion aplicada) pero NO el reparto de Van der Corput. La equidistancia y el
 # orden low-discrepancy son propiedades de la secuencia en base 2 sobre un
 # bloque [N, 2N); con rotaciones elegidas a mano el reparto lo decide quien las
 # elige, y por eso el flag no lleva VDC en el nombre.
@@ -145,7 +145,7 @@ local -r HEADER_NAME_PREVIEW=$((HEADER_NAME_MAX - ${#HEADER_ELLIPSIS}))
 # espacios junto a los marcadores van dentro de la llamada del angulo con -o:
 # pintados aparte quedan como huecos del color del terminal entre el marcador y
 # el bloque. El campo de valor reparte su ancho entre el hex y la muestra.
-local -r VDC_SAMPLE_TEXT='Grumpy wizards '
+local -r VDC_SAMPLE_TEXT='Grumpy_wizards '
 local -r VDC_MARKER_PREFIX='▒' VDC_MARKER_SUFFIX=$'\ue0b0'
 # Defecto conocido: ancho fijo. El angulo mas largo con el preset 5 (16 filas)
 # mide 6 columnas (348.75) y entra; un preset mayor pediria 7 y el rotulo
@@ -178,37 +178,51 @@ help_lines=(
     '      <color...>      Hex, nombre o formato pastel; uno o varios con --names'
     '      --json          JSON compacto para consumo agentico'
     '      --names         Un nombre por color, en orden; vacio sin servicio.'
+    '                      Acepta varios colores o stdin; siempre devuelve 0 y'
+    '                      conserva una linea por color, vacia si falta el dato.'
     '      --vdc-preset N  Preset de filas VDC (defecto 2): 1→1, 2→2, 3→4,'
-    '                      4→8, 5→16.'
+    '                      4→8, 5→16. Solo cambia la vista humana; se valida'
+    '                      de 1 a 5 tambien con --json y --names.'
     '      --hue-rotations L'
     '                      Rotaciones de tono propias, en grados relativos al'
     '                      color pedido (comas o espacios), en lugar del preset:'
     '                      1-16 filas, sin 0 y sin repetidas. Se normalizan a'
     '                      [0,360); -120 es 240. No se combina con --vdc-preset.'
     '  :: Salida'
-    '      Humana: caja con color (hex, nombre CSS mas cercano y coordenadas),'
-    '      armonia Van der Corput, datos de color.pizza y contraste WCAG.'
+    '      Humana: caja de 42 columnas con el color (hex, CSS NAME y'
+    '      coordenadas), armonia Van der Corput, datos de color.pizza y'
+    '      contraste WCAG. El nombre se recorta por caracteres.'
     '      JSON: una linea con hex, name, hueGroup, tagline, rgb, hsl, oklch,'
     '      complement, luminanceWCAG, luminancePizza, bestContrast,'
     '      contrast_ratio, assigned_hex, distance, temperature, nouns y'
     '      adjectives. tagline y nouns solo se emiten en JSON.'
+    '  :: Filas de tono'
+    '      --vdc-preset y --hue-rotations comparten la tuberia: giran H en OkLCh'
+    '      (no en HSL), conservan L y C del color pedido y acotan L a 0.35-0.80'
+    '      para que el croma no se hunda y la variante no salga casi blanca.'
+    '      --vdc-preset reparte el tono con Van der Corput en base 2 sobre un'
+    '      bloque completo [N, 2N), asi las filas quedan equidistantes; el tope'
+    '      de 16 fija el paso minimo en 11.25°.'
+    '      --hue-rotations mantiene la tuberia pero no el reparto: las filas ya'
+    '      no son Van der Corput y el reparto lo decide quien elige los grados.'
+    '      Por eso el flag no lleva VDC en el nombre.'
+    '  :: Color.pizza'
+    '      Servicio opcional: sin curl, jaq, servicio o coincidencia, los datos'
+    '      de paleta y descripcion quedan vacios y el resto se calcula igual.'
+    '      En JSON, name, hueGroup, tagline, luminancePizza, assigned_hex,'
+    '      distance y temperature salen como cadena vacia; nouns y adjectives'
+    '      como null. En la vista humana salen como guion (-). hueGroup y'
+    '      tagline solo viajan en JSON.'
+    '      DISTANCE compara el color solicitado con el hex asignado. HSP BRIGHT.'
+    '      es brillo percibido del hex asignado, no luminancia WCAG.'
     '  :: Notas'
-    '      Sin color.pizza o sin coincidencia, los datos opcionales quedan'
-    '      vacios; bestContrast elige texto negro o blanco por ratio WCAG 2.1.'
-    '      DISTANCE compara el color solicitado con el hex asignado.'
-    '      El alfa no se evalua: la caja y --json rechazan un color con'
-    '      transparencia; --names lo acepta porque solo transporta nombres.'
-    '      CSS NAME sale de la lista CSS (no X11) y es el nombre mas cercano,'
-    '      no una equivalencia: puede nombrar un color distinto al pedido.'
-    '      VDC n son variantes de tono en OkLCh; L se acota a 0.35-0.80 para'
-    '      que el croma no se hunda y la variante no salga casi blanca.'
-    '      --vdc-preset acepta solo valores de 1 a 5; se valida tambien con'
-    '      --json y --names, aunque esas salidas no lleven filas VDC.'
-    '      Con --hue-rotations las filas ya no son Van der Corput: se conserva'
-    '      la tuberia (H rotado, L acotada, C ajustada) pero el reparto lo'
-    '      eliges tu, y por eso el flag no lleva VDC en el nombre.'
-    '      HSP BRIGHT. es brillo percibido del hex asignado; no es luminancia WCAG.'
-    '      --names emite solo nombres; conserva una linea por color.'
+    '      bestContrast elige negro o blanco por ratio WCAG 2.1; no certifica'
+    '      el cumplimiento completo de una interfaz.'
+    '      CSS NAME sale de la lista CSS (no X11) y es el vecino mas cercano,'
+    '      no una equivalencia: puede nombrar un color distinto al pedido. No'
+    '      depende del servicio y se deja en minusculas.'
+    '      El alfa no se evalua: la caja y --json rechazan el color con'
+    '      transparencia; --names lo transporta porque solo emite nombres.'
 )
 
 # ──「 ARGUMENTOS 」──────────────────────────────────────────
