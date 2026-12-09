@@ -129,18 +129,66 @@
 # sRGB, así que ninguna harmonía se recorta y no hay techo que recortar (a
 # diferencia del croma OkLCh, ver kzpalette-saturation-ramp). Lo que sí cambia
 # con el ángulo es la claridad y el croma perceptivos: eso es inherente a HSL
-# y es lo que mide la columna Pts.
+# y es lo que mide score_oklab en la vista data.
+#
+# --hue-rotations sustituye la lista de arriba por los ángulos dados (hasta 64,
+# separados por comas o espacios): la relación de armonía deja de ser una
+# elección del catálogo y pasa a ser la tuya, con la misma tubería HSL por
+# fila y la fila 0 marcada como el base.
 
 setopt localoptions noksharrays
 
-local show_names=0
+# Colores ANSI antes del parseo: un flag invalido tambien avisa con color.
+if [[ -t 1 ]]; then
+    local -r C_BLU=$'\033[0;34m' C_YEL=$'\033[0;33m' C_RED=$'\033[0;31m' C_RST=$'\033[0m'
+else
+    local -r C_BLU='' C_YEL='' C_RED='' C_RST=''
+fi
+
+# ──「 ARGUMENTOS 」────────────────────────────────────────
+# Una pasada con flags: --hue-rotations consume su valor en el argumento
+# siguiente o tras el '=', asi que el bucle necesita shift.
+local -r USAGE='kzpalette-hue-harmonize <color> [view] [--names] [--hue-rotations LISTA]'
+local show_names=0 flag_help=0 rotations_argument=''
 local -a _pos=()
-local _arg
-for _arg in "$@"; do
-    case "$_arg" in
-        --names) show_names=1 ;;
-        *) _pos+=("$_arg") ;;
+while (($# > 0)); do
+    case "$1" in
+        -h | --help)
+            flag_help=1
+            ;;
+        --names)
+            show_names=1
+            ;;
+        --hue-rotations | --hue-rotations=*)
+            if [[ "$1" == --hue-rotations ]]; then
+                if (($# < 2)); then
+                    printf '%s>>FAIL --hue-rotations necesita una lista de rotaciones.%s\n' \
+                        "$C_RED" "$C_RST" >&2
+                    printf '   Uso: %s.\n' "$USAGE" >&2
+                    return 2
+                fi
+                rotations_argument="$2"
+                shift
+            else
+                rotations_argument="${1#*=}"
+            fi
+            if [[ -z "$rotations_argument" ]]; then
+                printf '%s>>FAIL --hue-rotations necesita una lista de rotaciones.%s\n' \
+                    "$C_RED" "$C_RST" >&2
+                printf '   Uso: %s.\n' "$USAGE" >&2
+                return 2
+            fi
+            ;;
+        -*)
+            printf '%s>>FAIL Opcion desconocida: %s.%s\n' "$C_RED" "$1" "$C_RST" >&2
+            printf '   Uso: %s.\n' "$USAGE" >&2
+            return 2
+            ;;
+        *)
+            _pos+=("$1")
+            ;;
     esac
+    shift
 done
 local base="${_pos[1]:-}"
 local view="${_pos[2]:-block}"
@@ -158,34 +206,104 @@ local angles=(
     2.5 5 7.5 10 15 22.5 30 45 60 68.754 75 90 105 120 135 137.508 150 165 180
 )
 
-if [[ -t 1 ]]; then
-    local -r C_BLU=$'\033[0;34m' C_YEL=$'\033[0;33m' C_RED=$'\033[0;31m' C_RST=$'\033[0m'
-else
-    local -r C_BLU='' C_YEL='' C_RED='' C_RST=''
+# Fila de la vista humana: marcador y chip (fondo = color, texto de contraste),
+# muestra de texto y columnas numericas. El ancho del angulo cubre el valor mas
+# largo de la lista por defecto (-137.508) para que H y Rot no deriven.
+local -r ROW_MARKER='▒' ROW_SEPARATOR=$'\ue0b0'
+local -r ROW_SAMPLE_TEXT="Blowzy night-frumps vex'd Jack Q."
+local -r ROW_ANGLE_WIDTH=8
+
+# Tope de filas con --hue-rotations: el doble de la lista por defecto, para
+# que siga leyendose de un vistazo.
+local -r ROTATIONS_MAX=64
+local -r ROTATION_RE='^[+-]?[0-9]+(\.[0-9]+)?$'
+
+# ──「 ROTACIONES PROPIAS 」──────────────────────────────────
+# --hue-rotations sustituye la lista fija por los angulos dados. Se conserva
+# el valor escrito (la etiqueta es lo que se pidio) y se aplica modulo 360 en
+# HSL; se rechaza repetir el mismo valor, pero -180 y 180 conviven porque la
+# lista por defecto tambien los incluye como notacion simetrica.
+if [[ -n "$rotations_argument" ]]; then
+    local -a raw_tokens=() seen_values=()
+    local token value_text previous_value
+    local -i is_duplicate
+    raw_tokens=(${=rotations_argument//,/ })
+    if ((${#raw_tokens[@]} == 0 || ${#raw_tokens[@]} > ROTATIONS_MAX)); then
+        printf '%s>>FAIL --hue-rotations admite de 1 a %d rotaciones: %s.%s\n' \
+            "$C_RED" "$ROTATIONS_MAX" "${#raw_tokens[@]}" "$C_RST" >&2
+        return 2
+    fi
+    angles=()
+    for token in "${raw_tokens[@]}"; do
+        if [[ ! "$token" =~ $ROTATION_RE ]]; then
+            printf '%s>>FAIL rotacion invalida en --hue-rotations: %s.%s\n' \
+                "$C_RED" "$token" "$C_RST" >&2
+            printf '   Admite grados con decimales (punto, no coma); separa con\n' >&2
+            printf '   comas o espacios.\n' >&2
+            return 2
+        fi
+        # %g deja la etiqueta sin ceros de relleno ("22.5", "-180").
+        printf -v value_text '%g' "$token"
+        is_duplicate=0
+        for previous_value in "${seen_values[@]}"; do
+            if [[ "$previous_value" == "$value_text" ]]; then
+                is_duplicate=1
+                break
+            fi
+        done
+        if ((is_duplicate)); then
+            printf '%s>>FAIL rotacion repetida en --hue-rotations: %s.%s\n' \
+                "$C_RED" "$value_text" "$C_RST" >&2
+            return 2
+        fi
+        seen_values+=("$value_text")
+        angles+=("$value_text")
+    done
 fi
 
 # ──「 AYUDA 」───────────────────────────────────────────────
-if [[ "$base" == "-h" || "$base" == "--help" ]]; then
-    printf '%s>>HELP Uso: kzpalette-hue-harmonize <color> [view] [--names]%s\n' "$C_BLU" "$C_RST"
+if ((flag_help)); then
+    printf '%s>>HELP Uso: %s%s\n' "$C_BLU" "$USAGE" "$C_RST"
     printf '  :: Que hace\n'
     printf '      Gira el tono para recorrer la rueda: vecinos, opuestos e intermedios.\n'
     printf '  :: Argumentos\n'
     printf '      <color>    Color base (hex, nombre o formato pastel)\n'
-    printf '      [view]     block|full|data (defecto: block)\n'
-    printf '      [--names]  Anade el nombre color.pizza (instancia local) por color.\n'
+    printf '      [view]     block|data (defecto: block)\n'
+    printf '      [--names]  Anade el nombre color.pizza (instancia local) por color,\n'
+    printf '                 pintado con ese mismo color.\n'
+    printf '      --hue-rotations L\n'
+    printf '                 Angulos propios en grados (comas o espacios) en lugar\n'
+    printf '                 de la lista: 1-%s filas, sin repetir el mismo valor. 0\n' "$ROTATIONS_MAX"
+    printf '                 se marca [*] igual que en la lista; -180 y 180 cuentan\n'
+    printf '                 como valores distintos, como ahi.\n'
     printf '  :: Detalles\n'
-    printf '      block      Muestra coloreada con Pts; [*] marca la rotacion 0.\n'
-    printf '      full       Muestra coloreada con H, angulo y dEOKr2 bajo JND.\n'
+    printf '      block      Una fila por angulo: marcador y chip del hex (fondo del\n'
+    printf '                 color, texto de contraste), muestra de texto y, solo\n'
+    printf '                 valores, cuatro columnas que la cabecera >>INFO\n'
+    printf '                 Columnas nombra en orden:\n'
+    printf '                 Puntos    intensidad 0-100 del color = 100*score_oklab\n'
+    printf '                 Matiz     H de HSL del color generado, en grados\n'
+    printf '                 Rotacion  giro aplicado al matiz en HSL, en grados\n'
+    printf '                 dEOKr2    distancia al color pedido; se omite sobre el\n'
+    printf '                           JND. [*] marca la rotacion 0.\n'
     printf '      data       Contrato parseable: hex score_oklab rotate_deg [name].\n'
     printf '                 score 4 decimales; rotate_deg hasta 3; name es el resto\n'
     printf '                 de la linea (puede tener espacios). Sin dEOKr2.\n'
     printf '  :: Notas\n'
     printf '      Solo gira el matiz en HSL: L y C perceptuales no se conservan.\n'
-    printf '      Angulos en %s pasos (-180..180); -180 y 180 dan el mismo color.\n' "${#angles[@]}"
-    printf '      score_oklab = 0.6*L + 0.4*C en OkLab (0-1); Pts = 100*score a 2\n'
-    printf '      decimales, solo en block.\n'
-    printf '      dEOKr2 (CSS Color 4 20.5) se mide sobre el hex generado y solo\n'
-    printf '      aparece en full bajo JND 0.02; sobre el JND la celda va vacia.\n'
+    if [[ -n "$rotations_argument" ]]; then
+        printf '      Angulos de --hue-rotations: %s, aplicados modulo 360.\n' "${#angles[@]}"
+    else
+        printf '      Angulos en %s pasos (-180..180); -180 y 180 dan el mismo color.\n' "${#angles[@]}"
+    fi
+    printf '      score_oklab = 0.6*L + 0.4*C en OkLab (0-1); Puntos = 100*score a\n'
+    printf '      2 decimales, en block. En data la columna es score_oklab.\n'
+    printf '      dEOKr2 (CSS Color 4 20.5) se mide sobre el hex generado: en block\n'
+    printf '      se imprime solo bajo el JND 0.02; por encima se omite, y esa\n'
+    printf '      celda vacia es lo que deja alinear el marcador al final.\n'
+    printf '      Puntos va en el color por defecto; Matiz, Rotacion y dEOKr2 en\n'
+    printf '      color8 (SGR 90), que cada emulador resuelve con su paleta. En\n'
+    printf '      una tuberia no se emite ningun escape.\n'
     printf '      La fila 0 sale de rotate 0; puede diferir del base en 1 LSB por\n'
     printf '      la cuantizacion a 8 bits.\n'
     return 0
@@ -193,13 +311,13 @@ fi
 
 if [[ -z "$base" ]]; then
     printf '%s>>FAIL Falta el color base.%s\n' "$C_RED" "$C_RST" >&2
-    printf '   Uso: kzpalette-hue-harmonize <color> [view] [--names].\n' >&2
+    printf '   Uso: %s.\n' "$USAGE" >&2
     return 2
 fi
 
 if ((${#_pos[@]} > 2)); then
     printf '%s>>FAIL Demasiados argumentos posicionales.%s\n' "$C_RED" "$C_RST" >&2
-    printf '   Uso: kzpalette-hue-harmonize <color> [view] [--names].\n' >&2
+    printf '   Uso: %s.\n' "$USAGE" >&2
     return 2
 fi
 
@@ -218,11 +336,16 @@ fi
 
 # ──「 VALIDACION 」──────────────────────────────────────────
 case "$view" in
-    block | full | data)
+    block | data)
+        ;;
+    full)
+        printf '%s>>FAIL full ya no existe: block muestra todo.%s\n' "$C_RED" "$C_RST" >&2
+        printf '   Usa block o data; -h para el uso.\n' >&2
+        return 2
         ;;
     *)
         printf '%s>>FAIL view invalido: %s.%s\n' "$C_RED" "$view" "$C_RST" >&2
-        printf '   Usa block, full o data; -h para el uso.\n' >&2
+        printf '   Usa block o data; -h para el uso.\n' >&2
         return 2
         ;;
 esac
@@ -230,9 +353,9 @@ esac
 # pastel rotate exige una llamada por angulo, pero format acepta varios
 # colores: se agrupan las conversiones en pocos procesos y el score se
 # calcula en un unico bc. dEOKr2 lo resuelve el helper centralizado.
-local i lab degrees pct sv base_hex name_suffix de_disp marker
+local i lab degrees pct sv base_hex name_disp de_disp marker row rgb chip_rgb
 local de_raw de_acrom
-local hsl hsl_base hsl_note h_col rot_col de_col
+local hsl hsl_base hsl_note hsl_const trailing pct_col h_col rot_col de_col
 local -i de_key de_limit
 local -a hslb hslv cols hexs hsls oklabs scores pcts rows xyz fields
 local -a distances row_fields color_names
@@ -293,8 +416,7 @@ fi
 #   útil para comparar colores dentro de paletas y evaluar
 #   estabilidad en transformaciones de hue.
 # bc solo admite variables de una letra: b/d/f color.
-# Mantener scale=10 durante sqrt; truncar solo score a 4 decimales y calcular
-# Pts desde ese score truncado, a 2, conserva el formato y resultado. En
+# Mantener scale=10 durante sqrt y truncar solo el score a 4 decimales. En
 # _kzpalette-nearest, mantener scale=10 para dEOKr2: reducirla a 4 produjo una
 # desviacion de hasta 0.0138 en 390 muestras, demasiado para un JND de 0.02.
 local bc_in="scale=10;"
@@ -304,8 +426,8 @@ for i in {1..$#angles}; do
     lab="${lab%')'}"
     lab="${lab//, / }"
     xyz=(${=lab})
-    # Reproduce el calculo original: score a 4 decimales y Pts a 2,
-    # con el score ya truncado como entrada de Pts.
+    # score_oklab = 0.6*L + 0.4*C en OkLab (0-1) a 4 decimales, y Pts a 2
+    # desde ese score ya truncado (asi las dos columnas no divergen).
     bc_in+="scale=10;b=${xyz[1]};d=${xyz[2]};f=${xyz[3]};x=(0.6*b)+(0.4*sqrt((d*d)+(f*f)));scale=4;s=x/1;scale=4;p=s*100;scale=2;p=p/1;print s,\" \",p,\"\n\";"
 done
 rows=("${(@f)$(print -r -- "$bc_in" | bc -l)}")
@@ -319,11 +441,11 @@ for i in {1..$#rows}; do
     pcts+=("${fields[2]}")
 done
 
-# dEOKr2: calculo unico en el helper, y solo en full. block y data no imprimen
-# de_okr2, asi que no dependen del helper: siguen saliendo en cron, scripts y
-# zsh -f sin funcs en fpath (el helper se carga por ruta absoluta desde lib/).
+# dEOKr2: calculo unico en el helper, y solo en la vista humana. data no
+# imprime de_okr2, asi que no depende del helper: sigue saliendo en cron,
+# scripts y zsh -f sin funcs en fpath (se carga por ruta absoluta desde lib/).
 local de_state='ok' # ok | ausente | fallo
-if [[ "$view" == 'full' ]]; then
+if [[ "$view" == 'block' ]]; then
     # Carga perezosa por ruta absoluta: el helper vive en lib/ y se resuelve
     # junto a este archivo, sin depender de fpath. La ausencia se decide con
     # -f: whence y functions_source no la distinguen con autoload ni con +X.
@@ -343,7 +465,7 @@ if [[ "$view" == 'full' ]]; then
         de_hint='no se pudo calcular dEOKr2'
     fi
     if [[ "$de_state" != 'ok' ]]; then
-        # full degrada como --names: se omite la columna, no la tabla.
+        # Se degrada como --names: se omite la columna, no la tabla.
         printf '%s>>WARN %s; se omite de_okr2.%s\n' "$C_YEL" "$de_hint" "$C_RST" >&2
     fi
 fi
@@ -363,7 +485,8 @@ if [[ "$view" == 'data' ]]; then
     return 0
 fi
 
-# block y full: coordenadas HSL del hex generado, con S y L constantes.
+# Vista humana unica (block): coordenadas HSL del hex generado, con S y L
+# constantes, H por fila y la rotacion aplicada.
 hsls=("${(@f)$(pastel format hsl "${hexs[@]}")}")
 if ((${#hsls[@]} != ${#angles[@]})); then
     printf '%s>>FAIL no se pudo leer HSL de los colores.%s\n' "$C_RED" "$C_RST" >&2
@@ -375,30 +498,60 @@ fi
 local de_limit_raw
 printf -v de_limit_raw '%.4f' "$DE_JND"
 de_limit=$((10#${de_limit_raw//./}))
-if [[ "$view" == 'block' ]]; then
-    printf '>>INFO Pts: 0-100; mas alto = color mas claro y vivo.\n'
+
+hsl_base="${hsls[1]}"
+hsl_base="${hsl_base#'hsl('}"
+hsl_base="${hsl_base%')'}"
+hsl_base="${hsl_base//, / }"
+hslb=(${=hsl_base})
+# S y L son porcentajes constantes; H es el que gira y va en grados, que es lo
+# que dice la nota (y en acromatico, que no gira).
+hsl_note='; H gira en grados'
+de_acrom=0
+[[ "${hslb[2]}" == 0.0% ]] && {
+    hsl_note='; acromatico: H no gira'
+    de_acrom=1
+}
+# Concordancia: con una sola fila no hay "rotaciones" en plural.
+if ((${#angles[@]} == 1)); then
+    hsl_const='constante en la 1 rotacion'
 else
-    hsl_base="${hsls[1]}"
-    hsl_base="${hsl_base#'hsl('}"
-    hsl_base="${hsl_base%')'}"
-    hsl_base="${hsl_base//, / }"
-    hslb=(${=hsl_base})
-    hsl_note=''
-    # Acromatico (S en 0): la rotacion no produce color distinto, asi que ni
-    # siquiera marca el base; la columna de dEOKr2 va vacia del todo.
-    de_acrom=0
-    [[ "${hslb[2]}" == 0.0% ]] && {
-        hsl_note='; acromatico: H no gira'
-        de_acrom=1
-    }
-    printf '>>INFO HSL: S %s L %s (constantes en las %s rotaciones%s)\n' \
-        "${hslb[2]}" "${hslb[3]}" "${#angles[@]}" "$hsl_note"
+    hsl_const="constantes en las ${#angles[@]} rotaciones"
+fi
+printf '>>INFO HSL: S %s L %s (%s%s)\n' \
+    "${hslb[2]}" "${hslb[3]}" "$hsl_const" "$hsl_note"
+# Nombres de columna, en el orden de la fila. El comportamiento de cada una
+# esta en la ayuda: la cabecera solo nombra los campos.
+printf '>>INFO Columnas: Puntos Matiz Rotacion dEOKr2\n'
+
+# Columnas de valores en color8 de la terminal: SGR 90 (bright black) lo
+# resuelve el propio emulador contra su paleta, asi que sirve igual en kitty,
+# alacritty, ghostty o xterm. Preguntarle a kitty con `kitty @ get-colors`
+# seria peor: no hay socket en otros terminales y, si hay un kitty abierto en
+# otra ventana, devolveria SU color8.
+local -r DIM_ON=$'\033[90m' DIM_OFF=$'\033[0m'
+
+# La fila se compone con escapes SGR truecolor calculados del hex #rrggbb, en
+# vez de una llamada a `pastel paint` por fragmento: eran cuatro procesos por
+# fila y ~1.6 ms cada uno. Sin TTY no se emite ningun escape.
+local -r SGR=$'\033['
+local -i use_color=0
+[[ -t 1 ]] && use_color=1
+
+# Texto de contraste de cada chip en una sola llamada: pastel textcolor acepta
+# varios colores y devuelve blanco o negro por linea. Si falla, blanco.
+local -a chip_texts=()
+chip_texts=("${(@f)$(pastel textcolor "${hexs[@]}" 2> /dev/null)}")
+if ((${#chip_texts[@]} != ${#hexs[@]})); then
+    chip_texts=()
+    for i in {1..$#hexs}; do
+        chip_texts+=('white')
+    done
 fi
 
 for i in {1..$#hexs}; do
     color="${hexs[i]}"
     degrees="${angles[i]}"
-    pct="${pcts[i]}"
     hsl="${hsls[i]}"
     hsl="${hsl#'hsl('}"
     hsl="${hsl%')'}"
@@ -406,42 +559,50 @@ for i in {1..$#hexs}; do
     hsl="${hsl//, / }"
     hslv=(${=hsl})
     marker=''
-    [[ "$view" == 'block' && "$degrees" == '0' ]] && marker=' [*]'
-    # Columnas de ancho fijo para que '· nombre' y el marcador no deriven.
-    printf -v h_col '%4s' "${hslv[1]}°"
-    printf -v rot_col '%9s' "${degrees}°"
+    [[ "$degrees" == '0' ]] && marker=' [*]'
+    # Pts a 5 columnas, H a 3 y Rot al ancho del angulo mas largo: las filas
+    # quedan alineadas y Rot va abreviado para no comer pantalla.
+    printf -v pct_col '%5s' "${pcts[i]}"
+    printf -v h_col '%3s' "${hslv[1]}"
+    printf -v rot_col "%${ROW_ANGLE_WIDTH}s" "$degrees"
     # Solo se imprime dentro del JND: por encima el numero ordena filas pero ya
-    # no describe diferencia de color.
+    # no describe diferencia de color. Va con su unidad; el campo es de ancho
+    # fijo aunque este vacio para que el marcador caiga siempre al final.
     de_disp=''
     if [[ "$de_state" == 'ok' && "$de_acrom" == 0 ]]; then
         printf -v de_raw '%.4f' "${distances[i]}"
         de_key=$((10#${de_raw//./}))
         ((de_key < de_limit)) && de_disp="$de_raw"
     fi
-    printf -v de_col '%6s' "$de_disp"
-    if ((show_names)); then
-        name_suffix=''
-        [[ -n "${color_names[i]:-}" ]] && name_suffix=" · ${color_names[i]}"
-        case "$view" in
-            full)
-                pastel paint "$color" \
-                    "$color ◖████◗ H: ${h_col} RotateHSL: ${rot_col} ΔE: ${de_col}${name_suffix}${marker}"
-                ;;
-            block)
-                pastel paint "$color" \
-                    "$color ◖████◗ Sphinx of black quartz, judge my vow. ──   ── $pct${name_suffix}${marker}"
-                ;;
-        esac
+    name_disp=''
+    ((show_names)) && name_disp="${color_names[i]:-}"
+
+    # Celda de ancho fijo (8 = dos separadores + 6 del valor) para que el
+    # marcador caiga al final tambien cuando no hay dEOKr2.
+    printf -v de_col '%8s' "$de_disp"
+    # Solo valores: los rotulos viven en la leyenda de la cabecera. Puntos va
+    # en el color por defecto; el resto en color8, para que la muestra de
+    # texto y Puntos sigan siendo lo que resalta.
+    printf -v rest "  %s°  %s°%s" "$h_col" "$rot_col" "$de_col"
+
+    if ((use_color)); then
+        # Color de la fila en truecolor, del hex a tres componentes.
+        printf -v rgb '%d;%d;%d' "$((16#${color:1:2}))" "$((16#${color:3:2}))" \
+            "$((16#${color:5:2}))"
+        # Texto del chip: pastel textcolor solo devuelve negro o blanco.
+        [[ "${chip_texts[i]}" == *'100.0%'* ]] && chip_rgb='255;255;255' || chip_rgb='0;0;0'
+        row=" ${SGR}38;2;${rgb}m${ROW_MARKER}${C_RST}"
+        row+="${SGR}48;2;${rgb}m${SGR}38;2;${chip_rgb}m ${color} ${C_RST}"
+        row+="${SGR}38;2;${rgb}m${ROW_SEPARATOR}${C_RST}  "
+        row+="${SGR}38;2;${rgb}m${ROW_SAMPLE_TEXT}${C_RST}"
+        row+="  ${pct_col}${DIM_ON}${rest}${DIM_OFF}"
+        [[ -n "$name_disp" ]] && row+="${SGR}38;2;${rgb}m · ${name_disp}${C_RST}"
+        [[ -n "$marker" ]] && row+="${SGR}38;2;${rgb}m${marker}${C_RST}"
     else
-        case "$view" in
-            full)
-                pastel paint "$color" \
-                    "$color ◖████◗ H: ${h_col} RotateHSL: ${rot_col} ΔE: ${de_col}${marker}"
-                ;;
-            block)
-                pastel paint "$color" \
-                    "$color ◖████◗ Sphinx of black quartz, judge my vow. ──   ── $pct${marker}"
-                ;;
-        esac
+        row=" ${ROW_MARKER} ${color} ${ROW_SEPARATOR}  ${ROW_SAMPLE_TEXT}"
+        row+="  ${pct_col}${rest}"
+        [[ -n "$name_disp" ]] && row+=" · ${name_disp}"
+        [[ -n "$marker" ]] && row+="${marker}"
     fi
+    printf '%s\n' "$row"
 done
