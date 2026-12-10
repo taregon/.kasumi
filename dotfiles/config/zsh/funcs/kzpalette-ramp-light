@@ -43,7 +43,7 @@
 #   view      — block | data (default: block en terminal, data en pipe)
 #
 # Cada color generado se convierte a hexadecimal. En block se muestra como
-# muestra coloreada; en data se emite hex con L y C medidos.
+# muestra coloreada; en data se emite hex, el escalar aplicado y L y C medidos.
 
 setopt localoptions noksharrays
 
@@ -101,15 +101,17 @@ if [[ "$base" == "-h" || "$base" == "--help" ]]; then
     printf '  :: Vistas\n'
     printf '      block          Hex, color y %% aplicado; [*] marca el mas cercano\n'
     printf '                     al base por dEOKr2.\n'
-    printf '      data           Tabla parseable: hex L_oklch C_oklch\n'
+    printf '      data           Tabla parseable: hex L_aplicada L_oklch C_oklch\n'
     printf '                     Cabecera: >>INFO Columnas y >>INFO Propiedad.\n'
     printf '  :: Notas\n'
     printf '      Las propiedades solo mueven luminosidad: croma y matiz no se fijan.\n'
     printf '      El rango se recorta al techo medido para ese color (el mayor valor\n'
     printf '      que pastel representa sin recortar): un max mayor termina en el\n'
     printf '      techo (>>WARN) y un min que lo alcanza falla (rc 2).\n'
-    printf '      En data, L_oklch y C_oklch son coordenadas medidas del hex final, no\n'
-    printf '      el escalar aplicado. El hex cuantiza a 8 bits por canal.\n'
+    printf '      En data, L_aplicada es el valor aplicado en la unidad de pastel para esa\n'
+    printf '      propiedad (lightness 0-100; oklab-l y hsl-lightness 0-1); L_oklch y\n'
+    printf '      C_oklch son coordenadas medidas del hex final. El hex cuantiza a 8 bits\n'
+    printf '      por canal.\n'
     printf '      Oklch cilindrico (croma/hue): ver kzpalette-oklch-scale.\n'
     printf '      Croma con matiz fijo: ver kzpalette-ramp-chroma.\n'
     printf '      Saturacion HSL: ver kzpalette-ramp-hsl.\n'
@@ -214,7 +216,7 @@ esac
 
 local -r ICON=$'\uf4ee'
 local i light_pct hex_color oklch lch Lval Cval rest closest marker name_suffix
-local -a pcts hexes lchs
+local -a pcts raws fields hexes lchs
 # Un solo python: mide el techo de la propiedad para ese color, recorta el
 # rango a el, reparte los pasos y convierte. `pastel set` no acepta varios
 # valores por llamada, asi que se genera color a color; el hex se pide en una
@@ -339,8 +341,10 @@ except fit.FitError as error:
 if len(hexes) != STEP_COUNT:
     fail(f"pastel no convirtio los {STEP_COUNT} colores a hex")
 
+# python devuelve "valor_0_100 aplicado hex": el aplicado va en la unidad de
+# pastel para esa propiedad, ya recortado al techo.
 for value, hex_color in zip(step_values, hexes):
-    print(f"{value:.1f} {hex_color}")
+    print(f"{value:.1f} {value * pastel_scale:.4f} {hex_color}")
 PY
 )"
 rc=$?
@@ -350,10 +354,14 @@ local -a generated=("${(@f)pyout}")
     printf '%s>>FAIL no se pudieron generar %s colores.%s\n' "$C_RED" "$steps" "$C_RST" >&2
     return 1
 }
-# python devuelve "valor hex": el valor ya esta recortado al techo.
+# python devuelve "valor aplicado hex": el valor ya esta recortado al techo.
+pcts=()
+raws=()
 for ((i = 1; i <= steps; i++)); do
-    pcts+=("${generated[i]%% *}")
-    hexes+=("${generated[i]##* }")
+    fields=("${(@s: :)generated[i]}")
+    pcts+=("${fields[1]}")
+    raws+=("${fields[2]}")
+    hexes+=("${fields[3]}")
 done
 
 # Nombres opcionales desde color.pizza (instancia local). La lista se acepta
@@ -379,9 +387,9 @@ if [[ "$lview" == 'data' ]]; then
         return 1
     fi
     if ((show_names)); then
-        printf '>>INFO Columnas: hex L_oklch C_oklch name\n'
+        printf '>>INFO Columnas: hex L_aplicada L_oklch C_oklch name\n'
     else
-        printf '>>INFO Columnas: hex L_oklch C_oklch\n'
+        printf '>>INFO Columnas: hex L_aplicada L_oklch C_oklch\n'
     fi
     printf '>>INFO Propiedad: %s\n' "$pastel_property"
 fi
@@ -426,7 +434,7 @@ for ((i = 1; i <= steps; i++)); do
                 "▋  ${ICON}   Lorem ipsum dolor sit amet  │ $label ├── $hex_color ── $light_pct% ──┤  🮍███🮌${marker}"
         fi
     else
-        # Coordenadas medidas del hex, con nombre y unidad inferibles.
+        # Escalar aplicado y coordenadas medidas del hex, con nombre opcional.
         oklch="${lchs[i]}"
         lch="${oklch#*\(}"
         lch="${lch%')'}"
@@ -434,9 +442,9 @@ for ((i = 1; i <= steps; i++)); do
         rest="${lch#*, }"
         Cval="${rest%%,*}"
         if ((show_names)); then
-            printf '%s %s %s %s\n' "$hex_color" "$Lval" "$Cval" "${color_names[i]}"
+            printf '%s %s %s %s %s\n' "$hex_color" "${raws[i]}" "$Lval" "$Cval" "${color_names[i]}"
         else
-            printf '%s %s %s\n' "$hex_color" "$Lval" "$Cval"
+            printf '%s %s %s %s\n' "$hex_color" "${raws[i]}" "$Lval" "$Cval"
         fi
     fi
 done

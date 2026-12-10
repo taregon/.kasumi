@@ -17,7 +17,8 @@
 #   view      — block | data (default: block en terminal, data en pipe)
 #
 # Cada color generado se convierte a hexadecimal. En block se muestra como
-# muestra coloreada; en data se emite hex con L y C OkLCh medidos.
+# muestra coloreada; en data se emite hex, la saturacion aplicada en 0-1 y L y
+# C OkLCh medidos.
 
 setopt localoptions noksharrays
 
@@ -92,12 +93,19 @@ if ((help)); then
     printf '      [steps]     Entero >= 2 (defecto: 20)\n'
     printf '      [view]      block|data (defecto: block en terminal, data en pipe)\n'
     printf '      [--names]   Anade el nombre color.pizza (instancia local) por color.\n'
+    printf '  :: Vistas\n'
+    printf '      block      Hex, color y %% de saturacion aplicado; [*] marca el mas\n'
+    printf '                 cercano al base por dEOKr2.\n'
+    printf '      data       Tabla parseable: hex S_hsl L_oklch C_oklch\n'
+    printf '                 Cabecera: >>INFO Columnas y >>INFO Propiedad.\n'
     printf '  :: Notas\n'
     printf '      Sin max, la rampa termina en el techo de HSL (S=100), que siempre\n'
     printf '      cabe en sRGB: esta propiedad no se recorta al gamut ni repite\n'
     printf '      pasos. El techo del croma OkLCh, que si depende del color, esta en\n'
     printf '      kzpalette-ramp-chroma.\n'
     printf '      H y L de HSL quedan fijos; el croma OkLCh cambia.\n'
+    printf '      En data, S_hsl es la saturacion aplicada en 0-1; L_oklch y C_oklch son\n'
+    printf '      coordenadas medidas del hex final. El hex cuantiza a 8 bits por canal.\n'
     printf '      Para croma OkLCh: ver kzpalette-ramp-chroma.\n'
     return 0
 fi
@@ -278,9 +286,9 @@ if [[ "$lview" == 'data' ]]; then
         return 1
     fi
     if ((show_names)); then
-        printf '>>INFO Columnas: hex L_oklch C_oklch name\n'
+        printf '>>INFO Columnas: hex S_hsl L_oklch C_oklch name\n'
     else
-        printf '>>INFO Columnas: hex L_oklch C_oklch\n'
+        printf '>>INFO Columnas: hex S_hsl L_oklch C_oklch\n'
     fi
     printf '>>INFO Propiedad: hsl-saturation\n'
 fi
@@ -326,7 +334,7 @@ for ((i = 1; i <= steps; i++)); do
                 "▋  ${ICON}   Lorem ipsum dolor sit amet  │ HSL S ├── $hex_color ── $sat_pct${sat_unit} ──┤  🮍███🮌${marker}"
         fi
     else
-        # Coordenadas medidas del hex, con nombre y unidad inferibles.
+        # Saturacion aplicada y coordenadas medidas del hex, con nombre opcional.
         oklch="${lchs[i]}"
         lch="${oklch#*\(}"
         lch="${lch%\)}"
@@ -334,9 +342,9 @@ for ((i = 1; i <= steps; i++)); do
         rest="${lch#*, }"
         Cval="${rest%%,*}"
         if ((show_names)); then
-            printf '%s %s %s %s\n' "$hex_color" "$Lval" "$Cval" "${color_names[i]}"
+            printf '%s %.4f %s %s %s\n' "$hex_color" "${sats[i]}" "$Lval" "$Cval" "${color_names[i]}"
         else
-            printf '%s %s %s\n' "$hex_color" "$Lval" "$Cval"
+            printf '%s %.4f %s %s\n' "$hex_color" "${sats[i]}" "$Lval" "$Cval"
         fi
     fi
 done
