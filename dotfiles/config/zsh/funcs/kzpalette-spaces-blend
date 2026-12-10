@@ -22,6 +22,11 @@ else
     C_RST=''
 fi
 
+# Pinta cada celda sin arrancar pastel (una fila lleva una celda por espacio,
+# asi que aqui el proceso por celda pesaba mas que en las rampas). Se carga por
+# ruta absoluta desde lib/, sin depender de fpath.
+local -r PAINTROW_HELPER_FILE="${${(%):-%x}:h}/lib/_kzpalette-paintrow"
+
 if [[ "$color1" == "-h" || "$color1" == "--help" ]]; then
     printf '%s>>HELP Uso: kzpalette-spaces-blend <color> <color2> [steps] [space] [view]%s\n' "$C_BLU" "$C_RST"
     printf '  :: Que hace\n'
@@ -171,19 +176,25 @@ case "$lview" in
         fi
         ;;
     block)
-        # pastel paint -n no emite salto; cada fila cierra con un printf.
+        if [[ ! -f "$PAINTROW_HELPER_FILE" ]]; then
+            printf '%s>>FAIL helper %s no disponible.%s\n' \
+                "$C_RED" "${PAINTROW_HELPER_FILE:t}" "$C_RST" >&2
+            return 1
+        fi
+        autoload -Uz "$PAINTROW_HELPER_FILE"
+        # El helper con -n no emite salto; cada fila cierra con un printf.
         if [[ "$lspace" == 'all' ]]; then
             for ((i = 1; i <= steps; i++)); do
                 for ((j = 1; j <= ${#keys[@]}; j++)); do
                     g=("${(@f)grads[j]}")
-                    pastel paint -n "${g[i]}" "🮍███🮌 ${labels[j]} ${g[i]} "
+                    "${PAINTROW_HELPER_FILE:t}" -n "${g[i]}" "🮍███🮌 ${labels[j]} ${g[i]} "
                 done
                 printf '\n'
             done
         else
             g=("${(@f)grads[1]}")
             for ((i = 1; i <= ${#g[@]}; i++)); do
-                pastel paint -n "${g[i]}" "🮍███🮌 ${canon} ${g[i]} "
+                "${PAINTROW_HELPER_FILE:t}" -n "${g[i]}" "🮍███🮌 ${canon} ${g[i]} "
                 printf '\n'
             done
         fi

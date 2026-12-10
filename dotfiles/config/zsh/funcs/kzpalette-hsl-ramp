@@ -69,6 +69,7 @@ local steps="${_pos[4]:-20}"
 local view="${_pos[5]:-}"
 local -r INSPECT_CMD='kzcolor-inspect'
 local -r NEAREST_HELPER_FILE="${${(%):-%x}:h}/lib/_kzpalette-nearest"
+local -r PAINTROW_HELPER_FILE="${${(%):-%x}:h}/lib/_kzpalette-paintrow"
 
 # ──「 VALIDACION 」──────────────────────────────────────────
 # Valida vista de ayuda, numericos y rango antes de tocar pastel o bc.
@@ -293,6 +294,12 @@ if [[ "$lview" == 'block' ]]; then
             "$C_RED" "${NEAREST_HELPER_FILE:t}" "$C_RST" >&2
         return 1
     fi
+    if [[ ! -f "$PAINTROW_HELPER_FILE" ]]; then
+        printf '%s>>FAIL helper %s no disponible.%s\n' \
+            "$C_RED" "${PAINTROW_HELPER_FILE:t}" "$C_RST" >&2
+        return 1
+    fi
+    autoload -Uz "$PAINTROW_HELPER_FILE"
     autoload -Uz "$NEAREST_HELPER_FILE"
     closest="$("${NEAREST_HELPER_FILE:t}" "$base" "${hexs[@]}")" || {
         printf '%s>>FAIL no se pudo identificar el color mas cercano al base.%s\n' "$C_RED" "$C_RST" >&2
@@ -312,10 +319,10 @@ for ((i = 1; i <= steps; i++)); do
         if ((show_names)); then
             name_suffix=''
             [[ -n "${color_names[i]:-}" ]] && name_suffix=" ── ${color_names[i]}"
-            pastel paint "$hex_color" \
+            "${PAINTROW_HELPER_FILE:t}" "$hex_color" \
                 "▋  ${ICON}   Lorem ipsum dolor sit amet  │ HSL S ├── $hex_color ── $sat_pct${sat_unit} ──┤  🮍███🮌${name_suffix}${marker}"
         else
-            pastel paint "$hex_color" \
+            "${PAINTROW_HELPER_FILE:t}" "$hex_color" \
                 "▋  ${ICON}   Lorem ipsum dolor sit amet  │ HSL S ├── $hex_color ── $sat_pct${sat_unit} ──┤  🮍███🮌${marker}"
         fi
     else

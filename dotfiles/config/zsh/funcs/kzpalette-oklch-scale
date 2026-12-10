@@ -42,6 +42,10 @@ else
     local -r C_BLU='' C_RED='' C_RST=''
 fi
 
+# Pinta cada fila sin arrancar pastel: se carga por ruta absoluta desde lib/,
+# sin depender de fpath. -f decide la ausencia.
+local -r PAINTROW_HELPER_FILE="${${(%):-%x}:h}/lib/_kzpalette-paintrow"
+
 # ──「 VALIDACION 」──────────────────────────────────────────
 # Normaliza la vista (block en terminal, data en pipe) y valida vista,
 # argumentos y dependencias. Uso invalido en zsh devuelve 2; la validacion
@@ -226,11 +230,19 @@ fi
 
 # ──「 VISTAS 」──────────────────────────────────────────────
 # Renderiza las lineas PASO HEX CROMA segun la vista; la linea del ancla
-# lleva [*] en ambas (filtrable con grep). pastel paint -n no emite salto:
-# cada fila cierra con un unico printf. 10# fuerza base 10, porque los
-# pasos vienen a 3 digitos y 050 seria octal en aritmetica zsh.
+# lleva [*] en ambas (filtrable con grep). En block el color de cada fila se
+# emite como SGR desde el hex, sin un pastel por fila. 10# fuerza base 10,
+# porque los pasos vienen a 3 digitos y 050 seria octal en aritmetica zsh.
 local -r ICON=$'\uf4ee'
 local line step hex fields chroma anchor_mark is_anchor dir_label
+if [[ "$lview" == 'block' && ! -f "$PAINTROW_HELPER_FILE" ]]; then
+    printf '%s>>FAIL helper %s no disponible.%s\n' \
+        "$C_RED" "${PAINTROW_HELPER_FILE:t}" "$C_RST" >&2
+    return 1
+fi
+if [[ "$lview" == 'block' ]]; then
+    autoload -Uz "$PAINTROW_HELPER_FILE"
+fi
 if [[ "$lview" == 'data' ]]; then
     case "${direction:l}" in
         l | light)
@@ -258,8 +270,8 @@ for line in "${(@f)pyout}"; do
     fi
     case "$lview" in
         block)
-            pastel paint -n "$hex" "▋  ${ICON}   Lorem ipsum dolor sit amet  │ Oklch ├── ${hex} ──  ${step}  ── C ${chroma} ──┤  🮍███🮌${anchor_mark} "
-            printf '\n'
+            "${PAINTROW_HELPER_FILE:t}" "$hex" \
+                "▋  ${ICON}   Lorem ipsum dolor sit amet  │ Oklch ├── ${hex} ──  ${step}  ── C ${chroma} ──┤  🮍███🮌${anchor_mark} "
             ;;
         *)
             if [[ -n "$anchor_mark" ]]; then
