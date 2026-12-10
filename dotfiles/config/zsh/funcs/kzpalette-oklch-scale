@@ -91,9 +91,9 @@ if [[ "$color" == "-h" || "$color" == "--help" ]]; then
     printf '      generados es la croma objetivo tras el ajuste a gamut; en el ancla,\n'
     printf '      la medida. El hex cuantiza a 8 bits.\n'
     printf '      Ancla 900 y 950 no se admiten: no dejan pasos superiores.\n'
-    printf '      Rampas de luminosidad (incluida Oklab-L): ver kzpalette-light-ramp.\n'
-    printf '      Croma con matiz fijo: ver kzpalette-saturation-ramp.\n'
-    printf '      Saturacion HSL: ver kzpalette-hsl-ramp.\n'
+    printf '      Rampas de luminosidad (incluida Oklab-L): ver kzpalette-ramp-light.\n'
+    printf '      Croma con matiz fijo: ver kzpalette-ramp-chroma.\n'
+    printf '      Saturacion HSL: ver kzpalette-ramp-hsl.\n'
     return 0
 fi
 

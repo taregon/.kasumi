@@ -34,7 +34,7 @@
 # que carga `lib/_kzpalette_oklch_fit.py` solo por `run_pastel`; la
 # cuantización a 8 bits por canal la sigue haciendo `pastel` (extra/pastel).
 #
-# Uso: kzpalette-light-ramp <color> <min> <max> <steps> [property] [view]
+# Uso: kzpalette-ramp-light <color> <min> <max> <steps> [property] [view]
 #   min       — luminosidad inicial 0-100 (default: 30)
 #   max       — luminosidad final 0-100 (default: el techo medido del color).
 #               "" (vacio) deja el techo: asi se dan steps sin fijar max
@@ -79,7 +79,7 @@ local int_re='^[0-9]+$'
 
 # ──「 AYUDA 」───────────────────────────────────────────────
 if [[ "$base" == "-h" || "$base" == "--help" ]]; then
-    printf '%s>>HELP Uso: kzpalette-light-ramp <color> [min] [max] [steps]%s\n' "$C_BLU" "$C_RST"
+    printf '%s>>HELP Uso: kzpalette-ramp-light <color> [min] [max] [steps]%s\n' "$C_BLU" "$C_RST"
     printf '            [property] [view] [--names]\n'
     printf '  :: Que hace\n'
     printf '      Rampa de claridad desde un color, de oscuro a claro.\n'
@@ -111,14 +111,14 @@ if [[ "$base" == "-h" || "$base" == "--help" ]]; then
     printf '      En data, L_oklch y C_oklch son coordenadas medidas del hex final, no\n'
     printf '      el escalar aplicado. El hex cuantiza a 8 bits por canal.\n'
     printf '      Oklch cilindrico (croma/hue): ver kzpalette-oklch-scale.\n'
-    printf '      Croma con matiz fijo: ver kzpalette-saturation-ramp.\n'
-    printf '      Saturacion HSL: ver kzpalette-hsl-ramp.\n'
+    printf '      Croma con matiz fijo: ver kzpalette-ramp-chroma.\n'
+    printf '      Saturacion HSL: ver kzpalette-ramp-hsl.\n'
     return 0
 fi
 
 if [[ -z "$base" ]]; then
     printf '%s>>FAIL Falta el color base.%s\n' "$C_RED" "$C_RST" >&2
-    printf '   Uso: kzpalette-light-ramp <color> [min] [max] [steps] [property] [view].\n' >&2
+    printf '   Uso: kzpalette-ramp-light <color> [min] [max] [steps] [property] [view].\n' >&2
     return 2
 fi
 

@@ -21,9 +21,9 @@
 # delega en `pastel` (extra/pastel). El ajuste a gamut y el techo los da el
 # modulo compartido `lib/_kzpalette_oklch_fit.py`, igual que `kzpalette-oklch-scale`.
 #
-# Para saturacion HSL: ver kzpalette-hsl-ramp.
+# Para saturacion HSL: ver kzpalette-ramp-hsl.
 #
-# Uso: kzpalette-saturation-ramp <color> [min] [max] [steps] [view]
+# Uso: kzpalette-ramp-chroma <color> [min] [max] [steps] [view]
 #      [--abs] [--names]
 #   min       — croma inicial (default: 0); con --abs, C cruda
 #   max       — croma final (default: el techo del gamut a L/H del base); con
@@ -49,7 +49,7 @@ else
 fi
 
 # El uso completo se define antes del parser: un flag invalido lo cita.
-local -r USAGE='kzpalette-saturation-ramp <color> [min] [max] [steps] [view] [--abs] [--names]'
+local -r USAGE='kzpalette-ramp-chroma <color> [min] [max] [steps] [view] [--abs] [--names]'
 
 # ──「 ARGUMENTOS 」────────────────────────────────────────
 # Parsea flags y operandos en una pasada. Un flag desconocido es uso invalido
@@ -101,7 +101,7 @@ local int_re='^[0-9]+$'
 
 # ──「 AYUDA 」───────────────────────────────────────────────
 if ((help)); then
-    printf '%s>>HELP Uso: kzpalette-saturation-ramp <color> [min] [max]%s\n' "$C_BLU" "$C_RST"
+    printf '%s>>HELP Uso: kzpalette-ramp-chroma <color> [min] [max]%s\n' "$C_BLU" "$C_RST"
     printf '            [steps] [view] [--abs] [--names]\n'
     printf '  :: Que hace\n'
     printf '      Rampa de croma OkLCh desde un color: de gris al techo del gamut.\n'
@@ -130,9 +130,9 @@ if ((help)); then
     printf '      techo, falla (rc 2).\n'
     printf '      En data, L_oklch y C_oklch son coordenadas medidas del hex final,\n'
     printf '      no el escalar aplicado. El hex cuantiza a 8 bits por canal.\n'
-    printf '      Para saturacion HSL: ver kzpalette-hsl-ramp.\n'
+    printf '      Para saturacion HSL: ver kzpalette-ramp-hsl.\n'
     printf '      Matiz fijo, claridad variable: ver kzpalette-hue-harmonize y\n'
-    printf '      kzpalette-light-ramp; escala completa: ver kzpalette-oklch-scale.\n'
+    printf '      kzpalette-ramp-light; escala completa: ver kzpalette-oklch-scale.\n'
     return 0
 fi
 

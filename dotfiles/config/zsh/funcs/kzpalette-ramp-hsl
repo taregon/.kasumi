@@ -9,7 +9,7 @@
 # color (a diferencia del croma OkLCh, que si tiene techo por gamut). Por eso
 # aca no hay recorte ni pasos repetidos; el maximo por defecto es 100.
 #
-# Uso: kzpalette-hsl-ramp <color> [min] [max] [steps] [view] [--names]
+# Uso: kzpalette-ramp-hsl <color> [min] [max] [steps] [view] [--names]
 #   min       — saturacion HSL inicial 0-100 (default: 0)
 #   max       — saturacion HSL final 0-100 (default: techo HSL, 100).
 #               "" (vacio) deja el techo: asi se dan steps sin fijar max
@@ -30,7 +30,7 @@ else
 fi
 
 # El uso completo se define antes del parser: un flag invalido lo cita.
-local -r USAGE='kzpalette-hsl-ramp <color> [min] [max] [steps] [view] [--names]'
+local -r USAGE='kzpalette-ramp-hsl <color> [min] [max] [steps] [view] [--names]'
 
 # ──「 ARGUMENTOS 」────────────────────────────────────────
 # Parsea flags y operandos en una pasada. Un flag desconocido es uso invalido
@@ -79,7 +79,7 @@ local int_re='^[0-9]+$'
 
 # ──「 AYUDA 」───────────────────────────────────────────────
 if ((help)); then
-    printf '%s>>HELP Uso: kzpalette-hsl-ramp <color> [min] [max]%s\n' "$C_BLU" "$C_RST"
+    printf '%s>>HELP Uso: kzpalette-ramp-hsl <color> [min] [max]%s\n' "$C_BLU" "$C_RST"
     printf '            [steps] [view] [--names]\n'
     printf '  :: Que hace\n'
     printf '      Rampa de saturacion HSL desde un color: de gris al base.\n'
@@ -96,9 +96,9 @@ if ((help)); then
     printf '      Sin max, la rampa termina en el techo de HSL (S=100), que siempre\n'
     printf '      cabe en sRGB: esta propiedad no se recorta al gamut ni repite\n'
     printf '      pasos. El techo del croma OkLCh, que si depende del color, esta en\n'
-    printf '      kzpalette-saturation-ramp.\n'
+    printf '      kzpalette-ramp-chroma.\n'
     printf '      H y L de HSL quedan fijos; el croma OkLCh cambia.\n'
-    printf '      Para croma OkLCh: ver kzpalette-saturation-ramp.\n'
+    printf '      Para croma OkLCh: ver kzpalette-ramp-chroma.\n'
     return 0
 fi
 
