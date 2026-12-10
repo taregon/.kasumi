@@ -275,9 +275,9 @@ CHROMA_START = float(sys.argv[7]) / UNIT_SCALE
 CHROMA_END_TEXT = sys.argv[8]
 STEP_COUNT = int(sys.argv[9])
 
-def fail(message, return_code=1):
+def fail(message, rc=1):
     print(f"{red}>>FAIL {message}{rst}", file=sys.stderr)
-    raise SystemExit(return_code)
+    raise SystemExit(rc)
 
 try:
     base_lightness, base_chroma, base_hue = fit.read_oklch(base)
