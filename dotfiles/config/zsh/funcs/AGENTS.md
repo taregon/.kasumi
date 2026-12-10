@@ -32,14 +32,18 @@ colores la misma llamada sube solo a ~3 ms. Ninguna de las dos formas es
 incorrecta; al imprimir muchas filas una se vuelve mucho más rápida.
 
 - **Pintar filas con `printf` y SGR, no con un `pastel paint` por fila.** Es lo
-  único que cambia al escalar: 1.4 ms por fila con `pastel paint` frente a
-  0.006 ms con `printf`. En 20 filas son ~28 ms, y en `kzpalette-spaces-blend`
-  (5 celdas por fila) 82 → 12 ms. Patrón en `kzpalette-hue-harmonize`, que ya no
-  lanza ningún `paint` y va a 1.7 ms/fila:
-  `local -r SGR=$'\033['`, RGB del hex con `$((16#${color:1:2}))`,
-  `printf '%s38;2;%sm…%s' "$SGR" "$rgb" "$C_RST"`, y todo detrás de
-  `[[ -t 1 ]]` para que en tubería no salga ningún escape. Recordar que el fondo
-  es `48;2;` y que `pastel textcolor` solo devuelve negro o blanco.
+  único que cambia al escalar: 1.4 ms por fila con `pastel paint` frente a 0.006
+  ms con `printf`. En 20 filas son ~28 ms, y en `kzpalette-spaces-blend` (5
+  celdas por fila) 82 → 12 ms. Patrón en `kzpalette-hue-harmonize`, que ya no
+  lanza ningún `paint` y va a 1.7 ms/fila: `local -r SGR=$'\033['`, RGB del hex
+  con `$((16#${color:1:2}))`, `printf '%s38;2;%sm…%s' "$SGR" "$rgb" "$C_RST"`, y
+  todo detrás de `[[ -t 1 ]]` para que en tubería no salga ningún escape.
+  Recordar que el fondo es `48;2;` y que `pastel textcolor` solo devuelve negro
+  o blanco. El caso general ya está en `lib/_kzpalette-paintrow`:
+  `_kzpalette-paintrow [-n] <hex> <texto>` hace exactamente eso y es lo que usan
+  las rampas, `kzpalette-oklch-scale` y `kzpalette-spaces-blend`; se carga como
+  los demás helpers de `lib/` (`*_FILE`, `[[ -f ]]`, `autoload -Uz`) y degrada a
+  texto plano con un hex que no sea `#rrggbb` o sin TTY.
 - **Convertir por lotes en el eje del color.** `format`, `rotate` y `set`
   aceptan varios colores por llamada, y el coste no crece con la cantidad; `set`
   y `rotate` fijan un valor por llamada, así que lo que no se puede agrupar es
@@ -47,6 +51,6 @@ incorrecta; al imprimir muchas filas una se vuelve mucho más rápida.
   es lo que hace lento a `kzpalette-cluster` (una llamada por candidato de la
   rejilla): recoger los candidatos y convertir la lista de una vez lo deja en
   ~9x menos (649 → 72 ms) con salida idéntica.
-- **`python3` no es el problema a vigilar**: ~20-34 ms una vez por
-  invocación, no por fila. Si una función tarda más de lo que suman sus
-  arranques de `pastel`, el bucle de procesos es el que sobra, no el intérprete.
+- **`python3` no es el problema a vigilar**: ~20-34 ms una vez por invocación,
+  no por fila. Si una función tarda más de lo que suman sus arranques de
+  `pastel`, el bucle de procesos es el que sobra, no el intérprete.
