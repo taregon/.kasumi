@@ -25,6 +25,28 @@ Reglas específicas de los helpers en `dotfiles/config/zsh/funcs/`.
 - Nombres: `*_CMD` para un comando público invocado por nombre, `*_FILE` para la
   ruta de un helper de `lib/`, `*_MODULE` para la de un módulo Python.
 
+## Contrato de las rampas de color
+
+`kzpalette-ramp-chroma` no persigue un techo exacto: `gamut_ceiling()` en
+`lib/_kzpalette_oklch_fit.py` lo estima con búsqueda gruesa y bisección para la
+L y H del base. El resultado es determinista y aproximado; no sustituirlo por
+una búsqueda exhaustiva.
+
+Sin `max`, o con un `max` por encima del techo, el último paso cae en él. Con un
+`max` menor la rampa termina en `max`; si `min` alcanza o supera el techo, falla
+con rc 2. `C_aplicada` se trunca a 4 decimales y puede quedar hasta 0.0001 por
+debajo del techo estimado.
+
+`C_oklch` queda por debajo de `C_aplicada` cuando `pastel` cuantiza a 8 bits: en
+`#FFC674`, 0.1290 aplicado frente a 0.1269 medido. No alinear las columnas ni
+añadir precisión para cerrar esa diferencia: separar lo pedido de lo medido es
+el contrato de `data`.
+
+En `block`, `kzpalette-ramp-chroma` muestra la misma C cruda que en `data`;
+`kzpalette-ramp-hsl` y `kzpalette-ramp-light` muestran porcentajes que replican
+la escala de `min`/`max`. No cambiar esas escalas ni la precisión sin decisión
+explícita.
+
 ## Rendimiento al imprimir y al convertir
 
 `pastel` cuesta **por proceso, no por color**: arrancarlo son ~1.5 ms y con 455
