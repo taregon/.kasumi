@@ -279,7 +279,11 @@ anchor = (toe(al), 2 * aa, 2 * ab)
 # Conserva el hex unico; el dE del candidato solo prefiltra. Descarta el
 # centro y el propio ancla. El prefiltro evita convertir candidatos lejanos;
 # el threshold definitivo se aplica al dE medido del hex.
-found = {}
+# La rejilla se filtra primero y se convierte de una sola vez: pastel cobra por
+# proceso y no por color, asi que 455 candidatos en una llamada cuestan lo mismo
+# que uno (una llamada por candidato era ~9x mas lenta). El orden de la rejilla
+# se conserva porque pastel responde en el orden de entrada.
+candidates = []
 for dl in GRID_L:
     for dc in GRID_C:
         for dh in GRID_H:
@@ -289,11 +293,16 @@ for dl in GRID_L:
             v = math.dist(to_lab(l0 + dl, c, (h0 + dh) % 360.0), anchor)
             if v >= threshold:
                 continue
-            hx = run_pastel("format", "hex",
-                            f"oklch({l0 + dl:.6f} {c:.6f} {(h0 + dh) % 360.0:.4f})")
-            if hx.lower() == anchor_hex.lower():
-                continue
-            found.setdefault(hx.lower(), hx)
+            candidates.append(
+                f"oklch({l0 + dl:.6f} {c:.6f} {(h0 + dh) % 360.0:.4f})")
+
+found = {}
+# Sin candidatos no se llama a pastel: sin colores leeria la entrada estandar.
+if candidates:
+    for hx in run_pastel("format", "hex", *candidates).splitlines():
+        if hx.lower() == anchor_hex.lower():
+            continue
+        found.setdefault(hx.lower(), hx)
 
 # El dE emitido se mide sobre el hex final: la conversion a 8 bits y el
 # recorte de gamut pueden separarlo del candidato Oklch. Se pide OkLab
