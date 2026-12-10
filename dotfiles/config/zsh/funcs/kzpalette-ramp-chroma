@@ -35,8 +35,8 @@
 #   --names   — anadir el nombre color.pizza por color
 #
 # Cada color generado se convierte a hexadecimal. En block se muestra como
-# muestra coloreada con el croma aplicado (1 decimal en la escala, 4 con
-# --abs); en data se emite hex, el croma aplicado crudo y L y C medidos.
+# muestra coloreada con el croma aplicado crudo (4 decimales); en data se emite
+# hex, ese mismo croma y L y C medidos.
 
 setopt localoptions noksharrays
 
@@ -113,10 +113,10 @@ if ((help)); then
     printf '                  fijar max, p. ej. <color> "" "" 20\n'
     printf '      [steps]     Entero >= 2 (defecto: 20)\n'
     printf '      [view]      block|data (defecto: block en terminal, data en pipe)\n'
-    printf '      [--abs]     Min, max y etiqueta en C OkLCh cruda (0.0-0.4).\n'
+    printf '      [--abs]     Min y max en C OkLCh cruda (0.0-0.4).\n'
     printf '      [--names]   Anade el nombre color.pizza (instancia local) por color.\n'
     printf '  :: Vistas\n'
-    printf '      block      Hex, color y croma aplicada (1 decimal; 4 con --abs);\n'
+    printf '      block      Hex, color y croma aplicada en crudo (4 decimales);\n'
     printf '                 [*] marca el mas cercano al base por dEOKr2.\n'
     printf '      data       Tabla parseable: hex C_aplicada L_oklch C_oklch\n'
     printf '                 Cabecera: >>INFO Columnas y >>INFO Propiedad.\n'
@@ -128,9 +128,9 @@ if ((help)); then
     printf '      reduce desde un arranque y puede no hallar C representable. Un max\n'
     printf '      mayor que el techo se recorta a el (>>WARN); si min alcanza o supera el\n'
     printf '      techo, falla (rc 2).\n'
-    printf '      En data, C_aplicada es el croma aplicado en crudo (0.0-0.4) y L_oklch y\n'
-    printf '      C_oklch son coordenadas medidas del hex final. El hex cuantiza a 8 bits\n'
-    printf '      por canal.\n'
+    printf '      En block y data, C_aplicada es el croma aplicado en crudo (0.0-0.4).\n'
+    printf '      En data, L_oklch y C_oklch son coordenadas medidas del hex final.\n'
+    printf '      El hex cuantiza a 8 bits por canal.\n'
     printf '      Para saturacion HSL: ver kzpalette-ramp-hsl.\n'
     printf '      Matiz fijo, claridad variable: ver kzpalette-hue-harmonize y\n'
     printf '      kzpalette-ramp-light; escala completa: ver kzpalette-oklch-scale.\n'
@@ -212,11 +212,11 @@ esac
 # `acrom_limit` marca el gris ya en la unidad escrita, sin heuristica por
 # magnitud.
 local -a divisors=(250 1) highs=(100 0.4) acroms=(2.5 0.01)
-local -a labels=('OkLCh C' 'OkLCh C abs') suffixes=('' ' (abs)')
+local -a suffixes=('' ' (abs)')
 local -i unit=1
 if ((raw)); then unit=2; fi
 local divisor="${divisors[unit]}" range_hi="${highs[unit]}"
-local acrom_limit="${acroms[unit]}" label="${labels[unit]}"
+local acrom_limit="${acroms[unit]}" label='OkLCh C'
 local axis='oklch-c'
 
 # ──「 RANGO 」──────────────────────────────────────────────
@@ -241,8 +241,8 @@ fi
 
 # ──「 GENERACION 」──────────────────────────────────────────
 local -r ICON=$'\uf4ee'
-local i sat_pct sat_unit hex_color oklch lch Lval Cval rest closest marker name_suffix
-local -a labels raws fields hexs lchs color_names
+local i sat_raw hex_color oklch lch Lval Cval rest closest marker name_suffix
+local -a raws hexs lchs color_names
 
 hexs=()
 # Un solo python: lee el base en OkLCh, estima el techo de croma que entra en
@@ -285,9 +285,9 @@ try:
 except fit.FitError as error:
     fail(str(error), rc=2)
 
-# Formato unico de la croma en la unidad activa. Se trunca en vez de redondear:
-# un acarreo (0.09996 -> 0.1000) cambiaria el primer digito significativo.
-# Decimal evita que el float introduzca acarreos.
+# Formato de la croma en la unidad escrita para avisos y errores. Se trunca en
+# vez de redondear: un acarreo (0.09996 -> 0.1000) cambiaria el primer digito
+# significativo. Decimal evita que el float introduzca acarreos.
 def format_chroma(chroma):
     quantum = Decimal('0.0001') if UNIT_SCALE == 1 else Decimal('0.1')
     number = (Decimal(str(chroma)) * Decimal(str(UNIT_SCALE))).quantize(
@@ -348,9 +348,9 @@ except fit.FitError as error:
 if len(hexes) != len(step_chromas):
     fail(f"pastel no convirtio los {len(step_chromas)} colores a hex")
 
-# Etiqueta para block, croma cruda para data y el hex de cada paso.
+# Etiqueta cruda para block y data, y el hex de cada paso.
 for chroma, hex_color in zip(step_chromas, hexes):
-    print(f"{format_chroma(chroma)} {format_raw(chroma)} {hex_color}")
+    print(f"{format_raw(chroma)} {hex_color}")
 PY
 )"
 rc=$?
@@ -360,15 +360,11 @@ local -a generated=("${(@f)pyout}")
     printf '%s>>FAIL no se pudieron generar %s colores.%s\n' "$C_RED" "$steps" "$C_RST" >&2
     return 1
 }
-# python devuelve "etiqueta croma_cruda hex": la etiqueta va en la unidad
-# escrita, la cruda alimenta data y ambas salen ya recortadas al techo.
-labels=()
+# python devuelve "croma_cruda hex": block y data comparten el mismo valor.
 raws=()
 for ((i = 1; i <= steps; i++)); do
-    fields=("${(@s: :)generated[i]}")
-    labels+=("${fields[1]}")
-    raws+=("${fields[2]}")
-    hexs+=("${fields[3]}")
+    raws+=("${generated[i]%% *}")
+    hexs+=("${generated[i]##* }")
 done
 
 # Nombres opcionales desde color.pizza via kzcolor-inspect. La lista se acepta
@@ -426,15 +422,8 @@ fi
 for ((i = 1; i <= steps; i++)); do
     hex_color="${hexs[i]}"
     if [[ "$lview" == 'block' ]]; then
-        # Python ya formatea el croma con la precision de la unidad (4
-        # decimales con --abs, 1 en la escala 0-100); aqui solo se alinea.
-        if ((raw)); then
-            sat_pct=$(printf '%7s' "${labels[i]}")
-            sat_unit=''
-        else
-            sat_pct=$(printf '%5s' "${labels[i]}")
-            sat_unit='%'
-        fi
+        # Python ya da la croma cruda con 4 decimales; aqui solo se alinea.
+        sat_raw=$(printf '%7s' "${raws[i]}")
         marker=''
         ((i == closest)) && marker=' [*]'
 
@@ -443,10 +432,10 @@ for ((i = 1; i <= steps; i++)); do
             name_suffix=''
             [[ -n "${color_names[i]:-}" ]] && name_suffix=" ── ${color_names[i]}"
             "${PAINTROW_HELPER_FILE:t}" "$hex_color" \
-                "▋  ${ICON}   Lorem ipsum dolor sit amet  │ $label ├── $hex_color ── $sat_pct${sat_unit} ──┤  🮍███🮌${name_suffix}${marker}"
+                "▋  ${ICON}   Lorem ipsum dolor sit amet  │ $label ├── $hex_color ── $sat_raw ──┤  🮍███🮌${name_suffix}${marker}"
         else
             "${PAINTROW_HELPER_FILE:t}" "$hex_color" \
-                "▋  ${ICON}   Lorem ipsum dolor sit amet  │ $label ├── $hex_color ── $sat_pct${sat_unit} ──┤  🮍███🮌${marker}"
+                "▋  ${ICON}   Lorem ipsum dolor sit amet  │ $label ├── $hex_color ── $sat_raw ──┤  🮍███🮌${marker}"
         fi
     else
         # Croma aplicado y coordenadas medidas del hex, con nombre opcional.
