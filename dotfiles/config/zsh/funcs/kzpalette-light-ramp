@@ -24,6 +24,12 @@
 # croma. El techo se mide con pastel (bisección sobre ida y vuelta), no se
 # asume: es 100 para hsl-lightness y ~96 (L*) o ~95 (OkLab) con croma.
 #
+# En un color muy saturado el croma no sobrevive al mover la luminosidad (se
+# sale de sRGB y pastel recorta) y la ida y vuelta no cierra en casi ningun
+# valor: el techo degenera y no hay rampa que generar, juegues con min/max lo
+# que juegues. Eso falla con un mensaje que lo dice y nombra las propiedades que
+# sí lo reproducen, en vez de invitar a probar combinaciones inutiles.
+#
 # La repartición de los pasos y el recorte al techo viven en un bloque python
 # que carga `lib/_kzpalette_oklch_fit.py` solo por `run_pastel`; la
 # cuantización a 8 bits por canal la sigue haciendo `pastel` (extra/pastel).
@@ -240,6 +246,10 @@ red, yellow, rst = sys.argv[6], sys.argv[7], sys.argv[8]
 TOLERANCE = 1.0
 BISECTION_ITERATIONS = 11
 DOMAIN_END = 100.0
+# Por debajo de esto el techo no describe una banda, sino que la ida y vuelta no
+# cierra en ningun valor: no hay rampa que generar. Un techo legitimo es 55-100;
+# los degenerados salen ~0-1.
+MIN_USABLE_CEILING = 2.0
 
 # Propiedad -> (formato de pastel, patron de la medida, factor a valor de
 # pastel desde 0-100, factor de la medida a 0-100).
@@ -289,6 +299,17 @@ try:
     ceiling = ceiling_of_representable()
 except fit.FitError as error:
     fail(str(error))
+
+# Zona muerta: el techo degenero, asi que no hay banda que recorrer. Aqui no
+# vale decir "reduce min", porque ningun min/max produce una rampa con este
+# color y esta propiedad: el croma del base no sobrevive al mover la
+# luminosidad y pastel recorta en todos los valores. Se nombran las
+# alternativas que si lo reproducen en vez de dejar probar a ciegas.
+if ceiling < MIN_USABLE_CEILING:
+    fail(f"{property_name} no reproduce este color: su croma se sale del gamut "
+         f"al mover la luminosidad, asi que no hay margen para una rampa. "
+         f"Ningun min/max lo arregla; prueba hsl-lightness o lightness, "
+         f"o parte de otro color", return_code=2)
 
 # Con min en el techo o por encima no hay rango representable: los pasos se
 # aplanarian o descenderian. Es uso invalido, no un recorte silencioso.
