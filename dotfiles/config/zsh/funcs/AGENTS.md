@@ -43,7 +43,12 @@ incorrecta; al imprimir muchas filas una se vuelve mucho más rápida.
   `_kzpalette-paintrow [-n] <hex> <texto>` hace exactamente eso y es lo que usan
   las rampas, `kzpalette-oklch-scale` y `kzpalette-spaces-blend`; se carga como
   los demás helpers de `lib/` (`*_FILE`, `[[ -f ]]`, `autoload -Uz`) y degrada a
-  texto plano con un hex que no sea `#rrggbb` o sin TTY.
+  texto plano con un hex que no sea `#rrggbb` o sin TTY. Solo cubre «un hex, un
+  texto, color de frente»: con varios tramos por línea no conviene.
+  `kzpalette-hue-harmonize` pinta cinco tramos con tres estilos (chip con fondo
+  `48;2;` y texto de contraste, valores en color8, nombre y `[*]` en el color de
+  la fila) y sigue con su `printf` único: trocearlo en llamadas al helper cuesta
+  8.1 ms frente a 1.3 ms en 39 filas, sin quitar ningún proceso.
 - **Convertir por lotes en el eje del color.** `format`, `rotate` y `set`
   aceptan varios colores por llamada, y el coste no crece con la cantidad; `set`
   y `rotate` fijan un valor por llamada, así que lo que no se puede agrupar es
