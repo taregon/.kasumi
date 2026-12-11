@@ -11,10 +11,12 @@
 # Basado en Bash-Prompt-HOWTO y en la guia de colores de terminal de
 # chrisyeh96.github.io (2020/03/28).
 # Codigos usados: 38;5;N para primer plano y 48;5;N para fondo. Con --text se
-# omite el fondo y cada ronda se imprime en una sola fila.
+# omite el fondo y cada ronda se imprime en una sola fila. Con --hex se
+# sustituye la muestra por el hex del tema de kitty de ese indice ANSI.
 #
-# Uso: kzcolor-rainbow [--text]
+# Uso: kzcolor-rainbow [--text] [--hex]
 #   --text  Solo el texto de prueba en el color de cada ronda, sin fondo.
+#   --hex   El hex en lugar de la muestra, en la vista activa.
 
 emulate -L zsh
 setopt localoptions noksharrays
@@ -30,13 +32,16 @@ else
 fi
 
 # ──「 ARGUMENTOS 」────────────────────────────────────────
-local -r USAGE='kzcolor-rainbow [--text]'
-local -i text_only=0 opt_help=0
+local -r USAGE='kzcolor-rainbow [--text] [--hex]'
+local -i text_only=0 show_hex=0 opt_help=0
 local arg
 for arg in "$@"; do
     case "$arg" in
         --text)
             text_only=1
+            ;;
+        --hex)
+            show_hex=1
             ;;
         -h | --help)
             opt_help=1
@@ -56,6 +61,8 @@ if ((opt_help)); then
     printf '  :: Argumentos\n'
     printf '      --text  Solo el texto de prueba en el color de cada ronda,\n'
     printf '              sin color de fondo.\n'
+    printf '      --hex   El hex del color en vez de la muestra, en la vista\n'
+    printf '              activa; combinable con --text.\n'
     return 0
 fi
 
@@ -85,9 +92,50 @@ for label in "${base_rows[@]}" "${bright_rows[@]}"; do
     ((${#label} > label_width)) && label_width=${#label}
 done
 
+# ──「 HEX 」────────────────────────────────────────────────
+# Los indices 0-15 siguen el tema del terminal: el hex se lee de kitty, no de
+# una tabla fija. Con --hex se exige porque la muestra se sustituye por el hex.
+local -A hex_by_index=()
+if ((show_hex)); then
+    if ! command -v kitty > /dev/null 2>&1; then
+        printf '%s>>FAIL kitty no esta instalado.%s\n' "$C_RED" "$C_RST" >&2
+        return 1
+    fi
+    local colors_output
+    colors_output="$(kitty @ get-colors 2> /dev/null)" || {
+        printf '%s>>FAIL no se pudieron leer los colores de kitty.%s\n' \
+            "$C_RED" "$C_RST" >&2
+        return 1
+    }
+    local color_line
+    local -r COLOR_RE='^color([0-9]+)[[:space:]]+(#[[:xdigit:]]+)'
+    for color_line in "${(@f)colors_output}"; do
+        if [[ "$color_line" =~ $COLOR_RE ]]; then
+            hex_by_index[${match[1]}]=${match[2]}
+        fi
+    done
+    for idx in "${base_idx[@]}" "${bright_idx[@]}"; do
+        if [[ -z "${hex_by_index[$idx]:-}" ]]; then
+            printf '%s>>FAIL kitty no informo el color %s.%s\n' \
+                "$C_RED" "$idx" "$C_RST" >&2
+            return 1
+        fi
+    done
+fi
+
 local -i block fg_pos bg_pos left right
 local -a rows=() fg_indices=() bg_indices=() bg_names=()
-local left_pad right_pad fg_code bg_code
+local left_pad right_pad fg_code bg_code cell_text
+# Toda celda mide cell_width: el relleno se reparte entre los dos lados, asi
+# que la vista activa solo cambia el contenido, nunca el ancho de la rejilla.
+local -i cell_pad=$PAD cell_tail=$PAD
+if ((show_hex)); then
+    # El hex mide 7 caracteres: una columna a cada lado deja dos espacios
+    # entre celdas, porque en --text no hay fondo que las separe.
+    cell_pad=1
+    cell_tail=1
+    cell_width=$((${#hex_by_index[${base_idx[1]}]} + cell_pad + cell_tail))
+fi
 
 # Dos bloques apilados: base x base y brillantes x brillantes. Cada bloque
 # lleva su propio encabezado alineado.
@@ -124,8 +172,13 @@ for ((block = 1; block <= 2; block++)); do
             else
                 fg_code=''
             fi
+            if ((show_hex)); then
+                cell_text="${hex_by_index[${fg_indices[fg_pos]}]}"
+            else
+                cell_text="$SAMPLE"
+            fi
             printf '%s%*s%s%*s%s' \
-                "$fg_code" "$PAD" '' "$SAMPLE" "$PAD" '' "$C_RST"
+                "$fg_code" "$cell_pad" '' "$cell_text" "$cell_tail" '' "$C_RST"
         done
         printf '\n'
     else
@@ -136,6 +189,11 @@ for ((block = 1; block <= 2; block++)); do
             else
                 fg_code=''
             fi
+            if ((show_hex)); then
+                cell_text="${hex_by_index[${fg_indices[fg_pos]}]}"
+            else
+                cell_text="$SAMPLE"
+            fi
             for ((bg_pos = 1; bg_pos <= ${#bg_indices[@]}; bg_pos++)); do
                 if ((use_color)); then
                     printf -v bg_code $'\033[48;5;%dm' "${bg_indices[bg_pos]}"
@@ -143,7 +201,8 @@ for ((block = 1; block <= 2; block++)); do
                     bg_code=''
                 fi
                 printf '%s%s%*s%s%*s%s' \
-                    "$fg_code" "$bg_code" "$PAD" '' "$SAMPLE" "$PAD" '' "$C_RST"
+                    "$fg_code" "$bg_code" "$cell_pad" '' "$cell_text" \
+                    "$cell_tail" '' "$C_RST"
             done
             printf '\n'
         done
