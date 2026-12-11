@@ -35,6 +35,7 @@ fi
 # Una pasada: flags a un lado y el resto como operandos, que se clasifican
 # despues por tipo (vista, count, threshold o color).
 local -r USAGE='kzpalette-cluster <color> [count] [threshold] [view] [--all]'
+local -r SGR_HELPER_FILE="${${(%):-%x}:h}/lib/_kzcolor-sgr"
 local color='' count='' threshold='' view=''
 local -i flag_all=0 flag_help=0
 local -a _pos=()
@@ -341,7 +342,7 @@ if [[ -z "$raw" ]]; then
 fi
 
 # ──「 VISTAS 」─────────────────────────────────────────────
-# pastel paint -n no emite salto; cada fila cierra con un unico printf.
+# El helper no emite salto con -n; cada fila cierra con un unico printf.
 local -r ICON=$'\uf4ee'
 local line hex de_okr2 total
 local -a lines=("${(@f)raw}")
@@ -359,10 +360,16 @@ fi
 
 case "$lview" in
     block)
+        if [[ ! -f "$SGR_HELPER_FILE" ]]; then
+            printf '%s>>FAIL helper %s no disponible.%s\n' \
+                "$C_RED" "${SGR_HELPER_FILE:t}" "$C_RST" >&2
+            return 1
+        fi
+        autoload -Uz "$SGR_HELPER_FILE"
         for line in "${lines[@]}"; do
             hex="${line%% *}"
             de_okr2="${line##* }"
-            pastel paint -n "$hex" \
+            "${SGR_HELPER_FILE:t}" -n "$hex" \
                 "▋  ${ICON}   Lorem ipsum dolor sit amet  │ dEOKr2 ├── ${hex} ── ${de_okr2} ──┤  🮍███🮌 "
             printf '\n'
         done

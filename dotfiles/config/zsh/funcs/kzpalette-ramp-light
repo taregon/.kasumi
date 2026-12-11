@@ -64,7 +64,7 @@ local property="${_pos[5]:-oklab-l}"
 local view="${_pos[6]:-}"
 local -r INSPECT_CMD='kzcolor-inspect'
 local -r NEAREST_HELPER_FILE="${${(%):-%x}:h}/lib/_kzpalette-nearest"
-local -r PAINTROW_HELPER_FILE="${${(%):-%x}:h}/lib/_kzpalette-paintrow"
+local -r SGR_HELPER_FILE="${${(%):-%x}:h}/lib/_kzcolor-sgr"
 if [[ -t 1 ]]; then
     local -r C_BLU=$'\033[0;34m' C_YEL=$'\033[0;33m' C_RED=$'\033[0;31m' C_RST=$'\033[0m'
 else
@@ -404,12 +404,12 @@ if [[ "$lview" == 'block' ]]; then
             "$C_RED" "${NEAREST_HELPER_FILE:t}" "$C_RST" >&2
         return 1
     fi
-    if [[ ! -f "$PAINTROW_HELPER_FILE" ]]; then
+    if [[ ! -f "$SGR_HELPER_FILE" ]]; then
         printf '%s>>FAIL helper %s no disponible.%s\n' \
-            "$C_RED" "${PAINTROW_HELPER_FILE:t}" "$C_RST" >&2
+            "$C_RED" "${SGR_HELPER_FILE:t}" "$C_RST" >&2
         return 1
     fi
-    autoload -Uz "$PAINTROW_HELPER_FILE"
+    autoload -Uz "$SGR_HELPER_FILE"
     autoload -Uz "$NEAREST_HELPER_FILE"
     closest="$("${NEAREST_HELPER_FILE:t}" "$base" "${hexes[@]}")" || {
         printf '%s>>FAIL no se pudo identificar el color mas cercano al base.%s\n' "$C_RED" "$C_RST" >&2
@@ -428,10 +428,10 @@ for ((i = 1; i <= steps; i++)); do
         if ((show_names)); then
             name_suffix=''
             [[ -n "${color_names[i]:-}" ]] && name_suffix=" ── ${color_names[i]}"
-            "${PAINTROW_HELPER_FILE:t}" "$hex_color" \
+            "${SGR_HELPER_FILE:t}" "$hex_color" \
                 "▋  ${ICON}   Lorem ipsum dolor sit amet  │ $label ├── $hex_color ── $light_pct% ──┤  🮍███🮌${name_suffix}${marker}"
         else
-            "${PAINTROW_HELPER_FILE:t}" "$hex_color" \
+            "${SGR_HELPER_FILE:t}" "$hex_color" \
                 "▋  ${ICON}   Lorem ipsum dolor sit amet  │ $label ├── $hex_color ── $light_pct% ──┤  🮍███🮌${marker}"
         fi
     else
