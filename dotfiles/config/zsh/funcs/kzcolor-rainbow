@@ -1,0 +1,155 @@
+# vim: filetype=zsh
+# Muestra la rejilla de colores ANSI de 256 colores: cada celda pinta un texto
+# de prueba con un color de primer plano y otro de fondo. Los ocho colores base
+# y los ocho brillantes se apilan en bloques: el segundo ciclo va debajo del
+# primero, no a su derecha. No se imprimen las combinaciones cruzadas.
+#
+# El encabezado se centra sobre cada celda a partir del ancho calculado de la
+# muestra y del rotulo de fila, asi que cambiar esas dimensiones no desalinea
+# la rejilla.
+#
+# Basado en Bash-Prompt-HOWTO y en la guia de colores de terminal de
+# chrisyeh96.github.io (2020/03/28).
+# Codigos usados: 38;5;N para primer plano y 48;5;N para fondo. Con --text se
+# omite el fondo y cada ronda se imprime en una sola fila.
+#
+# Uso: kzcolor-rainbow [--text]
+#   --text  Solo el texto de prueba en el color de cada ronda, sin fondo.
+
+emulate -L zsh
+setopt localoptions noksharrays
+
+# Escapes solo con tty: sin tty la salida queda como texto plano.
+if [[ -t 1 ]]; then
+    local -r C_BOLD=$'\033[1m' C_RED=$'\033[0;31m' \
+        C_BLU=$'\033[0;34m' C_RST=$'\033[0m'
+    local -i use_color=1
+else
+    local -r C_BOLD='' C_RED='' C_BLU='' C_RST=''
+    local -i use_color=0
+fi
+
+# ──「 ARGUMENTOS 」────────────────────────────────────────
+local -r USAGE='kzcolor-rainbow [--text]'
+local -i text_only=0 opt_help=0
+local arg
+for arg in "$@"; do
+    case "$arg" in
+        --text)
+            text_only=1
+            ;;
+        -h | --help)
+            opt_help=1
+            ;;
+        *)
+            printf '%s>>FAIL Opcion desconocida: %s.%s\n' \
+                "$C_RED" "$arg" "$C_RST" >&2
+            printf '   Uso: %s.\n' "$USAGE" >&2
+            return 2
+            ;;
+    esac
+done
+if ((opt_help)); then
+    printf '%s>>HELP Uso: %s%s\n' "$C_BLU" "$USAGE" "$C_RST"
+    printf '  :: Que hace\n'
+    printf '      Muestra dos rondas de colores ANSI de 256 colores.\n'
+    printf '  :: Argumentos\n'
+    printf '      --text  Solo el texto de prueba en el color de cada ronda,\n'
+    printf '              sin color de fondo.\n'
+    return 0
+fi
+
+# Datos: orden del script original, C M Y K W R G B y sus brillantes.
+local -a base_idx=(6 5 3 0 7 1 2 4) base_names=(C M Y K W R G B)
+local -a bright_idx=(14 13 11 8 15 9 10 12)
+local -a bright_names=('*c' '*m' '*y' '*k' '*w' '*r' '*g' '*b')
+
+local -r SAMPLE='g0w'
+local -i PAD=2
+local -i cell_width=$((2 * PAD + ${#SAMPLE}))
+
+# Rotulo de fila derivado del indice: 6 -> 06m, 14 -> 14m.
+local -a base_rows=() bright_rows=() idx label
+for idx in "${base_idx[@]}"; do
+    printf -v label '%02dm' "$idx"
+    base_rows+=("$label")
+done
+for idx in "${bright_idx[@]}"; do
+    printf -v label '%02dm' "$idx"
+    bright_rows+=("$label")
+done
+
+# Ancho del rotulo: el mas largo de los dos ciclos.
+local -i label_width=0
+for label in "${base_rows[@]}" "${bright_rows[@]}"; do
+    ((${#label} > label_width)) && label_width=${#label}
+done
+
+local -i block fg_pos bg_pos left right
+local -a rows=() fg_indices=() bg_indices=() bg_names=()
+local left_pad right_pad fg_code bg_code
+
+# Dos bloques apilados: base x base y brillantes x brillantes. Cada bloque
+# lleva su propio encabezado alineado.
+for ((block = 1; block <= 2; block++)); do
+    if ((block == 1)); then
+        rows=("${base_rows[@]}")
+        fg_indices=("${base_idx[@]}")
+        bg_indices=("${base_idx[@]}")
+        bg_names=("${base_names[@]}")
+    else
+        rows=("${bright_rows[@]}")
+        fg_indices=("${bright_idx[@]}")
+        bg_indices=("${bright_idx[@]}")
+        bg_names=("${bright_names[@]}")
+    fi
+
+    printf '%s' "$C_BOLD"
+    printf '%*s' "$((label_width + 2))" ''
+    for label in "${bg_names[@]}"; do
+        left=$(((cell_width - ${#label}) / 2))
+        right=$((cell_width - ${#label} - left))
+        printf -v left_pad '%*s' "$left" ''
+        printf -v right_pad '%*s' "$right" ''
+        printf '%s%s%s' "$left_pad" "$label" "$right_pad"
+    done
+    printf '%s\n' "$C_RST"
+
+    if ((text_only)); then
+        # Sin fondo sobra la dimension de columnas: una fila por ronda.
+        printf '%*s' "$((label_width + 2))" ''
+        for ((fg_pos = 1; fg_pos <= ${#fg_indices[@]}; fg_pos++)); do
+            if ((use_color)); then
+                printf -v fg_code $'\033[38;5;%dm' "${fg_indices[fg_pos]}"
+            else
+                fg_code=''
+            fi
+            printf '%s%*s%s%*s%s' \
+                "$fg_code" "$PAD" '' "$SAMPLE" "$PAD" '' "$C_RST"
+        done
+        printf '\n'
+    else
+        for ((fg_pos = 1; fg_pos <= ${#rows[@]}; fg_pos++)); do
+            printf ' %-*s ' "$label_width" "${rows[fg_pos]}"
+            if ((use_color)); then
+                printf -v fg_code $'\033[38;5;%dm' "${fg_indices[fg_pos]}"
+            else
+                fg_code=''
+            fi
+            for ((bg_pos = 1; bg_pos <= ${#bg_indices[@]}; bg_pos++)); do
+                if ((use_color)); then
+                    printf -v bg_code $'\033[48;5;%dm' "${bg_indices[bg_pos]}"
+                else
+                    bg_code=''
+                fi
+                printf '%s%s%*s%s%*s%s' \
+                    "$fg_code" "$bg_code" "$PAD" '' "$SAMPLE" "$PAD" '' "$C_RST"
+            done
+            printf '\n'
+        done
+    fi
+    ((block < 2)) && printf '\n'
+done
+
+printf '\n * Colores brillantes\n\n'
+return 0
