@@ -1,0 +1,77 @@
+# vim: filetype=zsh
+# Helper interno de kzcolor: pinta un texto con SGR truecolor derivado de un
+# hex, sin arrancar pastel. Unico punto comun para el rgb, el contraste WCAG y
+# los escapes, usado por kzcolor-rainbow, kzpalette-hue-harmonize y
+# _kzpalette-paintrow.
+#
+# Uso: _kzcolor-sgr [-n] [--chip] <hex> <texto>
+#   -n       no emite salto de linea (como `pastel paint -n`)
+#   --chip   fondo = hex y texto = negro o blanco, el de mayor ratio WCAG 2.1;
+#            sin el, el texto se pinta con el propio hex y sin fondo.
+#
+# Equivale a `pastel paint <hex> [-n] <texto>`, o a `pastel textcolor` seguido
+# de `pastel paint <fg> -o <hex>` con --chip. pastel cobra por proceso, asi que
+# un printf ahorra ~1.4 ms por fragmento. Igual que pastel, en una tuberia no
+# se emite ningun escape; un hex que no sea #rrggbb sale sin color.
+#
+# Retorno: 0 exito; 2 uso invalido.
+
+emulate -L zsh
+setopt localoptions noksharrays
+
+local newline=$'\n' chip=0
+while (($# > 0)); do
+    case "$1" in
+        -n)
+            newline=''
+            ;;
+        --chip)
+            chip=1
+            ;;
+        -*)
+            return 2
+            ;;
+        *)
+            break
+            ;;
+    esac
+    shift
+done
+(($# == 2)) || return 2
+
+local hex=$1 text=$2
+if [[ ! -t 1 || ! "$hex" =~ '^#[0-9A-Fa-f]{6}$' ]]; then
+    print -rn -- "$text$newline"
+    return 0
+fi
+
+# Asignacion con $(( )): un entero asignado desde 16#NN se imprime despues con
+# el prefijo de base (16#94 en vez de 148) y el escape SGR quedaria invalido.
+local -i r=$((16#${hex:1:2})) g=$((16#${hex:3:2})) b=$((16#${hex:5:2}))
+if ((! chip)); then
+    printf '\033[38;2;%d;%d;%dm%s\033[0m%s' "$r" "$g" "$b" "$text" "$newline"
+    return 0
+fi
+
+# Luminancia relativa WCAG 2.1 sobre sRGB; gana el texto de mayor ratio contra
+# el fondo: (L+0.05)/0.05 para negro y 1.05/(L+0.05) para blanco. Es el mismo
+# criterio que kzcolor-inspect aplica con WCAG_FLIP y el que devuelve pastel.
+local chan lin lum=0
+local -i chan_pos
+local -a chans=($r $g $b) weight=(0.2126 0.7152 0.0722)
+for ((chan_pos = 1; chan_pos <= 3; chan_pos++)); do
+    ((chan = chans[chan_pos] / 255.0))
+    if ((chan <= 0.03928)); then
+        ((lin = chan / 12.92))
+    else
+        ((lin = ((chan + 0.055) / 1.055) ** 2.4))
+    fi
+    ((lum += weight[chan_pos] * lin))
+done
+local fg='0;0;0'
+if ((1.05 / (lum + 0.05) > (lum + 0.05) / 0.05)); then
+    fg='255;255;255'
+fi
+printf '\033[38;2;%s;48;2;%d;%d;%dm%s\033[0m%s' \
+    "$fg" "$r" "$g" "$b" "$text" "$newline"
+return 0

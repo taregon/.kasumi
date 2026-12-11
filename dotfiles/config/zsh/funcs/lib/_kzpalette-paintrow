@@ -5,10 +5,12 @@
 # Uso: _kzpalette-paintrow [-n] <hex> <texto>
 #      -n  no cierra la linea (como `pastel paint -n`)
 #
-# Equivale a `pastel paint <hex> [-n] <texto>` para un solo color, y existe
-# porque pastel cobra por proceso: ~1.4 ms por fila frente a ~0.006 ms de un
-# printf. En paletas con decenas de filas la diferencia se nota y la salida es
-# la misma. Ver la seccion de rendimiento de AGENTS.md.
+# Equivale a `pastel paint <hex> [-n] <texto>`. pastel cobra por proceso:
+# ~1.4 ms por fila frente a ~0.006 ms de un printf; en paletas con decenas de
+# filas la diferencia se nota y la salida es la misma.
+#
+# El pintado vive en _kzcolor-sgr, compartido con kzcolor-rainbow y
+# kzpalette-hue-harmonize: este helper solo fija el modo de primer plano.
 #
 # Igual que pastel, en una tuberia no se emite ningun escape. Un hex que no sea
 # #rrggbb sale sin color, para no producir un escape invalido.
@@ -17,19 +19,6 @@
 emulate -L zsh
 setopt localoptions noksharrays
 
-local newline=$'\n'
-if [[ "$1" == '-n' ]]; then
-    newline=''
-    shift
-fi
-(($# >= 2)) || return 2
-
-local hex=$1 text=$2
-if [[ ! -t 1 || ! "$hex" =~ '^#[0-9A-Fa-f]{6}$' ]]; then
-    print -rn -- "$text$newline"
-    return 0
-fi
-
-printf '\033[38;2;%d;%d;%dm%s\033[0m%s' \
-    "$((16#${hex:1:2}))" "$((16#${hex:3:2}))" "$((16#${hex:5:2}))" \
-    "$text" "$newline"
+local -r SGR_HELPER_FILE="${${(%):-%x}:h}/_kzcolor-sgr"
+autoload -Uz "$SGR_HELPER_FILE"
+"${SGR_HELPER_FILE:t}" "$@"

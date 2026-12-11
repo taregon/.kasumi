@@ -198,6 +198,7 @@ local view="${_pos[2]:-block}"
 local -r DE_JND=0.02
 local -r INSPECT_CMD='kzcolor-inspect'
 local -r NEAREST_HELPER_FILE="${${(%):-%x}:h}/lib/_kzpalette-nearest"
+local -r SGR_HELPER_FILE="${${(%):-%x}:h}/lib/_kzcolor-sgr"
 local angles=(
     # -180° y 180° son equivalentes (mismo color resultante);
     # se incluyen ambos para cubrir la notación simétrica.
@@ -353,7 +354,7 @@ esac
 # pastel rotate exige una llamada por angulo, pero format acepta varios
 # colores: se agrupan las conversiones en pocos procesos y el score se
 # calcula en un unico bc. dEOKr2 lo resuelve el helper centralizado.
-local i lab degrees pct sv base_hex name_disp de_disp marker row rgb chip_rgb
+local i lab degrees pct sv base_hex name_disp de_disp marker
 local de_raw de_acrom
 local hsl hsl_base hsl_note hsl_const trailing pct_col h_col rot_col de_col
 local -i de_key de_limit
@@ -531,23 +532,17 @@ printf '>>INFO Columnas: Puntos Matiz Rotacion dEOKr2\n'
 # otra ventana, devolveria SU color8.
 local -r DIM_ON=$'\033[90m' DIM_OFF=$'\033[0m'
 
-# La fila se compone con escapes SGR truecolor calculados del hex #rrggbb, en
-# vez de una llamada a `pastel paint` por fragmento: eran cuatro procesos por
-# fila y ~1.6 ms cada uno. Sin TTY no se emite ningun escape.
-local -r SGR=$'\033['
+# La fila se pinta por fragmentos con el helper compartido: calcula el rgb y
+# el contraste del chip una sola vez para todos los consumidores, sin procesos
+# pastel por fila. Sin TTY el helper no emite escapes.
+if [[ ! -f "$SGR_HELPER_FILE" ]]; then
+    printf '%s>>FAIL helper %s no disponible.%s\n' \
+        "$C_RED" "${SGR_HELPER_FILE:t}" "$C_RST" >&2
+    return 1
+fi
+autoload -Uz "$SGR_HELPER_FILE"
 local -i use_color=0
 [[ -t 1 ]] && use_color=1
-
-# Texto de contraste de cada chip en una sola llamada: pastel textcolor acepta
-# varios colores y devuelve blanco o negro por linea. Si falla, blanco.
-local -a chip_texts=()
-chip_texts=("${(@f)$(pastel textcolor "${hexs[@]}" 2> /dev/null)}")
-if ((${#chip_texts[@]} != ${#hexs[@]})); then
-    chip_texts=()
-    for i in {1..$#hexs}; do
-        chip_texts+=('white')
-    done
-fi
 
 for i in {1..$#hexs}; do
     color="${hexs[i]}"
@@ -586,23 +581,23 @@ for i in {1..$#hexs}; do
     printf -v rest "  %s°  %s°%s" "$h_col" "$rot_col" "$de_col"
 
     if ((use_color)); then
-        # Color de la fila en truecolor, del hex a tres componentes.
-        printf -v rgb '%d;%d;%d' "$((16#${color:1:2}))" "$((16#${color:3:2}))" \
-            "$((16#${color:5:2}))"
-        # Texto del chip: pastel textcolor solo devuelve negro o blanco.
-        [[ "${chip_texts[i]}" == *'100.0%'* ]] && chip_rgb='255;255;255' || chip_rgb='0;0;0'
-        row=" ${SGR}38;2;${rgb}m${ROW_MARKER}${C_RST}"
-        row+="${SGR}48;2;${rgb}m${SGR}38;2;${chip_rgb}m ${color} ${C_RST}"
-        row+="${SGR}38;2;${rgb}m${ROW_SEPARATOR}${C_RST}  "
-        row+="${SGR}38;2;${rgb}m${ROW_SAMPLE_TEXT}${C_RST}"
-        row+="  ${pct_col}${DIM_ON}${rest}${DIM_OFF}"
-        [[ -n "$name_disp" ]] && row+="${SGR}38;2;${rgb}m · ${name_disp}${C_RST}"
-        [[ -n "$marker" ]] && row+="${SGR}38;2;${rgb}m${marker}${C_RST}"
+        printf ' '
+        "${SGR_HELPER_FILE:t}" -n "$color" "$ROW_MARKER"
+        "${SGR_HELPER_FILE:t}" -n --chip "$color" " $color "
+        "${SGR_HELPER_FILE:t}" -n "$color" "$ROW_SEPARATOR"
+        printf '  '
+        "${SGR_HELPER_FILE:t}" -n "$color" "$ROW_SAMPLE_TEXT"
+        printf '  %s%s%s%s' "$pct_col" "$DIM_ON" "$rest" "$DIM_OFF"
+        if [[ -n "$name_disp" ]]; then
+            "${SGR_HELPER_FILE:t}" -n "$color" " · ${name_disp}"
+        fi
+        [[ -n "$marker" ]] && "${SGR_HELPER_FILE:t}" -n "$color" "$marker"
     else
-        row=" ${ROW_MARKER} ${color} ${ROW_SEPARATOR}  ${ROW_SAMPLE_TEXT}"
-        row+="  ${pct_col}${rest}"
-        [[ -n "$name_disp" ]] && row+=" · ${name_disp}"
-        [[ -n "$marker" ]] && row+="${marker}"
+        printf ' %s %s %s  %s  %s%s' \
+            "$ROW_MARKER" "$color" "$ROW_SEPARATOR" "$ROW_SAMPLE_TEXT" \
+            "$pct_col" "$rest"
+        [[ -n "$name_disp" ]] && printf ' · %s' "$name_disp"
+        [[ -n "$marker" ]] && printf '%s' "$marker"
     fi
-    printf '%s\n' "$row"
+    printf '\n'
 done
