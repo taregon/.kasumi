@@ -86,10 +86,16 @@ if ((opt_help)); then
     return 0
 fi
 
-# Datos: orden del script original, C M Y K W R G B y sus brillantes.
-local -a base_idx=(6 5 3 0 7 1 2 4) base_names=(C M Y K W R G B)
-local -a bright_idx=(14 13 11 8 15 9 10 12)
-local -a bright_names=('*c' '*m' '*y' '*k' '*w' '*r' '*g' '*b')
+# Datos: indices en orden ascendente, con el nombre de cada color junto al
+# suyo; los brillantes suman 8 a los mismos nombres en el mismo orden.
+local -a base_idx=(0 1 2 3 4 5 6 7) base_names=(K R G Y B M C W)
+local -a bright_idx=(8 9 10 11 12 13 14 15)
+local -a bright_names=('*k' '*r' '*g' '*y' '*b' '*m' '*c' '*w')
+# Orden de la vista --text: el de matiz del script original, sin efecto del
+# orden ascendente de los indices aplicado a la rejilla.
+local -a text_base_idx=(6 5 3 0 7 1 2 4) text_base_names=(C M Y K W R G B)
+local -a text_bright_idx=(14 13 11 8 15 9 10 12)
+local -a text_bright_names=('*c' '*m' '*y' '*k' '*w' '*r' '*g' '*b')
 
 local -r SAMPLE='_g0w.'
 # Mismos marcadores que kzcolor-inspect usa en sus filas de angulo.
@@ -190,6 +196,15 @@ for ((block = 1; block <= 2; block++)); do
         fg_indices=("${bright_idx[@]}")
         bg_indices=("${bright_idx[@]}")
         bg_names=("${bright_names[@]}")
+    fi
+    if ((text_only)); then
+        if ((block == 1)); then
+            fg_indices=("${text_base_idx[@]}")
+            bg_names=("${text_base_names[@]}")
+        else
+            fg_indices=("${text_bright_idx[@]}")
+            bg_names=("${text_bright_names[@]}")
+        fi
     fi
 
     printf '%s' "$C_BOLD"
