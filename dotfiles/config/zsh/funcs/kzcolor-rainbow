@@ -11,11 +11,14 @@
 # Basado en Bash-Prompt-HOWTO y en la guia de colores de terminal de
 # chrisyeh96.github.io (2020/03/28).
 # Codigos usados: 38;5;N para primer plano y 48;5;N para fondo. Con --text se
-# omite el fondo y cada ronda se imprime en una sola fila. Con --hex se
+# omite la dimension de columnas y cada ronda se imprime en una sola fila, con
+# el estilo de bloque que kzcolor-inspect usa para sus filas de angulo: un
+# marcador a cada lado y texto de contraste sobre el color. Con --hex se
 # sustituye la muestra por el hex del tema de kitty de ese indice ANSI.
 #
 # Uso: kzcolor-rainbow [--text] [--hex]
-#   --text  Solo el texto de prueba en el color de cada ronda, sin fondo.
+#   --text  Solo el texto de prueba en el color de cada ronda, con el estilo
+#           de bloque de kzcolor-inspect; requiere kitty y pastel.
 #   --hex   El hex en lugar de la muestra, en la vista activa.
 
 emulate -L zsh
@@ -60,7 +63,8 @@ if ((opt_help)); then
     printf '      Muestra dos rondas de colores ANSI de 256 colores.\n'
     printf '  :: Argumentos\n'
     printf '      --text  Solo el texto de prueba en el color de cada ronda,\n'
-    printf '              sin color de fondo.\n'
+    printf '              con el bloque y el contraste de los angulos de\n'
+    printf '              kzcolor-inspect; requiere kitty y pastel.\n'
     printf '      --hex   El hex del color en vez de la muestra, en la vista\n'
     printf '              activa; combinable con --text.\n'
     return 0
@@ -71,7 +75,13 @@ local -a base_idx=(6 5 3 0 7 1 2 4) base_names=(C M Y K W R G B)
 local -a bright_idx=(14 13 11 8 15 9 10 12)
 local -a bright_names=('*c' '*m' '*y' '*k' '*w' '*r' '*g' '*b')
 
-local -r SAMPLE='g0w'
+local -r SAMPLE='_g0w.'
+# Mismos marcadores que kzcolor-inspect usa en sus filas de angulo.
+local -r PILL_PREFIX='▒' PILL_SUFFIX=$'\ue0b0' PILL_ICON=$'\uf4ee'
+# Dos espacios entre bloques: uno a cada lado, para centrar sobre el rotulo.
+local -i PILL_PAD=1
+local -i PILL_WIDTH=$((${#PILL_PREFIX} + 3 + ${#PILL_ICON} + ${#SAMPLE}
+    + ${#PILL_SUFFIX}))
 local -i PAD=2
 local -i cell_width=$((2 * PAD + ${#SAMPLE}))
 
@@ -94,9 +104,10 @@ done
 
 # ──「 HEX 」────────────────────────────────────────────────
 # Los indices 0-15 siguen el tema del terminal: el hex se lee de kitty, no de
-# una tabla fija. Con --hex se exige porque la muestra se sustituye por el hex.
+# una tabla fija. Hace falta con --hex y con --text, porque pastel pinta el
+# bloque con contraste a partir del hex.
 local -A hex_by_index=()
-if ((show_hex)); then
+if ((show_hex || text_only)); then
     if ! command -v kitty > /dev/null 2>&1; then
         printf '%s>>FAIL kitty no esta instalado.%s\n' "$C_RED" "$C_RST" >&2
         return 1
@@ -123,9 +134,15 @@ if ((show_hex)); then
     done
 fi
 
+# El bloque con contraste de --text usa los mismos comandos que kzcolor-inspect.
+if ((text_only && ! show_hex)) && ! command -v pastel > /dev/null 2>&1; then
+    printf '%s>>FAIL pastel no esta instalado.%s\n' "$C_RED" "$C_RST" >&2
+    return 1
+fi
+
 local -i block fg_pos bg_pos left right
 local -a rows=() fg_indices=() bg_indices=() bg_names=()
-local left_pad right_pad fg_code bg_code cell_text
+local left_pad right_pad fg_code bg_code cell_text pill_hex pill_fg pill_text
 # Toda celda mide cell_width: el relleno se reparte entre los dos lados, asi
 # que la vista activa solo cambia el contenido, nunca el ancho de la rejilla.
 local -i cell_pad=$PAD cell_tail=$PAD
@@ -135,6 +152,8 @@ if ((show_hex)); then
     cell_pad=1
     cell_tail=1
     cell_width=$((${#hex_by_index[${base_idx[1]}]} + cell_pad + cell_tail))
+elif ((text_only)); then
+    cell_width=$((PILL_WIDTH + 2 * PILL_PAD))
 fi
 
 # Dos bloques apilados: base x base y brillantes x brillantes. Cada bloque
@@ -164,21 +183,31 @@ for ((block = 1; block <= 2; block++)); do
     printf '%s\n' "$C_RST"
 
     if ((text_only)); then
-        # Sin fondo sobra la dimension de columnas: una fila por ronda.
+        # Sin la dimension de columnas: una fila por ronda. El bloque de
+        # contraste mide lo mismo que una celda de la rejilla.
         printf '%*s' "$((label_width + 2))" ''
         for ((fg_pos = 1; fg_pos <= ${#fg_indices[@]}; fg_pos++)); do
-            if ((use_color)); then
-                printf -v fg_code $'\033[38;5;%dm' "${fg_indices[fg_pos]}"
-            else
-                fg_code=''
-            fi
             if ((show_hex)); then
+                if ((use_color)); then
+                    printf -v fg_code $'\033[38;5;%dm' "${fg_indices[fg_pos]}"
+                else
+                    fg_code=''
+                fi
                 cell_text="${hex_by_index[${fg_indices[fg_pos]}]}"
+                printf '%s%*s%s%*s%s' "$fg_code" "$cell_pad" '' \
+                    "$cell_text" "$cell_tail" '' "$C_RST"
             else
-                cell_text="$SAMPLE"
+                pill_hex="${hex_by_index[${fg_indices[fg_pos]}]}"
+                pill_fg="$(pastel textcolor "$pill_hex" 2> /dev/null \
+                    | pastel format hex - 2> /dev/null)"
+                [[ -n "$pill_fg" ]] || pill_fg='black'
+                printf '%*s' "$PILL_PAD" ''
+                pastel paint "$pill_hex" -n "$PILL_PREFIX"
+                pill_text=" ${PILL_ICON} ${SAMPLE} "
+                pastel paint "$pill_fg" -o "$pill_hex" -n "$pill_text"
+                pastel paint "$pill_hex" -n "$PILL_SUFFIX"
+                printf '%*s' "$PILL_PAD" ''
             fi
-            printf '%s%*s%s%*s%s' \
-                "$fg_code" "$cell_pad" '' "$cell_text" "$cell_tail" '' "$C_RST"
         done
         printf '\n'
     else
