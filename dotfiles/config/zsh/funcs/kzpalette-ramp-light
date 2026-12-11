@@ -112,7 +112,8 @@ if [[ "$base" == "-h" || "$base" == "--help" ]]; then
     printf '      propiedad (lightness 0-100; oklab-l y hsl-lightness 0-1); L_oklch y\n'
     printf '      C_oklch son coordenadas medidas del hex final. El hex cuantiza a 8 bits\n'
     printf '      por canal.\n'
-    printf '      Oklch cilindrico (croma/hue): ver kzpalette-oklch-scale.\n'
+    printf '      Escala 100-900 con croma decreciente: ver\n'
+    printf '      kzpalette-oklch-scale.\n'
     printf '      Croma con matiz fijo: ver kzpalette-ramp-chroma.\n'
     printf '      Saturacion HSL: ver kzpalette-ramp-hsl.\n'
     return 0
@@ -308,10 +309,10 @@ except fit.FitError as error:
 # luminosidad y pastel recorta en todos los valores. Se nombran las
 # alternativas que si lo reproducen en vez de dejar probar a ciegas.
 if ceiling < MIN_USABLE_CEILING:
-    fail(f"{property_name} no reproduce este color: su croma se sale del gamut "
-         f"al mover la luminosidad, asi que no hay margen para una rampa. "
-         f"Ningun min/max lo arregla; prueba hsl-lightness o lightness, "
-         f"o parte de otro color", return_code=2)
+    fail(f"{property_name} no ofrece un rango reproducible para este color: su "
+         f"croma se sale del gamut al mover la luminosidad, asi que no hay "
+         f"margen para una rampa. Ningun min/max lo arregla; prueba "
+         f"hsl-lightness o lightness, o parte de otro color", return_code=2)
 
 # Con min en el techo o por encima no hay rango representable: los pasos se
 # aplanarian o descenderian. Es uso invalido, no un recorte silencioso.

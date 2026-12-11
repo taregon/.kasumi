@@ -132,8 +132,9 @@ if ((help)); then
     printf '      En data, L_oklch y C_oklch son coordenadas medidas del hex final.\n'
     printf '      El hex cuantiza a 8 bits por canal.\n'
     printf '      Para saturacion HSL: ver kzpalette-ramp-hsl.\n'
-    printf '      Matiz fijo, claridad variable: ver kzpalette-hue-harmonize y\n'
-    printf '      kzpalette-ramp-light; escala completa: ver kzpalette-oklch-scale.\n'
+    printf '      Matiz variable, S/L fijos: ver kzpalette-hue-harmonize.\n'
+    printf '      Claridad variable: ver kzpalette-ramp-light.\n'
+    printf '      Escala completa: ver kzpalette-oklch-scale.\n'
     return 0
 fi
 
