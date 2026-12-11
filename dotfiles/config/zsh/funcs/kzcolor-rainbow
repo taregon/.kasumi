@@ -10,11 +10,25 @@
 #
 # Basado en Bash-Prompt-HOWTO y en la guia de colores de terminal de
 # chrisyeh96.github.io (2020/03/28).
-# Codigos usados: 38;5;N para primer plano y 48;5;N para fondo. Con --text se
-# omite la dimension de columnas y cada ronda se imprime en una sola fila, con
-# el estilo de bloque que kzcolor-inspect usa para sus filas de angulo: un
-# marcador a cada lado y texto de contraste sobre el color. Con --hex se
-# sustituye la muestra por el hex del tema de kitty de ese indice ANSI.
+# Codigos usados: el color sondeado va indexado, 38;5;N para primer plano y
+# 48;5;N para fondo, para que el terminal resuelva el color de su paleta al
+# dibujar. La excepcion es el texto del chip de --text: negro o blanco reales
+# en truecolor, porque las entradas 0 y 7 de la paleta son los neutros del
+# tema y no los extremos, mientras que la decision de contraste se calcula
+# contra los extremos puros. Con --text se omite la dimension de columnas y
+# cada ronda se imprime en una sola fila, con el estilo de bloque que
+# kzcolor-inspect usa para sus filas de angulo: un marcador a cada lado y
+# texto de contraste sobre el color. El hex de kitty solo decide negro o
+# blanco. Con --hex se sustituye la muestra por ese hex como texto.
+#
+# El pintado indexado y la luminancia del chip viven aqui a proposito, aunque
+# lib/_kzcolor-sgr ya calcule luminancia para sus consumidores: ese helper
+# pinta hex arbitrarios en truecolor al estilo de pastel para los
+# kzpalette-*, mientras que esta vista sondea indices de la paleta del
+# terminal. Son dominios distintos; meter el modo indexado en el helper
+# propagaria la preferencia de esta vista a consumidores a los que no les
+# compete. La duplicacion es deliberada: no reunificar sin un segundo
+# consumidor que pinte por paleta.
 #
 # Uso: kzcolor-rainbow [--text] [--hex]
 #   --text  Solo el texto de prueba en el color de cada ronda, con el estilo
@@ -64,7 +78,9 @@ if ((opt_help)); then
     printf '  :: Argumentos\n'
     printf '      --text  Solo el texto de prueba en el color de cada ronda,\n'
     printf '              con el bloque y el contraste de los angulos de\n'
-    printf '              kzcolor-inspect; requiere kitty.\n'
+    printf '              kzcolor-inspect, en indices 256; kitty solo decide\n'
+    printf '              el contraste del chip, cuyo texto es negro o\n'
+    printf '              blanco reales sobre el indice.\n'
     printf '      --hex   El hex del color en vez de la muestra, en la vista\n'
     printf '              activa; combinable con --text.\n'
     return 0
@@ -85,7 +101,6 @@ local -i PILL_WIDTH=$((${#PILL_PREFIX} + 3 + ${#PILL_ICON} + ${#SAMPLE}
 # Texto del bloque: icono y muestra entre los tres espacios que PILL_WIDTH suma
 # aparte, para que el ancho y el contenido no puedan divergir.
 local -r PILL_TEXT=" ${PILL_ICON} ${SAMPLE} "
-local -r SGR_HELPER_FILE="${${(%):-%x}:h}/lib/_kzcolor-sgr"
 local -i PAD=2
 local -i cell_width=$((2 * PAD + ${#SAMPLE}))
 
@@ -108,8 +123,9 @@ done
 
 # ──「 HEX 」────────────────────────────────────────────────
 # Los indices 0-15 siguen el tema del terminal: el hex se lee de kitty, no de
-# una tabla fija. Hace falta con --hex y con --text, porque el bloque de --text
-# pinta el fondo y su texto de contraste a partir del hex.
+# una tabla fija. Hace falta con --hex y con --text: con --hex se muestra como
+# texto; con --text solo decide el negro o blanco del chip, porque el color
+# emitido es el indice y no el hex.
 local -A hex_by_index=()
 if ((show_hex || text_only)); then
     if ! command -v kitty > /dev/null 2>&1; then
@@ -139,20 +155,15 @@ if ((show_hex || text_only)); then
 fi
 
 # ──「 PINTADO 」───────────────────────────────────────────
-# El bloque con contraste de --text usa el helper compartido, que resuelve el
-# rgb y el texto negro o blanco una sola vez para todos los consumidores.
-if ((text_only && ! show_hex)); then
-    if [[ ! -f "$SGR_HELPER_FILE" ]]; then
-        printf '%s>>FAIL helper %s no disponible.%s\n' \
-            "$C_RED" "${SGR_HELPER_FILE:t}" "$C_RST" >&2
-        return 1
-    fi
-    autoload -Uz "$SGR_HELPER_FILE"
-fi
+# El bloque de --text se pinta aqui y no con lib/_kzcolor-sgr a proposito; ver
+# la cabecera sobre por que no se reunifica bajo el helper de truecolor.
 
-local -i block fg_pos bg_pos left right
+local -i block fg_pos bg_pos left right chan_pos
 local -a rows=() fg_indices=() bg_indices=() bg_names=()
-local left_pad right_pad fg_code bg_code cell_text pill_hex
+local left_pad right_pad fg_code bg_code cell_text pill_hex pill_idx chip_rgb
+local chan lin lum
+local -i pill_r pill_g pill_b
+local -a pill_chans=() pill_weights=(0.2126 0.7152 0.0722)
 # Toda celda mide cell_width: el relleno se reparte entre los dos lados, asi
 # que la vista activa solo cambia el contenido, nunca el ancho de la rejilla.
 local -i cell_pad=$PAD cell_tail=$PAD
@@ -207,11 +218,44 @@ for ((block = 1; block <= 2; block++)); do
                 printf '%s%*s%s%*s%s' "$fg_code" "$cell_pad" '' \
                     "$cell_text" "$cell_tail" '' "$C_RST"
             else
-                pill_hex="${(L)hex_by_index[${fg_indices[fg_pos]}]}"
+                pill_idx="${fg_indices[fg_pos]}"
+                pill_hex="${(L)hex_by_index[$pill_idx]}"
                 printf '%*s' "$PILL_PAD" ''
-                "${SGR_HELPER_FILE:t}" -n "$pill_hex" "$PILL_PREFIX"
-                "${SGR_HELPER_FILE:t}" -n --chip "$pill_hex" "$PILL_TEXT"
-                "${SGR_HELPER_FILE:t}" -n "$pill_hex" "$PILL_SUFFIX"
+                if ((use_color)); then
+                    printf -v fg_code $'\033[38;5;%dm' "$pill_idx"
+                else
+                    fg_code=''
+                fi
+                printf '%s%s%s' "$fg_code" "$PILL_PREFIX" "$C_RST"
+                if ((use_color)); then
+                    # Luminancia WCAG 2.1 duplicada a proposito respecto a
+                    # lib/_kzcolor-sgr; ver la cabecera. Gana el extremo de
+                    # mayor ratio contra el fondo: (L+0.05)/0.05 para el
+                    # negro y 1.05/(L+0.05) para el blanco.
+                    pill_r=$((16#${pill_hex:1:2}))
+                    pill_g=$((16#${pill_hex:3:2}))
+                    pill_b=$((16#${pill_hex:5:2}))
+                    pill_chans=($pill_r $pill_g $pill_b)
+                    lum=0
+                    for ((chan_pos = 1; chan_pos <= 3; chan_pos++)); do
+                        ((chan = pill_chans[chan_pos] / 255.0))
+                        if ((chan <= 0.03928)); then
+                            ((lin = chan / 12.92))
+                        else
+                            ((lin = ((chan + 0.055) / 1.055) ** 2.4))
+                        fi
+                        ((lum += pill_weights[chan_pos] * lin))
+                    done
+                    chip_rgb='0;0;0'
+                    if ((1.05 / (lum + 0.05) > (lum + 0.05) / 0.05)); then
+                        chip_rgb='255;255;255'
+                    fi
+                    printf '\033[38;2;%s;48;5;%dm%s\033[0m' \
+                        "$chip_rgb" "$pill_idx" "$PILL_TEXT"
+                else
+                    printf '%s' "$PILL_TEXT"
+                fi
+                printf '%s%s%s' "$fg_code" "$PILL_SUFFIX" "$C_RST"
                 printf '%*s' "$PILL_PAD" ''
             fi
         done

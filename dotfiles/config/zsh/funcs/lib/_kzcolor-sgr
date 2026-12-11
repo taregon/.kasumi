@@ -1,8 +1,8 @@
 # vim: filetype=zsh
 # Helper interno: pinta un texto con SGR truecolor derivado de un hex, sin
 # arrancar pastel. Unico punto comun para el rgb, el contraste WCAG y los
-# escapes. Lo usan kzcolor-rainbow, kzpalette-hue-harmonize, kzpalette-cluster
-# y las rampas y escalas de kzpalette.
+# escapes. Lo usan kzpalette-hue-harmonize, kzpalette-cluster y las rampas
+# y escalas de kzpalette.
 #
 # Uso: _kzcolor-sgr [-n] [--chip] <hex> <texto>
 #   -n       no emite salto de linea (como `pastel paint -n`)
