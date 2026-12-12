@@ -1,0 +1,415 @@
+# vim: filetype=zsh
+# Genera variantes de tono de un color base en OkLCh repartidas con la
+# secuencia de Van der Corput en base 2, o con rotaciones propias.
+#
+# El reparto VDC toma el bloque completo [n, 2n) de indices y n es potencia
+# de dos (1, 2, 4, 8 o 16): da giros a 360/n grados exactos y deja fuera el
+# indice que daria 0 grados, la fila identica al base. Un prefijo del bloque
+# no queda equidistante, y cambiar n rehace las rotaciones en vez de anadir
+# filas a las que ya estaban.
+#
+# Giro en OkLCh, no en HSL: `pastel rotate` gira en HSL, donde un giro no
+# mide la misma distancia percibida en todos los tonos. Aqui se rota H, L se
+# acota a [0.35, 0.80] para que la croma no se hunda (un amarillo a L=0.97
+# rotado saldria grisaceo) y el croma lo ajusta el modulo compartido hasta
+# que el ida y vuelta conserva L, C y H. Sin croma apreciable no hay tono que
+# girar: las filas repiten el color pedido.
+#
+# Uso: kzpalette-hue-vdc <color> [count] [--data] [--hue-rotations LISTA]
+#   count      — filas VDC: 1, 2, 4, 8 o 16 (defecto: 16, todas las validas)
+#   --data     — tabla parseable por stdout con el nombre entrecomillado al
+#               final; sin el, vista humana
+#   --hue-rotations L — rotaciones propias en grados, normalizadas a
+#               [0,360); sustituye el reparto VDC. No se combina con count
+#
+# Cada fila es una rotacion del tono del base. Sin --data se muestra como en
+# hue-harmonize (marcador, chip y muestra); con --data se emite hex, la
+# rotacion aplicada, la croma medida y el nombre entrecomillado.
+
+setopt localoptions noksharrays
+
+# Colores ANSI antes del parseo: un flag invalido tambien avisa con color.
+if [[ -t 1 ]]; then
+    local -r C_BLU=$'\033[0;34m' C_YEL=$'\033[0;33m' C_RED=$'\033[0;31m' C_RST=$'\033[0m'
+else
+    local -r C_BLU='' C_YEL='' C_RED='' C_RST=''
+fi
+
+# ──「 ARGUMENTOS 」────────────────────────────────────────
+# Una pasada con flags: --hue-rotations consume su valor en el argumento
+# siguiente o tras el '=', asi que el bucle necesita shift.
+local -r USAGE='kzpalette-hue-vdc <color> [count] [--data] [--hue-rotations LISTA]'
+local flag_data=0 flag_help=0 rotations_argument=''
+local -a _pos=()
+while (($# > 0)); do
+    case "$1" in
+        -h | --help)
+            flag_help=1
+            ;;
+        --data)
+            flag_data=1
+            ;;
+        --hue-rotations | --hue-rotations=*)
+            if [[ "$1" == --hue-rotations ]]; then
+                if (($# < 2)); then
+                    printf '%s>>FAIL --hue-rotations necesita una lista de rotaciones.%s\n' \
+                        "$C_RED" "$C_RST" >&2
+                    printf '   Uso: %s.\n' "$USAGE" >&2
+                    return 2
+                fi
+                rotations_argument="$2"
+                shift
+            else
+                rotations_argument="${1#*=}"
+            fi
+            if [[ -z "$rotations_argument" ]]; then
+                printf '%s>>FAIL --hue-rotations necesita una lista de rotaciones.%s\n' \
+                    "$C_RED" "$C_RST" >&2
+                printf '   Uso: %s.\n' "$USAGE" >&2
+                return 2
+            fi
+            ;;
+        -[0-9]*)
+            _pos+=("$1")
+            ;;
+        -*)
+            printf '%s>>FAIL Opcion desconocida: %s.%s\n' "$C_RED" "$1" "$C_RST" >&2
+            printf '   Uso: %s.\n' "$USAGE" >&2
+            return 2
+            ;;
+        *)
+            _pos+=("$1")
+            ;;
+    esac
+    shift
+done
+local base="${_pos[1]:-}"
+local count_argument="${_pos[2]:-}"
+local -r INSPECT_CMD='kzcolor-inspect'
+local -r OKLCH_FIT_MODULE="${${(%):-%x}:h}/lib/_kzpalette_oklch_fit.py"
+local -r SGR_HELPER_FILE="${${(%):-%x}:h}/lib/_kzcolor-sgr"
+# Tope de filas con --hue-rotations: el mismo que el mayor bloque VDC.
+local -r ROTATIONS_MAX=16
+local -r ROTATION_RE='^[+-]?[0-9]+(\.[0-9]+)?$'
+# Fila humana: marcador y chip (fondo = color, texto de contraste), como en
+# hue-harmonize. El ancho del angulo cubre el giro mas largo (348.75).
+local -r ROW_MARKER='▒' ROW_SEPARATOR=$'\ue0b0'
+local -r ROW_SAMPLE_TEXT="Blowzy night-frumps vex'd Jack Q."
+local -r ROW_ANGLE_WIDTH=8
+
+# ──「 AYUDA 」───────────────────────────────────────────────
+if ((flag_help)); then
+    printf '%s>>HELP Uso: %s%s\n' "$C_BLU" "$USAGE" "$C_RST"
+    printf '  :: Que hace\n'
+    printf '      Gira el tono en OkLCh con la secuencia de Van der Corput o\n'
+    printf '      con rotaciones propias, para recorrer la rueda por igual.\n'
+    printf '  :: Argumentos\n'
+    printf '      <color>    Color base (hex, nombre o formato pastel)\n'
+    printf '      [count]    Filas VDC: 1|2|4|8|16 (defecto: 16, todas las validas)\n'
+    printf '      [--data]   Tabla parseable por stdout en vez de la vista humana.\n'
+    printf '      --hue-rotations L\n'
+    printf '                 Rotaciones propias en grados (comas o espacios),\n'
+    printf '                 normalizadas a [0,360): 1-%s filas, sin 0 y sin\n' "$ROTATIONS_MAX"
+    printf '                 repetidas tras normalizar. No se combina con count.\n'
+    printf '  :: Detalles\n'
+    printf '      Sin --data   Una fila por rotacion: marcador y chip del hex\n'
+    printf '                   (fondo del color, texto de contraste), muestra de\n'
+    printf '                   texto y dos columnas que la cabecera >>INFO\n'
+    printf '                   Columnas nombra en orden:\n'
+    printf '                   Rotacion  giro aplicado al tono, en grados\n'
+    printf '                   C_oklch   croma medida del hex generado\n'
+    printf '      Con --data   Contrato parseable: hex rotate_deg C_oklch name.\n'
+    printf '                   name va entrecomillado, es el resto de la linea si\n'
+    printf '                   tiene espacios, y puede ir vacio ("").\n'
+    printf '                   Cabecera: >>INFO Columnas, >>INFO Base y\n'
+    printf '                   >>INFO Rotaciones.\n'
+    printf '  :: Notas\n'
+    printf '      Giro en OkLCh con L acotada a 0.35-0.80 para que la croma no se\n'
+    printf '      hunda; con un base casi acromatico las filas repiten el pedido.\n'
+    printf '      El nombre sale siempre: pintado en la vista humana y campo\n'
+    printf '      entrecomillado con --data; si el servicio no responde, aviso\n'
+    printf '      >>WARN por stderr y el campo va vacio. >>WARN y >>FAIL van\n'
+    printf '      por stderr. El hex cuantiza a 8 bits por canal.\n'
+    printf '      Armonias en HSL con lista cerrada: ver kzpalette-hue-harmonize.\n'
+    return 0
+fi
+
+if [[ -z "$base" ]]; then
+    printf '%s>>FAIL Falta el color base.%s\n' "$C_RED" "$C_RST" >&2
+    printf '   Uso: %s.\n' "$USAGE" >&2
+    return 2
+fi
+
+if ((${#_pos[@]} > 2)); then
+    printf '%s>>FAIL Demasiados argumentos posicionales.%s\n' "$C_RED" "$C_RST" >&2
+    printf '   Uso: %s.\n' "$USAGE" >&2
+    return 2
+fi
+
+# ──「 ROTACIONES PROPIAS 」──────────────────────────────────
+# Se normalizan a [0,360) y se rechaza repetir el mismo giro ya normalizado:
+# 10 y 370 son el mismo color, y contarlos dos veces duplicaria la fila.
+# El 0 se rechaza porque repetiria el color pedido.
+local -a rotations_degrees=()
+if [[ -n "$rotations_argument" ]]; then
+    if [[ -n "$count_argument" ]]; then
+        printf '%s>>FAIL count y --hue-rotations no se combinan.%s\n' \
+            "$C_RED" "$C_RST" >&2
+        printf '   Uso: %s.\n' "$USAGE" >&2
+        return 2
+    fi
+    local -a raw_tokens=() seen_degrees=()
+    local token degrees_text previous_degree
+    local -i is_duplicate
+    local -F 6 degrees
+    raw_tokens=(${=rotations_argument//,/ })
+    if ((${#raw_tokens[@]} == 0 || ${#raw_tokens[@]} > ROTATIONS_MAX)); then
+        printf '%s>>FAIL --hue-rotations admite de 1 a %d rotaciones: %s.%s\n' \
+            "$C_RED" "$ROTATIONS_MAX" "${#raw_tokens[@]}" "$C_RST" >&2
+        return 2
+    fi
+    for token in "${raw_tokens[@]}"; do
+        if [[ ! "$token" =~ $ROTATION_RE ]]; then
+            printf '%s>>FAIL rotacion invalida en --hue-rotations: %s.%s\n' \
+                "$C_RED" "$token" "$C_RST" >&2
+            printf '   Admite grados con decimales (punto, no coma); separa con\n' >&2
+            printf '   comas o espacios.\n' >&2
+            return 2
+        fi
+        degrees=$token
+        degrees=$(((degrees % 360 + 360) % 360))
+        if ((degrees == 0)); then
+            printf '%s>>FAIL --hue-rotations no admite la rotacion 0: repetiria el color pedido.%s\n' \
+                "$C_RED" "$C_RST" >&2
+            return 2
+        fi
+        printf -v degrees_text '%g' "$degrees"
+        is_duplicate=0
+        for previous_degree in "${seen_degrees[@]}"; do
+            if [[ "$previous_degree" == "$degrees_text" ]]; then
+                is_duplicate=1
+                break
+            fi
+        done
+        if ((is_duplicate)); then
+            printf '%s>>FAIL rotacion repetida en --hue-rotations: %s.%s\n' \
+                "$C_RED" "$degrees_text" "$C_RST" >&2
+            return 2
+        fi
+        seen_degrees+=("$degrees_text")
+        rotations_degrees+=("$degrees_text")
+    done
+fi
+
+# Sin rotaciones propias manda count: solo bloques completos VDC, potencias
+# de dos. Sin count, el bloque mayor (16): todos los colores validos.
+local -i expected_count
+if ((${#rotations_degrees[@]} > 0)); then
+    expected_count=${#rotations_degrees[@]}
+else
+    case "${count_argument:-16}" in
+        1 | 2 | 4 | 8 | 16)
+            expected_count=$((10#${count_argument:-16}))
+            ;;
+        *)
+            printf '%s>>FAIL count debe ser 1, 2, 4, 8 o 16.%s\n' \
+                "$C_RED" "$C_RST" >&2
+            printf '   Recibido: count=%s.\n' "$count_argument" >&2
+            return 2
+            ;;
+    esac
+fi
+
+# ──「 DEPENDENCIAS 」────────────────────────────────────────
+if ! command -v pastel > /dev/null 2>&1; then
+    printf '%s>>FAIL pastel no esta instalado.%s\n' "$C_RED" "$C_RST" >&2
+    printf '   Instala con: paru -S pastel.\n' >&2
+    return 1
+fi
+
+if ! command -v python3 > /dev/null 2>&1; then
+    printf '%s>>FAIL python3 no esta instalado.%s\n' "$C_RED" "$C_RST" >&2
+    printf '   Instala con: paru -S python3.\n' >&2
+    return 1
+fi
+
+local base_hex
+base_hex="$(pastel format hex "$base" 2> /dev/null)"
+if [[ -z "$base_hex" ]]; then
+    printf '%s>>FAIL color base invalido: %s.%s\n' "$C_RED" "$base" "$C_RST" >&2
+    return 2
+fi
+
+# ──「 GENERACION 」──────────────────────────────────────────
+# Un solo proceso python resuelve todas las rotaciones con el modulo
+# compartido; dos campos por linea: hex y grados.
+local vdc_output vdc_rc
+vdc_output="$(python3 - "$base_hex" "$OKLCH_FIT_MODULE" "$expected_count" \
+    "${(j:,:)rotations_degrees}" << 'PY'
+import importlib.util
+import sys
+
+color, module_path, raw_count, rotations_argument = sys.argv[1:5]
+count = int(raw_count)
+# Lista vacia = bloque Van der Corput; con rotaciones propias el reparto lo
+# eligio el usuario y solo se aplica la misma tuberia por fila.
+requested_rotations = (
+    [float(value) for value in rotations_argument.split(",")]
+    if rotations_argument else []
+)
+
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("kz_oklch_fit", module_path)
+fit = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(fit)
+
+# Extremos que evitan la variante casi blanca: a L muy alta el gamut sRGB
+# apenas admite croma, asi que un amarillo (L=0.97) rotado sale grisaceo y
+# las filas se vuelven indistinguibles. Acotar L es apartarse a proposito
+# del color pedido: se conserva el tono, no la claridad.
+VDC_L_MIN = 0.35
+VDC_L_MAX = 0.80
+# Sin croma no hay tono que girar: las filas repiten el color pedido.
+NEUTRAL_CHROMA = 0.005
+
+def radical_inverse(index, base=2):
+    """Van der Corput: inversa radical del indice en la base dada.
+
+    Reparte una rejilla de indices sobre [0, 1) sin que dos consecutivos
+    caigan juntos: de ahi que el bloque [n, 2n) cubra la rueda de tono por
+    igual. No sustituir por (indice - n) / n: para n potencia de dos da las
+    mismas rotaciones, pero se pierde el reparto al cambiar el numero de filas.
+    """
+    value = 0.0
+    factor = 1.0 / base
+    while index:
+        value += factor * (index % base)
+        index //= base
+        factor /= base
+    return value
+
+try:
+    lightness, chroma, hue = fit.read_oklch(color)
+    target_lightness = lightness
+    if chroma > NEUTRAL_CHROMA:
+        target_lightness = min(VDC_L_MAX, max(VDC_L_MIN, lightness))
+    applied_rotations = requested_rotations or [
+        360.0 * radical_inverse(index) for index in range(count, 2 * count)
+    ]
+    for rotation in applied_rotations:
+        # fit_chroma, no pastel directo: pastel no falla, recorta, y al
+        # recortar el hex pierde el tono pedido sin avisar. El modulo baja el
+        # croma lo justo para que el ida y vuelta conserve L, C y H.
+        rounded_hex, _ = fit.fit_chroma(
+            target_lightness, (hue + rotation) % 360.0, chroma
+        )
+        print(f"{rounded_hex} {rotation:g}")
+except fit.FitError as error:
+    print(f">>FAIL {error}", file=sys.stderr)
+    raise SystemExit(1)
+PY
+)"
+vdc_rc=$?
+if ((vdc_rc != 0)); then
+    printf '%s>>FAIL no se pudieron calcular las muestras VDC en OkLCh.%s\n' \
+        "$C_RED" "$C_RST" >&2
+    return 1
+fi
+
+local -a hexs=() rotations=() color_names=() lchs=() cs=()
+local vdc_line i name_esc
+for vdc_line in "${(@f)vdc_output}"; do
+    # Dos campos por linea: hex y grados. Una linea coja no se acepta.
+    [[ "$vdc_line" == *" "* ]] || continue
+    hexs+=("${vdc_line%% *}")
+    rotations+=("${vdc_line##* }")
+done
+if ((${#hexs[@]} != expected_count || ${#rotations[@]} != expected_count)); then
+    printf '%s>>FAIL calculo incompleto de las muestras VDC.%s\n' \
+        "$C_RED" "$C_RST" >&2
+    return 1
+fi
+
+# Croma medida de cada hex final, en un solo lote de pastel.
+lchs=("${(@f)$(pastel format oklch "${hexs[@]}")}")
+if ((${#lchs[@]} != expected_count)); then
+    printf '%s>>FAIL pastel no devolvio la croma de los colores.%s\n' \
+        "$C_RED" "$C_RST" >&2
+    return 1
+fi
+local oklch lch rest
+for ((i = 1; i <= expected_count; i++)); do
+    oklch="${lchs[i]}"
+    lch="${oklch#*\(}"
+    lch="${lch%\)}"
+    rest="${lch#*, }"
+    cs+=("${rest%%,*}")
+done
+
+# Nombres desde color.pizza (instancia local), siempre. La lista se acepta
+# solo completa: el helper degrada a lineas vacias y (@f) las colapsa, asi
+# que una cantidad distinta desalinearia los nombres; en ese caso la columna
+# sale vacia y el aviso va por stderr.
+if ! whence -w "$INSPECT_CMD" > /dev/null 2>&1; then
+    autoload -Uz "$INSPECT_CMD" 2> /dev/null || true
+fi
+# Un helper ausente falla en la llamada; el conteo lo trata como degradacion.
+color_names=("${(@f)$("$INSPECT_CMD" --names "${hexs[@]}" 2> /dev/null)}")
+if ((${#color_names[@]} != ${#hexs[@]})); then
+    color_names=()
+    for ((i = 1; i <= ${#hexs[@]}; i++)); do
+        color_names+=('')
+    done
+    printf '%s>>WARN nombres no disponibles; columna name vacia.%s\n' \
+        "$C_YEL" "$C_RST" >&2
+fi
+
+# ──「 VISTAS 」──────────────────────────────────────────────
+if ((flag_data)); then
+    printf '>>INFO Columnas: hex rotate_deg C_oklch name\n'
+    printf '>>INFO Base: %s\n' "$base_hex"
+    printf '>>INFO Rotaciones: %s\n' "$expected_count"
+    for ((i = 1; i <= expected_count; i++)); do
+        name_esc="${color_names[i]//\\/\\\\}"
+        name_esc="${name_esc//\"/\\\"}"
+        printf '%s %s %s "%s"\n' \
+            "${hexs[i]}" "${rotations[i]}" "${cs[i]}" "$name_esc"
+    done
+    return 0
+fi
+
+# Vista humana (sin --data): marcador, chip del hex y muestra de texto, con
+# la rotacion y la croma medida como columnas numericas.
+printf '>>INFO Columnas: Rotacion C_oklch\n'
+if [[ ! -f "$SGR_HELPER_FILE" ]]; then
+    printf '%s>>FAIL helper %s no disponible.%s\n' \
+        "$C_RED" "${SGR_HELPER_FILE:t}" "$C_RST" >&2
+    return 1
+fi
+autoload -Uz "$SGR_HELPER_FILE"
+local -i use_color=0
+[[ -t 1 ]] && use_color=1
+local -r DIM_ON=$'\033[90m' DIM_OFF=$'\033[0m'
+local rot_col name_disp
+
+for ((i = 1; i <= expected_count; i++)); do
+    printf -v rot_col "%${ROW_ANGLE_WIDTH}s" "${rotations[i]}"
+    name_disp="${color_names[i]:-}"
+    if ((use_color)); then
+        printf ' '
+        "${SGR_HELPER_FILE:t}" -n "${hexs[i]}" "$ROW_MARKER"
+        "${SGR_HELPER_FILE:t}" -n --chip "${hexs[i]}" " ${hexs[i]} "
+        "${SGR_HELPER_FILE:t}" -n "${hexs[i]}" "$ROW_SEPARATOR"
+        printf '  '
+        "${SGR_HELPER_FILE:t}" -n "${hexs[i]}" "$ROW_SAMPLE_TEXT"
+        printf '  %s°%s  %s%s' "$rot_col" "$DIM_ON" "${cs[i]}" "$DIM_OFF"
+        [[ -n "$name_disp" ]] && \
+            "${SGR_HELPER_FILE:t}" -n "${hexs[i]}" " · ${name_disp}"
+    else
+        printf ' %s %s %s  %s  %s°  %s' \
+            "$ROW_MARKER" "${hexs[i]}" "$ROW_SEPARATOR" "$ROW_SAMPLE_TEXT" \
+            "$rot_col" "${cs[i]}"
+        [[ -n "$name_disp" ]] && printf ' · %s' "$name_disp"
+    fi
+    printf '\n'
+done
