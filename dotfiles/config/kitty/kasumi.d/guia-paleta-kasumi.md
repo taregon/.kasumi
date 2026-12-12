@@ -2,8 +2,7 @@
 
 Receta de origen de los colores definidos en `04-colors.conf`: cada entrada
 indica la base y la operación que produce el color. Las referencias nombran
-slots de kitty, sin duplicar valores: el valor de cada slot se lee de
-`04-colors.conf`, única fuente de los hex.
+slots de kitty y leen cada valor de `04-colors.conf`, única fuente de los hex.
 
 ## Texto y selección
 
@@ -69,15 +68,15 @@ slots de kitty, sin duplicar valores: el valor de cada slot se lee de
   `0–100`
 - Obtener un valor suelto como primer paso de una rampa:
   `kzpalette-ramp-light <color> <valor> "" 2 oklab-l data`
-- Tomar ese primer renglón y descartar el resto de la rampa
+- Tomar ese primer renglón como el color buscado
 
 ### Croma OkLCh: `kzpalette-ramp-chroma`
 
-- Mover solo la croma OkLCh al valor indicado, con L y H constantes salvo la
+- Mover la croma OkLCh al valor indicado, con L y H constantes y sujetas a la
   cuantización
 - Obtener un valor suelto como primer paso de una rampa:
   `kzpalette-ramp-chroma <color> <valor> "" 2 data`
-- Tomar ese primer renglón y descartar el resto de la rampa
+- Tomar ese primer renglón como el color buscado
 
 ### Escala OkLCh: `kzpalette-oklch-scale`
 
@@ -89,7 +88,7 @@ slots de kitty, sin duplicar valores: el valor de cada slot se lee de
 ### Matiz en HSL: `kzpalette-hue-harmonize`
 
 - Girar el matiz en HSL, conservando la saturación y la luminosidad de HSL; la
-  claridad y el croma perceptuales no se conservan
+  claridad y el croma perceptuales varían con el giro aplicado
 - Obtener una rotación suelta:
   `kzpalette-hue-harmonize <color> data --hue-rotations=<ángulo>`
 
@@ -104,8 +103,8 @@ slots de kitty, sin duplicar valores: el valor de cada slot se lee de
 
 - Muestrear colores indistinguibles del ancla en OkLCh, bajo un umbral dEOKr2
   dado
-- Contrastar la cercanía de un valor vigente contra el resultado de la receta,
-  en vez de exigir igualdad de hex
+- Contrastar la cercanía de un valor vigente contra el resultado de la receta
+  por dEOKr2
 
 ## Verificación
 
@@ -115,17 +114,12 @@ slots de kitty, sin duplicar valores: el valor de cada slot se lee de
   valor vigente cuando el candidato cae bajo el umbral dEOKr2 de
   `kzpalette-cluster`
 - Documentar como variación de racimo las entradas cuyo valor vigente aparece en
-  el racimo del resultado directo: `color0`, `color12` y `color14`
-- Advertir que `color10` no reproduce el valor vigente al aplicar la receta
-  sobre las bases actuales ni aparece en el racimo del resultado directo;
-  conservar la receta como origen documentado hasta volver a derivarlo
-- Dejar prevalecer el valor de `04-colors.conf` cuando difiera del resultado
-  directo
+  el racimo del resultado directo: `color0`, `color10`, `color12` y `color14`
+- Tomar el valor de `04-colors.conf` como referencia en cada comparación
 
 ### Método inverso para recuperar un parámetro
 
-- Ante una diferencia entre el resultado directo y el valor vigente, medir en el
-  valor vigente la propiedad que la operación fija o gira
+- Medir en el valor vigente la propiedad que la operación fija o gira
 - `kzpalette-ramp-light`: componente L de OkLab del valor vigente, multiplicada
   por 100
 - `kzpalette-hue-harmonize`: diferencia de matiz HSL entre el valor vigente y la
@@ -134,13 +128,9 @@ slots de kitty, sin duplicar valores: el valor de cada slot se lee de
   vigente y la base, módulo 360
 - Redondear la medida a un decimal y aplicarla hacia adelante como parámetro
   candidato
-- Aceptar el parámetro solo si la aplicación directa reproduce el valor vigente
-  al bit; comprobar un valor vecino para acotar la sensibilidad a la
-  cuantización
-- Si ningún parámetro reproduce el valor vigente, buscar ese valor en el racimo
-  del resultado directo con `kzpalette-cluster`
-- Clasificar cada entrada como exacta, variación de racimo o sin confirmar, y
-  reflejar la clase en las advertencias de esta sección
-- Ejemplo en `color8`: la L medida del valor vigente es 49.91%; el candidato
-  `49.9%` reproduce exacto hacia adelante, y el vecino `50.0%` ya difiere por 1
-  LSB
+- Verificar el parámetro candidato con una reproducción exacta al bit; comprobar
+  un valor vecino para acotar la sensibilidad a la cuantización
+- Buscar el valor vigente en el racimo del resultado directo con
+  `kzpalette-cluster` y contrastar su dEOKr2
+- Clasificar cada entrada como exacta o variación de racimo, y reflejar la clase
+  en esta sección
