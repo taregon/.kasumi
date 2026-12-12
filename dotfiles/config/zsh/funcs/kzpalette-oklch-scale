@@ -328,7 +328,7 @@ for line in "${(@f)pyout}"; do
         name_suffix=''
         [[ -n "${color_names[idx]:-}" ]] && name_suffix=" ── ${color_names[idx]}"
         "${SGR_HELPER_FILE:t}" "$hex" \
-            "▋  ${ICON}   Lorem ipsum dolor sit amet  │ Oklch ├── ${hex} ──  ${step}  ── C ${chroma} ──┤  🮍███🮌${name_suffix}${anchor_mark} "
+            "▋  ${ICON}   Lorem ipsum dolor sit amet  ├── ${hex} ──  ${step}  ── C ${chroma} ──┤  🮍███🮌${name_suffix}${anchor_mark} "
     else
         if [[ -n "$anchor_mark" ]]; then
             is_anchor=1
