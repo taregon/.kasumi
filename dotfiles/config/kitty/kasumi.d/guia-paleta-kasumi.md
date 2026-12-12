@@ -19,10 +19,10 @@ slots de kitty, sin duplicar valores: el valor de cada slot se lee de
 
 ### Negro
 
-- `color0`: paso `400` de la escala de `kzpalette-oklch-scale` sobre
-  `background` con ancla `500`
-- `color8`: `foreground` con la propiedad `oklab-l` fijada a `49.9%` mediante
-  `kzpalette-ramp-light`
+- `color0`: paso `600` de la escala de `kzpalette-oklch-scale` sobre
+  `background` con ancla `700`
+- `color8`: paso `200` de la escala de `kzpalette-oklch-scale` sobre
+  `background` con ancla `700`
 
 ### Rojo
 
@@ -115,7 +115,7 @@ slots de kitty, sin duplicar valores: el valor de cada slot se lee de
   valor vigente cuando el candidato cae bajo el umbral dEOKr2 de
   `kzpalette-cluster`
 - Documentar como variación de racimo las entradas cuyo valor vigente aparece en
-  el racimo del resultado directo: `color12` y `color14`
+  el racimo del resultado directo: `color0`, `color12` y `color14`
 - Advertir que `color10` no reproduce el valor vigente al aplicar la receta
   sobre las bases actuales ni aparece en el racimo del resultado directo;
   conservar la receta como origen documentado hasta volver a derivarlo
