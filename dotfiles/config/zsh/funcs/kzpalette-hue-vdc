@@ -15,12 +15,13 @@
 # que el ida y vuelta conserva L, C y H. Sin croma apreciable no hay tono que
 # girar: las filas repiten el color pedido.
 #
-# Uso: kzpalette-hue-vdc <color> [count] [--data] [--hue-rotations LISTA]
-#   count      — filas VDC: 1, 2, 4, 8 o 16 (defecto: 16, todas las validas)
+# Uso: kzpalette-hue-vdc <color> [preset] [--data] [--hue-rotations LISTA]
+#   preset     — bloque VDC por indice: 1 a 5, resuelto a 1, 2, 4, 8 o 16
+#               filas (defecto: 5, todas las validas)
 #   --data     — tabla parseable por stdout con el nombre entrecomillado al
 #               final; sin el, vista humana
 #   --hue-rotations L — rotaciones propias en grados, normalizadas a
-#               [0,360); sustituye el reparto VDC. No se combina con count
+#               [0,360); sustituye el reparto VDC. No se combina con preset
 #
 # Con --hue-rotations, un giro que pertenezca a algun bloque VDC valido
 # (multiplo de 11.25 grados) lleva la etiqueta vdc; el resto, sin ella. Sin
@@ -42,7 +43,7 @@ fi
 # ──「 ARGUMENTOS 」────────────────────────────────────────
 # Una pasada con flags: --hue-rotations consume su valor en el argumento
 # siguiente o tras el '=', asi que el bucle necesita shift.
-local -r USAGE='kzpalette-hue-vdc <color> [count] [--data] [--hue-rotations LISTA]'
+local -r USAGE='kzpalette-hue-vdc <color> [preset] [--data] [--hue-rotations LISTA]'
 local flag_data=0 flag_help=0 rotations_argument=''
 local -a _pos=()
 while (($# > 0)); do
@@ -88,10 +89,12 @@ while (($# > 0)); do
     shift
 done
 local base="${_pos[1]:-}"
-local count_argument="${_pos[2]:-}"
+local preset_argument="${_pos[2]:-}"
 local -r INSPECT_CMD='kzcolor-inspect'
 local -r OKLCH_FIT_MODULE="${${(%):-%x}:h}/lib/_kzpalette_oklch_fit.py"
 local -r SGR_HELPER_FILE="${${(%):-%x}:h}/lib/_kzcolor-sgr"
+# Presets de invocacion 1 a 5, resueltos a las potencias de dos validas.
+local -ar PRESET_COUNTS=(1 2 4 8 16)
 # Tope de filas con --hue-rotations: el mismo que el mayor bloque VDC.
 local -r ROTATIONS_MAX=16
 local -r ROTATION_RE='^[+-]?[0-9]+(\.[0-9]+)?$'
@@ -109,12 +112,13 @@ if ((flag_help)); then
     printf '      con rotaciones propias, para recorrer la rueda por igual.\n'
     printf '  :: Argumentos\n'
     printf '      <color>    Color base (hex, nombre o formato pastel)\n'
-    printf '      [count]    Filas VDC: 1|2|4|8|16 (defecto: 16, todas las validas)\n'
+    printf '      [preset]   Bloque VDC por indice: 1|2|3|4|5, resuelto a 1, 2, 4,\n'
+    printf '                 8 o 16 filas (defecto: 5, todas las validas)\n'
     printf '      [--data]   Tabla parseable por stdout en vez de la vista humana.\n'
     printf '      --hue-rotations L\n'
     printf '                 Rotaciones propias en grados (comas o espacios),\n'
     printf '                 normalizadas a [0,360): 1-%s filas, sin 0 y sin\n' "$ROTATIONS_MAX"
-    printf '                 repetidas tras normalizar. No se combina con count.\n'
+    printf '                 repetidas tras normalizar. No se combina con preset.\n'
     printf '                 Los giros de algun bloque VDC valido llevan etiqueta vdc.\n'
     printf '  :: Detalles\n'
     printf '      Sin --data   Una fila por rotacion: marcador y chip del hex\n'
@@ -160,8 +164,8 @@ fi
 # El 0 se rechaza porque repetiria el color pedido.
 local -a rotations_degrees=()
 if [[ -n "$rotations_argument" ]]; then
-    if [[ -n "$count_argument" ]]; then
-        printf '%s>>FAIL count y --hue-rotations no se combinan.%s\n' \
+    if [[ -n "$preset_argument" ]]; then
+        printf '%s>>FAIL preset y --hue-rotations no se combinan.%s\n' \
             "$C_RED" "$C_RST" >&2
         printf '   Uso: %s.\n' "$USAGE" >&2
         return 2
@@ -209,20 +213,21 @@ if [[ -n "$rotations_argument" ]]; then
     done
 fi
 
-# Sin rotaciones propias manda count: solo bloques completos VDC, potencias
-# de dos. Sin count, el bloque mayor (16): todos los colores validos.
+# Sin rotaciones propias manda el preset: indice 1 a 5 resuelto a los
+# bloques completos VDC (potencias de dos). Sin preset, el mayor (5 = 16):
+# todos los colores validos.
 local -i expected_count
 if ((${#rotations_degrees[@]} > 0)); then
     expected_count=${#rotations_degrees[@]}
 else
-    case "${count_argument:-16}" in
-        1 | 2 | 4 | 8 | 16)
-            expected_count=$((10#${count_argument:-16}))
+    case "${preset_argument:-5}" in
+        1 | 2 | 3 | 4 | 5)
+            expected_count=${PRESET_COUNTS[${preset_argument:-5}]}
             ;;
         *)
-            printf '%s>>FAIL count debe ser 1, 2, 4, 8 o 16.%s\n' \
+            printf '%s>>FAIL preset debe ser un entero de 1 a 5.%s\n' \
                 "$C_RED" "$C_RST" >&2
-            printf '   Recibido: count=%s.\n' "$count_argument" >&2
+            printf '   Recibido: preset=%s.\n' "$preset_argument" >&2
             return 2
             ;;
     esac
