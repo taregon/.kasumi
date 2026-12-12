@@ -7,7 +7,9 @@ slots de kitty, sin duplicar valores: el valor de cada slot se lee de
 
 ## Texto y selección
 
-- `foreground`: **base** de texto
+- `foreground`: fila de tono de `kzcolor-inspect` sobre `color6` a `348.75°`,
+  seguida de `kzpalette-ramp-chroma` en `0.0170` y de la propiedad `oklab-l`
+  fijada a `84.8%` mediante `kzpalette-ramp-light`
 - `background`: **base** de fondo del terminal
 - `selection_foreground`: paso `100` de la escala de `kzpalette-oklch-scale`
   sobre `background` con ancla `600`
@@ -17,7 +19,8 @@ slots de kitty, sin duplicar valores: el valor de cada slot se lee de
 
 ### Negro
 
-- `color0`: **base**
+- `color0`: paso `400` de la escala de `kzpalette-oklch-scale` sobre
+  `background` con ancla `500`
 - `color8`: `foreground` con la propiedad `oklab-l` fijada a `49.9%` mediante
   `kzpalette-ramp-light`
 
@@ -53,9 +56,10 @@ slots de kitty, sin duplicar valores: el valor de cada slot se lee de
 
 ### Blanco
 
-- `color7`: **base**
-- `color15`: `color7` con la propiedad `oklab-l` fijada a `71.0%` mediante
-  `kzpalette-ramp-light`
+- `color7`: paso `200` de la escala de `kzpalette-oklch-scale` sobre
+  `foreground` con ancla `100`
+- `color15`: paso `300` de la escala de `kzpalette-oklch-scale` sobre
+  `foreground` con ancla `100`
 
 ## Operaciones actuales
 
@@ -65,6 +69,14 @@ slots de kitty, sin duplicar valores: el valor de cada slot se lee de
   `0–100`
 - Obtener un valor suelto como primer paso de una rampa:
   `kzpalette-ramp-light <color> <valor> "" 2 oklab-l data`
+- Tomar ese primer renglón y descartar el resto de la rampa
+
+### Croma OkLCh: `kzpalette-ramp-chroma`
+
+- Mover solo la croma OkLCh al valor indicado, con L y H constantes salvo la
+  cuantización
+- Obtener un valor suelto como primer paso de una rampa:
+  `kzpalette-ramp-chroma <color> <valor> "" 2 data`
 - Tomar ese primer renglón y descartar el resto de la rampa
 
 ### Escala OkLCh: `kzpalette-oklch-scale`
@@ -103,7 +115,7 @@ slots de kitty, sin duplicar valores: el valor de cada slot se lee de
   valor vigente cuando el candidato cae bajo el umbral dEOKr2 de
   `kzpalette-cluster`
 - Documentar como variación de racimo las entradas cuyo valor vigente aparece en
-  el racimo del resultado directo: `color12`, `color14` y `color15`
+  el racimo del resultado directo: `color12` y `color14`
 - Advertir que `color10` no reproduce el valor vigente al aplicar la receta
   sobre las bases actuales ni aparece en el racimo del resultado directo;
   conservar la receta como origen documentado hasta volver a derivarlo
