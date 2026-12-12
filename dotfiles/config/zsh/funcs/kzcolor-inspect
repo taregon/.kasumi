@@ -3,11 +3,9 @@
 # de color.pizza, y su contraste WCAG. Salida humana por defecto; --json para
 # consumo agentico.
 #
-# Uso: kzcolor-inspect <color...> [--json | --names]
+# Uso: kzcolor-inspect <color...> [--json]
 #   <color...>    Hex, nombre o cualquier formato que acepte pastel
 #   --json        JSON compacto de un color
-#   --names       Un nombre por color, en orden; vacio si falta el servicio.
-#                 Acepta varios colores o stdin.
 # Los giros de tono arbitrarios se imprimen con kzpalette-hue-vdc
 # (--hue-rotations); aqui las filas son siempre los tetradicos.
 #
@@ -63,26 +61,19 @@
 #
 # Niveles: >>HELP en stdout; >>FAIL en stderr.
 # Codigos: 0 exito; 1 falta una dependencia; 2 uso invalido, color no
-# parseable o color con alfa (la vista humana y el JSON lo rechazan; --names
-# lo transporta, porque no evalua el color).
-# --names siempre devuelve 0: stdout transporta el artefacto y una linea vacia
-# por color conserva la correspondencia posicional. Un color con alfa se
-# transporta tal cual: el servicio no lo reconoce, pero la respuesta completa
-# se sigue exigiendo, asi que esa entrada degrada el lote a lineas vacias.
+# parseable o con alfa (la vista humana y el JSON lo rechazan).
+# Los nombres por lote viven en lib/_kzcolor-names; esta ficha solo muestra
+# el nombre del color inspeccionado, obtenido con el mismo cliente.
 
 emulate -L zsh
 setopt localoptions noksharrays
 
 # ──「 CONSTANTES 」──────────────────────────────────────────
-local -r USAGE='kzcolor-inspect <color...> [--json | --names]'
+local -r USAGE='kzcolor-inspect <color...> [--json]'
 
 # Filas fijas de la caja: los tetradicos (+90°, +180°, +270°). Los giros
 # arbitrarios viven en kzpalette-hue-vdc.
 local -ar TETRADIC_ROTATIONS=(90 180 270)
-
-# Servicio de color.pizza.
-local -r SERVICE_URL='http://127.0.0.1:8080/v1/'
-local -r SERVICE_TIMEOUT=3
 
 # Umbral donde los ratios contra negro y blanco se igualan (WCAG 2.1); sobre
 # el, el texto legible es negro.
@@ -137,6 +128,7 @@ local -r ROW_LABEL_PREFIX="${ROW_MARKER_PREFIX} "
 
 # Rutas de los helpers de lib/.
 local -r SWATCH_HELPER_FILE="${${(%):-%x}:h}/lib/_kzcolor-swatch"
+local -r PIZZA_HELPER_FILE="${${(%):-%x}:h}/lib/_kzcolor-pizza"
 local -r OKLCH_FIT_MODULE="${${(%):-%x}:h}/lib/_kzpalette_oklch_fit.py"
 
 if [[ -t 1 ]]; then
@@ -155,11 +147,8 @@ help_lines=(
     '      Muestra coordenadas, nombre, grupo descriptivo y luminancias de la'
     '      lista default de color.pizza.'
     '  :: Argumentos'
-    '      <color...>      Hex, nombre o formato pastel; uno o varios con --names'
+    '      <color...>      Hex, nombre o formato pastel (un solo color)'
     '      --json          JSON compacto para consumo agentico'
-    '      --names         Un nombre por color, en orden; vacio sin servicio.'
-    '                      Acepta varios colores o stdin; siempre devuelve 0 y'
-    '                      conserva una linea por color, vacia si falta el dato.'
     '  :: Salida'
     '      Humana: caja de 42 columnas con el color (hex, CSS NAME y'
     '      coordenadas), tetradicos, datos de color.pizza y'
@@ -191,13 +180,13 @@ help_lines=(
     '      no una equivalencia: puede nombrar un color distinto al pedido. No'
     '      depende del servicio y se deja en minusculas.'
     '      El alfa no se evalua: la caja y --json rechazan el color con'
-    '      transparencia; --names lo transporta porque solo emite nombres.'
+    '      transparencia.'
 )
 
 # ──「 ARGUMENTOS 」──────────────────────────────────────────
 # Parsea flags y operandos en una pasada; `--` corta la interpretacion de
 # flags y todo lo posterior se toma como color.
-local opt_json=0 opt_names=0 opt_help=0
+local opt_json=0 opt_help=0
 local -a operands=()
 while (($# > 0)); do
     case "$1" in
@@ -206,9 +195,6 @@ while (($# > 0)); do
             ;;
         --json)
             opt_json=1
-            ;;
-        --names)
-            opt_names=1
             ;;
         --)
             shift
@@ -240,66 +226,6 @@ fi
 local -a rotations_degrees=("${TETRADIC_ROTATIONS[@]}")
 local -i row_count=${#rotations_degrees[@]}
 local -r ROW_COUNT=$row_count
-
-# ──「 MODO NOMBRES 」────────────────────────────────────────
-# Transporte puro: un nombre por color, en el mismo orden. No inspecciona ni
-# emite niveles; una linea vacia por entrada conserva la posicion cuando faltan
-# pastel, curl, jaq o el servicio.
-if ((opt_json && opt_names)); then
-    printf '%s>>FAIL --json y --names son excluyentes.%s\n' "$C_RED" "$C_RST" >&2
-    printf '   Uso: %s.\n' "$USAGE" >&2
-    return 2
-fi
-
-if ((opt_names)); then
-    local -a names_input=()
-    local name_line
-    if ((${#operands[@]} > 0)); then
-        names_input=("${operands[@]}")
-    else
-        while IFS= read -r name_line || [[ -n "$name_line" ]]; do
-            [[ -z "$name_line" ]] && continue
-            names_input+=(${=name_line})
-        done
-    fi
-    ((${#names_input[@]} == 0)) && return 0
-
-    # Normaliza a hex en un solo pastel; si algun color no parsea, el conteo
-    # no cuadra y se degrada a lineas vacias.
-    local -a names_hex=() names_normalized=() names_result=()
-    if command -v pastel > /dev/null 2>&1; then
-        names_hex=("${(@f)$(pastel format hex "${names_input[@]}" 2> /dev/null)}")
-        ((${#names_hex[@]} == ${#names_input[@]})) || names_hex=()
-    fi
-    if ((${#names_hex[@]} == 0)); then
-        printf '\n%.0s' "${names_input[@]}"
-        return 0
-    fi
-    local hex_item
-    for hex_item in "${names_hex[@]}"; do
-        names_normalized+=("${hex_item#\#}")
-    done
-
-    # La respuesta se acepta solo completa: mezclar nombres y entradas
-    # desalinearia a quien consume por posicion.
-    if command -v curl > /dev/null 2>&1 && command -v jaq > /dev/null 2>&1; then
-        local names_joined="${(j:,:)names_normalized}" names_response
-        names_response="$(curl -fsS -m "$SERVICE_TIMEOUT" \
-            "${SERVICE_URL}?values=${names_joined}" 2> /dev/null)" || names_response=''
-        if [[ -n "$names_response" ]]; then
-            names_result=("${(@f)$(printf '%s' "$names_response" \
-                | jaq -r '.colors[].name // empty' 2> /dev/null)}")
-            ((${#names_result[@]} == ${#names_normalized[@]})) || names_result=()
-        fi
-    fi
-
-    if ((${#names_result[@]} == ${#names_normalized[@]})); then
-        printf '%s\n' "${names_result[@]}"
-    else
-        printf '\n%.0s' "${names_normalized[@]}"
-    fi
-    return 0
-fi
 
 # ──「 VALIDACION 」──────────────────────────────────────────
 if [[ -z "$color_input" ]]; then
@@ -349,8 +275,7 @@ color_hex="$pastel_output"
 # pastel acepta alfa y lo devuelve como octavo digito (#rrggbbaa), pero este
 # informe no evalua transparencia: la luminancia WCAG, el contraste y las filas
 # de tono describen un color opaco, y seguir con alfa daria cifras que no
-# corresponden a lo que se ve. Se rechaza aqui, donde empieza la evaluacion;
-# --names ya retorno antes, porque solo transporta nombres y no calcula nada.
+# corresponden a lo que se ve. Se rechaza aqui, donde empieza la evaluacion.
 if ((${#color_hex} != 7)); then
     printf '%s>>FAIL color con transparencia: %s; se espera opaco (#rrggbb).%s\n' \
         "$C_RED" "$color_hex" "$C_RST" >&2
@@ -381,14 +306,15 @@ color_oklch_core="${color_oklch_core%)}"
 # ──「 COLOR PIZZA 」─────────────────────────────────────────
 # El servicio aporta nombre, descripcion y coincidencia; su ausencia no degrada
 # las coordenadas ni el contraste, por eso no se emite aviso y la salida sigue
-# siendo exitosa. curl -f convierte cualquier respuesta no 2xx en "sin datos".
+# siendo exitosa. La peticion la hace el cliente compartido de lib, que deja
+# la respuesta vacia sin curl o ante cualquier no 2xx.
 local pizza_name='' pizza_hue_group='' pizza_luminance='' pizza_tagline=''
 local pizza_assigned='' pizza_distance='' pizza_temperature=''
 local pizza_adjectives='null' pizza_nouns='null'
-if command -v curl > /dev/null 2>&1 && command -v jaq > /dev/null 2>&1; then
+if [[ -f "$PIZZA_HELPER_FILE" ]]; then
+    autoload -Uz "$PIZZA_HELPER_FILE"
     local pizza_response
-    pizza_response="$(curl -fsS -m "$SERVICE_TIMEOUT" \
-        "${SERVICE_URL}?values=${color_hex#\#}&description=true" 2> /dev/null)" \
+    pizza_response="$("$PIZZA_HELPER_FILE:t" "${color_hex#\#}" --description)" \
         || pizza_response=''
     if [[ -n "$pizza_response" ]]; then
         pizza_name="$(printf '%s' "$pizza_response" \
