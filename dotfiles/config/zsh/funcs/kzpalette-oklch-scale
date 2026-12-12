@@ -31,46 +31,61 @@
 
 setopt localoptions noksharrays
 
-local color="${1:-}"
-local anchor="${2:-200}"
-local direction="${3:-dark}"
-local scope="${4:-normal}"
-local view="${5:-}"
+# Colores ANSI se resuelven antes de parsear: un flag invalido tambien avisa
+# con color. Sin TTY quedan vacios.
 if [[ -t 1 ]]; then
     local -r C_BLU=$'\033[0;34m' C_RED=$'\033[0;31m' C_RST=$'\033[0m'
 else
     local -r C_BLU='' C_RED='' C_RST=''
 fi
 
+# El uso completo se define antes del parser: un flag invalido lo cita.
+local -r USAGE='kzpalette-oklch-scale <color> [anchor] [side] [scope] [view]'
+
+# ──「 ARGUMENTOS 」────────────────────────────────────────
+# Parsea flags y operandos en una pasada. Un flag desconocido es uso invalido
+# (rc 2) en vez de colarse como color; un numero negativo si es operando, para
+# que el error hable del argumento y no de la opcion. No hay `--`: el unico
+# motivo para escribirlo seria pasar un color que empieza por guion, y pastel
+# solo admite `-` (stdin), que no sirve aqui porque el color se relee al
+# generar la escala.
+local help=0
+local -a _pos=()
+while (($# > 0)); do
+    case "$1" in
+        -h | --help)
+            help=1
+            ;;
+        -[0-9]*)
+            _pos+=("$1")
+            ;;
+        -*)
+            printf '%s>>FAIL Opcion desconocida: %s.%s\n' "$C_RED" "$1" "$C_RST" >&2
+            printf '   Uso: %s.\n' "$USAGE" >&2
+            return 2
+            ;;
+        *)
+            _pos+=("$1")
+            ;;
+    esac
+    shift
+done
+local color="${_pos[1]:-}"
+local anchor="${_pos[2]:-200}"
+local side="${_pos[3]:-dark}"
+local scope="${_pos[4]:-normal}"
+local view="${_pos[5]:-}"
+
 # Pinta cada fila sin arrancar pastel: se carga por ruta absoluta desde lib/,
 # sin depender de fpath. -f decide la ausencia.
 local -r SGR_HELPER_FILE="${${(%):-%x}:h}/lib/_kzcolor-sgr"
 
 # ──「 VALIDACION 」──────────────────────────────────────────
-# Normaliza la vista (block en terminal, data en pipe) y valida vista,
-# argumentos y dependencias. Uso invalido en zsh devuelve 2; la validacion
-# via python devuelve 1.
-local lview="${view:l}"
-if [[ -z "$lview" ]]; then
-    if [[ -t 1 ]]; then
-        lview='block'
-    else
-        lview='data'
-    fi
-fi
-
-case "$lview" in
-    block | data)
-        ;;
-    *)
-        printf '%s>>FAIL view invalido: %s.%s\n' "$C_RED" "$view" "$C_RST" >&2
-        printf '   Usa block (bloques con color) o data (tabla); -h para el uso.\n' >&2
-        return 2
-        ;;
-esac
+# Valida argumentos y dependencias. Uso invalido en zsh devuelve 2; la
+# validacion via python devuelve 1.
 
 # ──「 AYUDA 」───────────────────────────────────────────────
-if [[ "$color" == "-h" || "$color" == "--help" ]]; then
+if ((help)); then
     printf '%s>>HELP Uso: kzpalette-oklch-scale <color> [anchor] [side] [scope] [view]%s\n' "$C_BLU" "$C_RST"
     printf '  :: Que hace\n'
     printf '      Escala de pasos tipo paleta de interfaz, hacia claros u oscuros.\n'
@@ -97,9 +112,15 @@ if [[ "$color" == "-h" || "$color" == "--help" ]]; then
     return 0
 fi
 
+if ((${#_pos[@]} > 5)); then
+    printf '%s>>FAIL Demasiados argumentos posicionales.%s\n' "$C_RED" "$C_RST" >&2
+    printf '   Uso: %s.\n' "$USAGE" >&2
+    return 2
+fi
+
 if [[ -z "$color" ]]; then
     printf '%s>>FAIL Falta el color base.%s\n' "$C_RED" "$C_RST" >&2
-    printf '   Uso: kzpalette-oklch-scale <color> [anchor] [side] [scope] [view].\n' >&2
+    printf '   Uso: %s.\n' "$USAGE" >&2
     return 2
 fi
 
@@ -115,6 +136,26 @@ if ! command -v python3 > /dev/null 2>&1; then
     return 1
 fi
 
+# Normaliza la vista: block en terminal, data en pipe.
+local lview="${view:l}"
+if [[ -z "$lview" ]]; then
+    if [[ -t 1 ]]; then
+        lview='block'
+    else
+        lview='data'
+    fi
+fi
+
+case "$lview" in
+    block | data)
+        ;;
+    *)
+        printf '%s>>FAIL view invalido: %s.%s\n' "$C_RED" "$view" "$C_RST" >&2
+        printf '   Usa block (bloques con color) o data (tabla); -h para el uso.\n' >&2
+        return 2
+        ;;
+esac
+
 # ──「 GENERACION 」──────────────────────────────────────────
 # Un solo proceso python calcula la rampa completa (inversion del ancla,
 # interpolacion polar y ajuste a gamut) y emite lineas PASO HEX CROMA.
@@ -122,7 +163,7 @@ fi
 local pyout rc
 local -r OKLCH_FIT_MODULE="${${(%):-%x}:h}/lib/_kzpalette_oklch_fit.py"
 pyout="$(
-    python3 - "$color" "$anchor" "$direction" "$scope" "$C_RED" "$C_RST" "$OKLCH_FIT_MODULE" << 'PY'
+    python3 - "$color" "$anchor" "$side" "$scope" "$C_RED" "$C_RST" "$OKLCH_FIT_MODULE" << 'PY'
 import importlib.util
 import sys
 
@@ -136,24 +177,24 @@ fit_spec.loader.exec_module(fit)
 
 # ──「 CONSTANTES 」──────────────────────────────────────────
 # Rampa (BASE_STEP, SPAN), endpoints (L_LIGHT, L_DARK), croma (C_DECAY),
-# pasos (BASE/EXTRA_STEPS, ANCHOR_MAX) y sentidos (DIRECTION_ABBR).
+# pasos (BASE/EXTRA_STEPS, ANCHOR_MAX) y sentidos (SIDE_ABBR).
 # La conversion y el ajuste a gamut estan en el modulo compartido.
 BASE_STEP = 200
 SPAN = 700.0
 L_LIGHT = 0.97
 L_DARK = 0.18
 C_DECAY = 0.5
-# Escala base de 9 pasos; full agrega 50 y 950 (extremos de la rampa clasica).
+# Escala base de 9 pasos; total agrega 50 y 950 (extremos de la rampa clasica).
 BASE_STEPS = (100, 200, 300, 400, 500, 600, 700, 800, 900)
 EXTRA_STEPS = (50, 950)
 ANCHOR_MAX = 800
 # Abreviaturas de sentido.
-DIRECTION_ABBR = {"l": "light", "d": "dark"}
+SIDE_ABBR = {"l": "light", "d": "dark"}
 
 # ──「 ESCALA 」──────────────────────────────────────────────
 # Valida ancla/sentido, invierte el 200 implicito si el ancla no es 200
 # e interpola cada paso con hue constante.
-color, anchor_raw, direction = sys.argv[1], sys.argv[2], sys.argv[3].lower()
+color, anchor_raw, side = sys.argv[1], sys.argv[2], sys.argv[3].lower()
 scope = sys.argv[4].lower() if len(sys.argv) > 4 else "normal"
 red = sys.argv[5] if len(sys.argv) > 5 else ""
 rst = sys.argv[6] if len(sys.argv) > 6 else ""
@@ -167,7 +208,7 @@ def fail(msg):
 if scope not in ("normal", "total"):
     fail(f"scope invalido: {scope} (usa normal|total)")
 STEPS = tuple(sorted(BASE_STEPS + EXTRA_STEPS)) if scope == "total" else BASE_STEPS
-direction = DIRECTION_ABBR.get(direction, direction)
+side = SIDE_ABBR.get(side, side)
 
 try:
     anchor = int(anchor_raw)
@@ -177,8 +218,8 @@ if anchor not in STEPS:
     fail(f"anchor invalido: {anchor} (usa {STEPS[0]}-800 en pasos de 100)")
 if anchor > ANCHOR_MAX:
     fail(f"anchor 900 y 950 no dejan pasos superiores (usa {STEPS[0]}-800)")
-if direction not in ("light", "dark"):
-    fail(f"side invalido: {direction} (usa light|dark|l|d)")
+if side not in ("light", "dark"):
+    fail(f"side invalido: {side} (usa light|dark|l|d)")
 
 anchor_hex = fit.run_pastel("format", "hex", color)
 anchor_l, anchor_c, anchor_h = fit.read_oklch(anchor_hex)
@@ -192,7 +233,7 @@ else:
     # Invierte ramp_l + (endpoint-ramp_l)*progressA por rama, validando la
     # condicion de la rama (max/min del endpoint).
     ramp_l = None
-    if direction == "light":
+    if side == "light":
         # Rama endpoint = L_LIGHT (vale si ramp_l < L_LIGHT).
         trial_l = (anchor_l - L_LIGHT * progress_a) / denom
         if trial_l < L_LIGHT:
@@ -209,7 +250,7 @@ else:
             ramp_l = anchor_l
     ramp_h = anchor_h
 
-endpoint = max(L_LIGHT, ramp_l) if direction == "light" else min(L_DARK, ramp_l)
+endpoint = max(L_LIGHT, ramp_l) if side == "light" else min(L_DARK, ramp_l)
 
 # ──「 EMISION 」─────────────────────────────────────────────
 for step in STEPS:
@@ -244,7 +285,7 @@ if [[ "$lview" == 'block' ]]; then
     autoload -Uz "$SGR_HELPER_FILE"
 fi
 if [[ "$lview" == 'data' ]]; then
-    case "${direction:l}" in
+    case "${side:l}" in
         l | light)
             dir_label='light'
             ;;
@@ -252,7 +293,7 @@ if [[ "$lview" == 'data' ]]; then
             dir_label='dark'
             ;;
         *)
-            dir_label="$direction"
+            dir_label="$side"
             ;;
     esac
     printf '>>INFO Columnas: hex step C_oklch anchor\n'
