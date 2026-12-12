@@ -22,6 +22,10 @@
 #   --hue-rotations L — rotaciones propias en grados, normalizadas a
 #               [0,360); sustituye el reparto VDC. No se combina con count
 #
+# Con --hue-rotations, un giro que pertenezca a algun bloque VDC valido
+# (multiplo de 11.25 grados) lleva la etiqueta vdc; el resto, sin ella. Sin
+# el flag no hay etiqueta: por defecto ya se imprimen todos los VDC validos.
+#
 # Cada fila es una rotacion del tono del base. Sin --data se muestra como en
 # hue-harmonize (marcador, chip y muestra); con --data se emite hex, la
 # rotacion aplicada, la croma medida y el nombre entrecomillado.
@@ -111,6 +115,7 @@ if ((flag_help)); then
     printf '                 Rotaciones propias en grados (comas o espacios),\n'
     printf '                 normalizadas a [0,360): 1-%s filas, sin 0 y sin\n' "$ROTATIONS_MAX"
     printf '                 repetidas tras normalizar. No se combina con count.\n'
+    printf '                 Los giros de algun bloque VDC valido llevan etiqueta vdc.\n'
     printf '  :: Detalles\n'
     printf '      Sin --data   Una fila por rotacion: marcador y chip del hex\n'
     printf '                   (fondo del color, texto de contraste), muestra de\n'
@@ -118,9 +123,12 @@ if ((flag_help)); then
     printf '                   Columnas nombra en orden:\n'
     printf '                   Rotacion  giro aplicado al tono, en grados\n'
     printf '                   C_oklch   croma medida del hex generado\n'
+    printf '                   Con --hue-rotations, el giro VDC lleva sufijo [vdc].\n'
     printf '      Con --data   Contrato parseable: hex rotate_deg C_oklch name.\n'
     printf '                   name va entrecomillado, es el resto de la linea si\n'
-    printf '                   tiene espacios, y puede ir vacio ("").\n'
+    printf '                   tiene espacios, y puede ir vacio (""). Con\n'
+    printf '                   --hue-rotations se anade la columna vdc (token vdc\n'
+    printf '                   o -) solo para los giros de algun bloque valido.\n'
     printf '                   Cabecera: >>INFO Columnas, >>INFO Base y\n'
     printf '                   >>INFO Rotaciones.\n'
     printf '  :: Notas\n'
@@ -242,7 +250,8 @@ fi
 
 # ──「 GENERACION 」──────────────────────────────────────────
 # Un solo proceso python resuelve todas las rotaciones con el modulo
-# compartido; dos campos por linea: hex y grados.
+# compartido; dos campos por linea (hex y grados), mas la etiqueta vdc
+# solo cuando llegan rotaciones propias.
 local vdc_output vdc_rc
 vdc_output="$(python3 - "$base_hex" "$OKLCH_FIT_MODULE" "$expected_count" \
     "${(j:,:)rotations_degrees}" << 'PY'
@@ -263,15 +272,6 @@ spec = importlib.util.spec_from_file_location("kz_oklch_fit", module_path)
 fit = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(fit)
 
-# Extremos que evitan la variante casi blanca: a L muy alta el gamut sRGB
-# apenas admite croma, asi que un amarillo (L=0.97) rotado sale grisaceo y
-# las filas se vuelven indistinguibles. Acotar L es apartarse a proposito
-# del color pedido: se conserva el tono, no la claridad.
-VDC_L_MIN = 0.35
-VDC_L_MAX = 0.80
-# Sin croma no hay tono que girar: las filas repiten el color pedido.
-NEUTRAL_CHROMA = 0.005
-
 def radical_inverse(index, base=2):
     """Van der Corput: inversa radical del indice en la base dada.
 
@@ -289,21 +289,23 @@ def radical_inverse(index, base=2):
     return value
 
 try:
-    lightness, chroma, hue = fit.read_oklch(color)
-    target_lightness = lightness
-    if chroma > NEUTRAL_CHROMA:
-        target_lightness = min(VDC_L_MAX, max(VDC_L_MIN, lightness))
     applied_rotations = requested_rotations or [
         360.0 * radical_inverse(index) for index in range(count, 2 * count)
     ]
-    for rotation in applied_rotations:
-        # fit_chroma, no pastel directo: pastel no falla, recorta, y al
-        # recortar el hex pierde el tono pedido sin avisar. El modulo baja el
-        # croma lo justo para que el ida y vuelta conserve L, C y H.
-        rounded_hex, _ = fit.fit_chroma(
-            target_lightness, (hue + rotation) % 360.0, chroma
-        )
-        print(f"{rounded_hex} {rotation:g}")
+    for rounded_hex, rotation in fit.rotate_hues(color, applied_rotations):
+        if requested_rotations:
+            # Etiqueta solo con el flag: es VDC si el giro ya normalizado es
+            # un multiplo de 11.25 grados (de 1 a 31 veces), la union de los
+            # bloques validos. Esos multiplos son exactos en coma flotante.
+            scaled = rotation * 32.0 / 360.0
+            tag = (
+                "vdc"
+                if abs(scaled - round(scaled)) < 1e-9 and 1 <= round(scaled) <= 31
+                else "-"
+            )
+            print(f"{rounded_hex} {rotation:g} {tag}")
+        else:
+            print(f"{rounded_hex} {rotation:g}")
 except fit.FitError as error:
     print(f">>FAIL {error}", file=sys.stderr)
     raise SystemExit(1)
@@ -316,15 +318,23 @@ if ((vdc_rc != 0)); then
     return 1
 fi
 
-local -a hexs=() rotations=() color_names=() lchs=() cs=()
-local vdc_line i name_esc
+local -a hexs=() rotations=() tags=() color_names=() lchs=() cs=()
+local vdc_line rest_line i name_esc
 for vdc_line in "${(@f)vdc_output}"; do
-    # Dos campos por linea: hex y grados. Una linea coja no se acepta.
+    # Dos campos por linea (hex y grados), mas la etiqueta con el flag. Una
+    # linea coja no se acepta.
     [[ "$vdc_line" == *" "* ]] || continue
     hexs+=("${vdc_line%% *}")
-    rotations+=("${vdc_line##* }")
+    if ((${#rotations_degrees[@]} > 0)); then
+        rest_line="${vdc_line#* }"
+        rotations+=("${rest_line%% *}")
+        tags+=("${rest_line##* }")
+    else
+        rotations+=("${vdc_line##* }")
+    fi
 done
-if ((${#hexs[@]} != expected_count || ${#rotations[@]} != expected_count)); then
+if ((${#hexs[@]} != expected_count || ${#rotations[@]} != expected_count \
+        || (${#rotations_degrees[@]} > 0 && ${#tags[@]} != expected_count))); then
     printf '%s>>FAIL calculo incompleto de las muestras VDC.%s\n' \
         "$C_RED" "$C_RST" >&2
     return 1
@@ -366,14 +376,23 @@ fi
 
 # ──「 VISTAS 」──────────────────────────────────────────────
 if ((flag_data)); then
-    printf '>>INFO Columnas: hex rotate_deg C_oklch name\n'
+    if ((${#rotations_degrees[@]} > 0)); then
+        printf '>>INFO Columnas: hex rotate_deg C_oklch vdc name\n'
+    else
+        printf '>>INFO Columnas: hex rotate_deg C_oklch name\n'
+    fi
     printf '>>INFO Base: %s\n' "$base_hex"
     printf '>>INFO Rotaciones: %s\n' "$expected_count"
     for ((i = 1; i <= expected_count; i++)); do
         name_esc="${color_names[i]//\\/\\\\}"
         name_esc="${name_esc//\"/\\\"}"
-        printf '%s %s %s "%s"\n' \
-            "${hexs[i]}" "${rotations[i]}" "${cs[i]}" "$name_esc"
+        if ((${#rotations_degrees[@]} > 0)); then
+            printf '%s %s %s %s "%s"\n' \
+                "${hexs[i]}" "${rotations[i]}" "${cs[i]}" "${tags[i]}" "$name_esc"
+        else
+            printf '%s %s %s "%s"\n' \
+                "${hexs[i]}" "${rotations[i]}" "${cs[i]}" "$name_esc"
+        fi
     done
     return 0
 fi
@@ -390,11 +409,15 @@ autoload -Uz "$SGR_HELPER_FILE"
 local -i use_color=0
 [[ -t 1 ]] && use_color=1
 local -r DIM_ON=$'\033[90m' DIM_OFF=$'\033[0m'
-local rot_col name_disp
+local rot_col name_disp vdc_suffix
 
 for ((i = 1; i <= expected_count; i++)); do
     printf -v rot_col "%${ROW_ANGLE_WIDTH}s" "${rotations[i]}"
     name_disp="${color_names[i]:-}"
+    vdc_suffix=''
+    if ((${#rotations_degrees[@]} > 0)) && [[ "${tags[i]:-}" == 'vdc' ]]; then
+        vdc_suffix=' [vdc]'
+    fi
     if ((use_color)); then
         printf ' '
         "${SGR_HELPER_FILE:t}" -n "${hexs[i]}" "$ROW_MARKER"
@@ -405,11 +428,13 @@ for ((i = 1; i <= expected_count; i++)); do
         printf '  %s°%s  %s%s' "$rot_col" "$DIM_ON" "${cs[i]}" "$DIM_OFF"
         [[ -n "$name_disp" ]] && \
             "${SGR_HELPER_FILE:t}" -n "${hexs[i]}" " · ${name_disp}"
+        printf '%s' "$vdc_suffix"
     else
         printf ' %s %s %s  %s  %s°  %s' \
             "$ROW_MARKER" "${hexs[i]}" "$ROW_SEPARATOR" "$ROW_SAMPLE_TEXT" \
             "$rot_col" "${cs[i]}"
         [[ -n "$name_disp" ]] && printf ' · %s' "$name_disp"
+        printf '%s' "$vdc_suffix"
     fi
     printf '\n'
 done
