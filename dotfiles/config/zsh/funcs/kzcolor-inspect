@@ -3,16 +3,13 @@
 # de color.pizza, y su contraste WCAG. Salida humana por defecto; --json para
 # consumo agentico.
 #
-# Uso: kzcolor-inspect <color...> [--json | --names] [--hue-rotations LISTA]
+# Uso: kzcolor-inspect <color...> [--json | --names]
 #   <color...>    Hex, nombre o cualquier formato que acepte pastel
 #   --json        JSON compacto de un color
 #   --names       Un nombre por color, en orden; vacio si falta el servicio.
 #                 Acepta varios colores o stdin.
-#   --hue-rotations L Rotaciones de tono propias, en grados y relativas al
-#                  color pedido; separadas por comas o espacios, en lugar de
-#                  los tetradicos: 1–16 filas, sin 0 y sin repetidas (el 0
-#                  repetiria el color pedido). Se normalizan a [0,360), asi
-#                  que -120 es 240.
+# Los giros de tono arbitrarios se imprimen con kzpalette-hue-vdc
+# (--hue-rotations); aqui las filas son siempre los tetradicos.
 #
 # Requiere: pastel. La vista humana necesita python3 y los modulos
 # lib/_kzcolor-swatch y lib/_kzpalette_oklch_fit.py.
@@ -55,10 +52,6 @@
 # gira en HSL, donde un giro no mide la misma distancia percibida en todos
 # los tonos. El reparto Van der Corput completo vive en kzpalette-hue-vdc.
 #
-# --hue-rotations sustituye los giros tetradicos por rotaciones propias:
-# conserva la misma tuberia por fila (H rotado en OkLCh, L acotada, C
-# ajustada, etiqueta = rotacion aplicada); el reparto lo decide quien las
-# elige.
 #
 # Brillo: HSP BRIGHT. es la etiqueta de luminancePizza, el brillo percibido de
 # color.pizza en escala 0-255: aplica la formula HSP con los canales ya
@@ -81,14 +74,11 @@ emulate -L zsh
 setopt localoptions noksharrays
 
 # ──「 CONSTANTES 」──────────────────────────────────────────
-local -r USAGE='kzcolor-inspect <color...> [--json | --names] [--hue-rotations LISTA]'
+local -r USAGE='kzcolor-inspect <color...> [--json | --names]'
 
-# Tetradicos por defecto: tres filas (+90°, +180°, +270°).
+# Filas fijas de la caja: los tetradicos (+90°, +180°, +270°). Los giros
+# arbitrarios viven en kzpalette-hue-vdc.
 local -ar TETRADIC_ROTATIONS=(90 180 270)
-# Tope de filas con --hue-rotations, para que la caja no crezca sin control
-# y siga leyendose de un vistazo.
-local -r HUE_ROTATIONS_MAX=16
-local -r HUE_ROTATION_RE='^[+-]?[0-9]+(\.[0-9]+)?$'
 
 # Servicio de color.pizza.
 local -r SERVICE_URL='http://127.0.0.1:8080/v1/'
@@ -170,11 +160,6 @@ help_lines=(
     '      --names         Un nombre por color, en orden; vacio sin servicio.'
     '                      Acepta varios colores o stdin; siempre devuelve 0 y'
     '                      conserva una linea por color, vacia si falta el dato.'
-    '      --hue-rotations L'
-    '                      Rotaciones de tono propias, en grados relativos al'
-    '                      color pedido (comas o espacios), en lugar de los'
-    '                      tetradicos: 1-16 filas, sin 0 y sin repetidas. Se'
-    '                      normalizan a [0,360); -120 es 240.'
     '  :: Salida'
     '      Humana: caja de 42 columnas con el color (hex, CSS NAME y'
     '      coordenadas), tetradicos, datos de color.pizza y'
@@ -187,9 +172,9 @@ help_lines=(
     '      Las filas son los tetradicos del color pedido: giros de +90°,'
     '      +180° y +270° en OkLCh (no en HSL), con L acotada a 0.35-0.80 para'
     '      que el croma no se hunda y la variante no salga casi blanca.'
-    '      --hue-rotations sustituye esos giros por los dados, con la misma'
-    '      tuberia por fila. El reparto Van der Corput completo (1, 2, 4, 8 o'
-    '      16 filas equidistantes) vive en kzpalette-hue-vdc.'
+    '      Los giros arbitrarios se imprimen con kzpalette-hue-vdc'
+    '      --hue-rotations; el reparto Van der Corput completo (1, 2, 4, 8 o'
+    '      16 filas equidistantes) tambien vive ahi.'
     '  :: Color.pizza'
     '      Servicio opcional: sin curl, jaq, servicio o coincidencia, los datos'
     '      de paleta y descripcion quedan vacios y el resto se calcula igual.'
@@ -213,7 +198,6 @@ help_lines=(
 # Parsea flags y operandos en una pasada; `--` corta la interpretacion de
 # flags y todo lo posterior se toma como color.
 local opt_json=0 opt_names=0 opt_help=0
-local rotations_argument=''
 local -a operands=()
 while (($# > 0)); do
     case "$1" in
@@ -225,34 +209,6 @@ while (($# > 0)); do
             ;;
         --names)
             opt_names=1
-            ;;
-        --hue-rotations | --hue-rotations=*)
-            # Valor en el argumento siguiente o tras el '=', y el shift extra
-            # para que no quede como operando.
-            if [[ "$1" == --hue-rotations ]]; then
-                if (($# < 2)); then
-                    printf '%s>>FAIL --hue-rotations necesita una lista de rotaciones.%s\n' \
-                        "$C_RED" "$C_RST" >&2
-                    printf '   Uso: %s.\n' "$USAGE" >&2
-                    return 2
-                fi
-                rotations_argument="$2"
-                if [[ -z "$rotations_argument" ]]; then
-                    printf '%s>>FAIL --hue-rotations necesita una lista de rotaciones.%s\n' \
-                        "$C_RED" "$C_RST" >&2
-                    printf '   Uso: %s.\n' "$USAGE" >&2
-                    return 2
-                fi
-                shift
-            else
-                rotations_argument="${1#*=}"
-                if [[ -z "$rotations_argument" ]]; then
-                    printf '%s>>FAIL --hue-rotations necesita una lista de rotaciones.%s\n' \
-                        "$C_RED" "$C_RST" >&2
-                    printf '   Uso: %s.\n' "$USAGE" >&2
-                    return 2
-                fi
-            fi
             ;;
         --)
             shift
@@ -279,64 +235,9 @@ if ((opt_help)); then
     return 0
 fi
 
-# ──「 VALIDACION ROTACIONES 」───────────────────────────────
-# --hue-rotations es entrada del usuario: se normaliza y se valida aqui, antes
-# de gastar una conversion. Se aceptan comas o espacios como separador.
-local -a rotations_degrees=()
-if [[ -n "$rotations_argument" ]]; then
-    # Nombres por rol y no por parecido: el texto crudo, los tokens ya
-    # separados, el grado normalizado y los grados aceptados. Evita pares que
-    # solo se distingan por la 's' final en el mismo bloque.
-    local -a raw_tokens=() seen_degrees=()
-    local token degrees_text previous_degree
-    local -i is_duplicate
-    local -F 6 degrees
-    raw_tokens=(${=rotations_argument//,/ })
-    if ((${#raw_tokens[@]} == 0 || ${#raw_tokens[@]} > HUE_ROTATIONS_MAX)); then
-        printf '%s>>FAIL --hue-rotations admite de 1 a %d rotaciones: %s.%s\n' \
-            "$C_RED" "$HUE_ROTATIONS_MAX" "${#raw_tokens[@]}" "$C_RST" >&2
-        return 2
-    fi
-    for token in "${raw_tokens[@]}"; do
-        if [[ ! "$token" =~ $HUE_ROTATION_RE ]]; then
-            printf '%s>>FAIL rotacion invalida en --hue-rotations: %s.%s\n' \
-                "$C_RED" "$token" "$C_RST" >&2
-            printf '   Admite grados con decimales (punto, no coma); separa con\n' >&2
-            printf '   comas o espacios.\n' >&2
-            return 2
-        fi
-        # Normaliza a [0,360): -120 y 240 son la misma rotacion y deben contar
-        # como repetidas, no como dos filas distintas.
-        degrees=$token
-        degrees=$(((degrees % 360 + 360) % 360))
-        if ((degrees == 0)); then
-            printf '%s>>FAIL --hue-rotations no admite la rotacion 0: repetiria el color pedido.%s\n' \
-                "$C_RED" "$C_RST" >&2
-            return 2
-        fi
-        printf -v degrees_text '%g' "$degrees"
-        is_duplicate=0
-        for previous_degree in "${seen_degrees[@]}"; do
-            if [[ "$previous_degree" == "$degrees_text" ]]; then
-                is_duplicate=1
-                break
-            fi
-        done
-        if ((is_duplicate)); then
-            printf '%s>>FAIL rotacion repetida en --hue-rotations: %s.%s\n' \
-                "$C_RED" "$degrees_text" "$C_RST" >&2
-            return 2
-        fi
-        seen_degrees+=("$degrees_text")
-        rotations_degrees+=("$degrees_text")
-    done
-fi
-
-# Fuente de la cantidad de filas: rotaciones propias si las hay, si no los
-# tetradicos por defecto.
-if ((${#rotations_degrees[@]} == 0)); then
-    rotations_degrees=("${TETRADIC_ROTATIONS[@]}")
-fi
+# Filas fijas: los tetradicos. Los giros arbitrarios viven en
+# kzpalette-hue-vdc, no aqui.
+local -a rotations_degrees=("${TETRADIC_ROTATIONS[@]}")
 local -i row_count=${#rotations_degrees[@]}
 local -r ROW_COUNT=$row_count
 
@@ -585,14 +486,14 @@ fi
 # absoluta desde lib/, sin fpath.
 autoload -Uz "$SWATCH_HELPER_FILE"
 
-# Variantes de tono en OkLCh: los tetradicos (+90°, +180°, +270°) o las
-# rotaciones propias de --hue-rotations. El reparto Van der Corput completo
-# vive en kzpalette-hue-vdc; aqui solo se pintan las filas.
+# Variantes de tono en OkLCh: los tetradicos (+90°, +180°, +270°). Los giros
+# arbitrarios y el reparto Van der Corput completo viven en
+# kzpalette-hue-vdc; aqui solo se pintan las filas.
 #
 # Decisiones que no conviene deshacer sin medir el resultado:
 #   - Espacio OkLCh, no HSL: `pastel rotate` gira en HSL, donde un giro no mide
 #     la misma distancia percibida en todos los tonos. Aqui se conserva H y se
-#     acota L (ver ROW_L_MIN/ROW_L_MAX); la claridad del pedido solo sobrevive
+#     acota L (ver rotate_hues en lib); la claridad del pedido solo sobrevive
 #     dentro de ese rango.
 #   - Un solo proceso python que carga el modulo de lib/ y resuelve las filas;
 #     no una llamada a pastel por fila, que ademas giraria en HSL.
@@ -608,8 +509,7 @@ import importlib.util
 import sys
 
 color, module_path, rotations_argument = sys.argv[1:4]
-# La lista llega siempre poblada desde zsh: tetradicos por defecto o las
-# rotaciones propias ya validadas y normalizadas.
+# La lista llega siempre poblada desde zsh: los tetradicos por defecto.
 requested_rotations = [float(value) for value in rotations_argument.split(",")]
 
 sys.dont_write_bytecode = True
@@ -617,28 +517,10 @@ spec = importlib.util.spec_from_file_location("kz_oklch_fit", module_path)
 fit = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(fit)
 
-# Extremos que evitan la variante casi blanca: a L muy alta el gamut sRGB
-# apenas admite croma, asi que un amarillo (L=0.97) rotado sale grisaceo y las
-# cuatro filas se vuelven indistinguibles. Acotar L es apartarse a proposito
-# del color pedido: se conserva el tono, no la claridad.
-ROW_L_MIN = 0.35
-ROW_L_MAX = 0.80
-# Sin croma no hay tono que girar: las filas repiten el color pedido.
-NEUTRAL_CHROMA = 0.005
-
 try:
-    lightness, chroma, hue = fit.read_oklch(color)
-    target_lightness = lightness
-    if chroma > NEUTRAL_CHROMA:
-        target_lightness = min(ROW_L_MAX, max(ROW_L_MIN, lightness))
-    applied_rotations = requested_rotations
-    for rotation in applied_rotations:
-        # fit_chroma, no pastel directo: pastel no falla, recorta, y al
-        # recortar el hex pierde el tono pedido sin avisar. El modulo baja el
-        # croma lo justo para que el ida y vuelta conserve L, C y H.
-        rounded_hex, _ = fit.fit_chroma(
-            target_lightness, (hue + rotation) % 360.0, chroma
-        )
+    # rotate_hues concentra la acotacion de L y el ajuste de croma; aqui solo
+    # se pinta el resultado, como en kzpalette-hue-vdc.
+    for rounded_hex, rotation in fit.rotate_hues(color, requested_rotations):
         print(f"{rounded_hex} {rotation:g}")
 except fit.FitError as error:
     print(f">>FAIL {error}", file=sys.stderr)
