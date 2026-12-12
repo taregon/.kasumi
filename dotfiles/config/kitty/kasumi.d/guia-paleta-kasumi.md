@@ -28,7 +28,7 @@ slots de kitty, sin duplicar valores: el valor de cada slot se lee de
 
 ### Verde
 
-- `color2`: base
+- `color2`: fila de tono de `kzcolor-inspect` sobre `color3` a `90°`
 - `color10`: fila de tono de `kzcolor-inspect` sobre `color9` a `112.5°`,
   seguida de la propiedad `oklab-l` fijada a `85.8%` mediante
   `kzpalette-ramp-light`
@@ -108,23 +108,23 @@ slots de kitty, sin duplicar valores: el valor de cada slot se lee de
 
 ### Método inverso para recuperar un parámetro
 
-- Ante una diferencia entre el resultado directo y el valor vigente, medir en
-  el valor vigente la propiedad que la operación fija o gira
+- Ante una diferencia entre el resultado directo y el valor vigente, medir en el
+  valor vigente la propiedad que la operación fija o gira
 - `kzpalette-ramp-light`: componente L de OkLab del valor vigente, multiplicada
   por 100
-- `kzpalette-hue-harmonize`: diferencia de matiz HSL entre el valor vigente y
-  la base, normalizada a `(-180°, 180°]`
+- `kzpalette-hue-harmonize`: diferencia de matiz HSL entre el valor vigente y la
+  base, normalizada a `(-180°, 180°]`
 - Fila de tono de `kzcolor-inspect`: diferencia de matiz OkLCh entre el valor
   vigente y la base, módulo 360
 - Redondear la medida a un decimal y aplicarla hacia adelante como parámetro
   candidato
-- Aceptar el parámetro solo si la aplicación directa reproduce el valor
-  vigente al bit; comprobar un valor vecino para acotar la sensibilidad a la
+- Aceptar el parámetro solo si la aplicación directa reproduce el valor vigente
+  al bit; comprobar un valor vecino para acotar la sensibilidad a la
   cuantización
-- Si ningún parámetro reproduce el valor vigente, buscar ese valor en el
-  racimo del resultado directo con `kzpalette-cluster`
+- Si ningún parámetro reproduce el valor vigente, buscar ese valor en el racimo
+  del resultado directo con `kzpalette-cluster`
 - Clasificar cada entrada como exacta, variación de racimo o sin confirmar, y
   reflejar la clase en las advertencias de esta sección
 - Ejemplo en `color8`: la L medida del valor vigente es 49.91%; el candidato
-  `49.9%` reproduce exacto hacia adelante, y el vecino `50.0%` ya difiere por
-  1 LSB
+  `49.9%` reproduce exacto hacia adelante, y el vecino `50.0%` ya difiere por 1
+  LSB
