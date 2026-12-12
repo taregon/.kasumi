@@ -291,7 +291,7 @@ if ((${#color_names[@]} != ${#hexs[@]})); then
     printf '%s>>WARN nombres no disponibles; columna name vacia.%s\n' "$C_YEL" "$C_RST" >&2
 fi
 
-if ((opt_data == 0 && ! -f "$SGR_HELPER_FILE")); then
+if ((opt_data == 0)) && [[ ! -f "$SGR_HELPER_FILE" ]]; then
     printf '%s>>FAIL helper %s no disponible.%s\n' \
         "$C_RED" "${SGR_HELPER_FILE:t}" "$C_RST" >&2
     return 1
