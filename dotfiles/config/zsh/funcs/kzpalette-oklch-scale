@@ -23,7 +23,7 @@
 # L in [0,1] esta en gamut. Refs: Ottosson 2020 (matrices D65), MDN oklch()
 # (L C H), CSS Color 4 (gamut mapping con JND 0.02 en deltaEOK; aqui descenso
 # *0.9 con tol 0.004). Precision conocida (frontera de gamut de pastel): pasos en
-# gamut exactos; extremo 900 (950 en full) +/-2 RGB; cromas altas con mismo hue pero
+# gamut exactos; extremo 900 (950 en total) +/-2 RGB; cromas altas con mismo hue pero
 # chroma hasta ~0.015 mayor que la referencia a mitad de escala; idempotencia
 # +/-1 RGB por redondeo a 4 decimales. Verificado contra la paleta kasumi local
 # (verde y rojo).

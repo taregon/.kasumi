@@ -65,7 +65,7 @@ local zero_re='^0+(\.0+)?$'
 
 # Clasificacion por tipo: view (block o data), count (entero), threshold
 # (decimal) y color (lo demas). Permite dar la vista sin rellenar los huecos
-# anteriores; `all` deja de ser un valor y avisa de que ahora es --all.
+# anteriores.
 for _token in "${_pos[@]}"; do
     if [[ "${_token:l}" == 'block' || "${_token:l}" == 'data' ]]; then
         if [[ -n "$view" ]]; then
@@ -73,10 +73,6 @@ for _token in "${_pos[@]}"; do
             return 2
         fi
         view="$_token"
-    elif [[ "${_token:l}" == 'all' ]]; then
-        printf '%s>>FAIL all ya no es un valor: usa --all.%s\n' "$C_RED" "$C_RST" >&2
-        printf '   Uso: %s.\n' "$USAGE" >&2
-        return 2
     elif [[ "$_token" =~ $int_re ]]; then
         if [[ -z "$count" ]]; then
             count="$_token"

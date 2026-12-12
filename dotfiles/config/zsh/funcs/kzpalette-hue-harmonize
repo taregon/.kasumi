@@ -349,11 +349,6 @@ fi
 case "$lview" in
     block | data)
         ;;
-    full)
-        printf '%s>>FAIL full ya no existe: block muestra todo.%s\n' "$C_RED" "$C_RST" >&2
-        printf '   Usa block (bloques con color) o data (tabla); -h para el uso.\n' >&2
-        return 2
-        ;;
     *)
         printf '%s>>FAIL view invalido: %s.%s\n' "$C_RED" "$view" "$C_RST" >&2
         printf '   Usa block (bloques con color) o data (tabla); -h para el uso.\n' >&2
@@ -364,9 +359,9 @@ esac
 # pastel rotate exige una llamada por angulo, pero format acepta varios
 # colores: se agrupan las conversiones en pocos procesos y el score se
 # calcula en un unico bc. dEOKr2 lo resuelve el helper centralizado.
-local i lab degrees pct sv base_hex name_disp de_disp marker
+local i lab degrees sv base_hex name_disp de_disp marker
 local de_raw de_acrom
-local hsl hsl_base hsl_note hsl_const trailing pct_col h_col rot_col de_col
+local hsl hsl_base hsl_note hsl_const pct_col h_col rot_col de_col
 local -i de_key de_limit
 local -a hslb hslv cols hexs hsls oklabs scores pcts rows xyz fields
 local -a distances row_fields color_names
