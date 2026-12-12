@@ -90,7 +90,7 @@ while (($# > 0)); do
 done
 local base="${_pos[1]:-}"
 local preset_argument="${_pos[2]:-}"
-local -r INSPECT_CMD='kzcolor-inspect'
+local -r NAMES_HELPER_FILE="${${(%):-%x}:h}/lib/_kzcolor-names"
 local -r OKLCH_FIT_MODULE="${${(%):-%x}:h}/lib/_kzpalette_oklch_fit.py"
 local -r SGR_HELPER_FILE="${${(%):-%x}:h}/lib/_kzcolor-sgr"
 # Presets de invocacion 1 a 5, resueltos a las potencias de dos validas.
@@ -367,15 +367,13 @@ for ((i = 1; i <= expected_count; i++)); do
     cs+=("${rest%%,*}")
 done
 
-# Nombres desde color.pizza (instancia local), siempre. La lista se acepta
-# solo completa: el helper degrada a lineas vacias y (@f) las colapsa, asi
-# que una cantidad distinta desalinearia los nombres; en ese caso la columna
-# sale vacia y el aviso va por stderr.
-if ! whence -w "$INSPECT_CMD" > /dev/null 2>&1; then
-    autoload -Uz "$INSPECT_CMD" 2> /dev/null || true
+# Nombres desde color.pizza via lib/_kzcolor-names, siempre. El helper
+# devuelve 1 si degrada; la salida se acepta solo completa y con el conteo
+# exacto, o la columna sale vacia y el aviso va por stderr.
+if [[ -f "$NAMES_HELPER_FILE" ]]; then
+    autoload -Uz "$NAMES_HELPER_FILE"
+    color_names=("${(@f)$("$NAMES_HELPER_FILE:t" "${hexs[@]}" 2> /dev/null)}")
 fi
-# Un helper ausente falla en la llamada; el conteo lo trata como degradacion.
-color_names=("${(@f)$("$INSPECT_CMD" --names "${hexs[@]}" 2> /dev/null)}")
 if ((${#color_names[@]} != ${#hexs[@]})); then
     color_names=()
     for ((i = 1; i <= ${#hexs[@]}; i++)); do

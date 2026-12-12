@@ -72,7 +72,7 @@ local steps="${_pos[4]:-}"
 if [[ -z "$steps" ]]; then
     if ((opt_data)); then steps=10; else steps=20; fi
 fi
-local -r INSPECT_CMD='kzcolor-inspect'
+local -r NAMES_HELPER_FILE="${${(%):-%x}:h}/lib/_kzcolor-names"
 local -r NEAREST_HELPER_FILE="${${(%):-%x}:h}/lib/_kzpalette-nearest"
 local -r SGR_HELPER_FILE="${${(%):-%x}:h}/lib/_kzcolor-sgr"
 
@@ -252,16 +252,14 @@ if ((${#hexs[@]} != steps)); then
     return 1
 fi
 
-# Nombres desde color.pizza (instancia local), siempre. La lista se acepta
-# solo completa: el helper degrada a lineas vacias y (@f) las colapsa, asi
-# que una cantidad distinta desalinearia los nombres; en ese caso la columna
-# sale vacia y el aviso va por stderr.
+# Nombres desde color.pizza via lib/_kzcolor-names, siempre. El helper
+# devuelve 1 si degrada; la salida se acepta solo completa y con el conteo
+# exacto, o la columna sale vacia y el aviso va por stderr.
 color_names=()
-if ! whence -w "$INSPECT_CMD" > /dev/null 2>&1; then
-    autoload -Uz "$INSPECT_CMD" 2> /dev/null || true
+if [[ -f "$NAMES_HELPER_FILE" ]]; then
+    autoload -Uz "$NAMES_HELPER_FILE"
+    color_names=("${(@f)$("$NAMES_HELPER_FILE:t" "${hexs[@]}" 2> /dev/null)}")
 fi
-# Un helper ausente falla en la llamada; el conteo lo trata como degradacion.
-color_names=("${(@f)$("$INSPECT_CMD" --names "${hexs[@]}" 2> /dev/null)}")
 if ((${#color_names[@]} != ${#hexs[@]})); then
     color_names=()
     for ((i = 1; i <= ${#hexs[@]}; i++)); do

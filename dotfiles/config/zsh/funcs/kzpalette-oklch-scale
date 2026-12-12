@@ -78,7 +78,7 @@ local color="${_pos[1]:-}"
 local anchor="${_pos[2]:-200}"
 local side="${_pos[3]:-dark}"
 local scope="${_pos[4]:-normal}"
-local -r INSPECT_CMD='kzcolor-inspect'
+local -r NAMES_HELPER_FILE="${${(%):-%x}:h}/lib/_kzcolor-names"
 
 # Pinta cada fila sin arrancar pastel: se carga por ruta absoluta desde lib/,
 # sin depender de fpath. -f decide la ausencia.
@@ -271,18 +271,17 @@ local line step hex fields chroma anchor_mark is_anchor dir_label name_suffix na
 local -i idx
 local -a hexs=() color_names=()
 
-# Nombres desde color.pizza via kzcolor-inspect, siempre. La lista se acepta
+# Nombres desde color.pizza via lib/_kzcolor-names, siempre. La lista se acepta
 # solo completa; si degrada, la columna sale vacia: aviso por stderr y
 # cadenas vacias en su lugar, sin perder el campo.
 for line in "${(@f)pyout}"; do
     fields="${line#* }"
     hexs+=("${fields%% *}")
 done
-if ! whence -w "$INSPECT_CMD" > /dev/null 2>&1; then
-    autoload -Uz "$INSPECT_CMD" 2> /dev/null || true
+if [[ -f "$NAMES_HELPER_FILE" ]]; then
+    autoload -Uz "$NAMES_HELPER_FILE"
+    color_names=("${(@f)$("$NAMES_HELPER_FILE:t" "${hexs[@]}" 2> /dev/null)}")
 fi
-# Un helper ausente falla en la llamada; el conteo lo trata como degradacion.
-color_names=("${(@f)$("$INSPECT_CMD" --names "${hexs[@]}" 2> /dev/null)}")
 if ((${#color_names[@]} != ${#hexs[@]})); then
     color_names=()
     for ((idx = 1; idx <= ${#hexs[@]}; idx++)); do

@@ -36,7 +36,7 @@ fi
 # Una pasada: flags a un lado y el resto como operandos, que se clasifican
 # despues por tipo (vista, count, threshold o color).
 local -r USAGE='kzpalette-cluster <color> [count] [threshold] [--data] [--all]'
-local -r INSPECT_CMD='kzcolor-inspect'
+local -r NAMES_HELPER_FILE="${${(%):-%x}:h}/lib/_kzcolor-names"
 local -r SGR_HELPER_FILE="${${(%):-%x}:h}/lib/_kzcolor-sgr"
 local color='' count='' threshold=''
 local -i flag_all=0 flag_data=0 flag_help=0
@@ -349,16 +349,15 @@ if ((! flag_all)) && ((total < count)); then
     printf '   Sube threshold o usa --all.\n' >&2
 fi
 
-# Nombres desde color.pizza via kzcolor-inspect, siempre. La lista se acepta
-# solo completa; si degrada, aviso por stderr y nombres vacios en su lugar.
+# Nombres desde color.pizza via lib/_kzcolor-names, siempre. La lista se
+# acepta solo completa; si degrada, aviso por stderr y nombres vacios.
 for line in "${lines[@]}"; do
     hexs+=("${line%% *}")
 done
-if ! whence -w "$INSPECT_CMD" > /dev/null 2>&1; then
-    autoload -Uz "$INSPECT_CMD" 2> /dev/null || true
+if [[ -f "$NAMES_HELPER_FILE" ]]; then
+    autoload -Uz "$NAMES_HELPER_FILE"
+    color_names=("${(@f)$("$NAMES_HELPER_FILE:t" "${hexs[@]}" 2> /dev/null)}")
 fi
-# Un helper ausente falla en la llamada; el conteo lo trata como degradacion.
-color_names=("${(@f)$("$INSPECT_CMD" --names "${hexs[@]}" 2> /dev/null)}")
 if ((${#color_names[@]} != ${#hexs[@]})); then
     color_names=()
     for ((idx = 1; idx <= ${#hexs[@]}; idx++)); do
