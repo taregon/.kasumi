@@ -102,7 +102,10 @@ local -r ROTATION_RE='^[+-]?[0-9]+(\.[0-9]+)?$'
 # hue-harmonize. Dos espacios separan la muestra del campo del angulo y dos la
 # croma; dentro, el token se alinea a la derecha en el ancho del token mas
 # largo (348.75°), para que el signo y la croma siguiente queden en columna
-# constante y el angulo mayor arranque a exactamente dos espacios.
+# constante y el angulo mayor arranque a exactamente dos espacios. Los tokens
+# mas cortos se corren a la derecha dentro del campo (11.25° a tres espacios,
+# 45° a seis): es la alineacion numerica aceptada, no un descuadre; no igualar
+# el hueco al primer digito en todas las filas sin perder el borde comun.
 local -r ROW_MARKER='▒' ROW_SEPARATOR=$'\ue0b0'
 local -r ROW_SAMPLE_TEXT="Blowzy night-frumps vex'd Jack Q."
 local -r ROW_ANGLE_WIDTH=7

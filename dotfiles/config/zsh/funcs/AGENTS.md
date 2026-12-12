@@ -27,6 +27,11 @@ alinear `C_oklch` con `C_aplicada` para cerrar la cuantización de `pastel`.
 - La línea humana de `kzpalette-oklch-scale` no lleva rótulo de eje (`Oklch`):
   con el nombre siempre presente, ese fragmento sacaba la línea de ventanas
   chicas. No restituirlo al unificar el formato de vista con las rampas.
+- En `kzpalette-hue-vdc` el campo del ángulo se alinea a la derecha en el
+  ancho del token más largo (`348.75°`): ese arranca a dos espacios de la
+  muestra y los más cortos se corren a la derecha dentro del campo. Es la
+  alineación numérica aceptada; no perseguir dos espacios al primer dígito
+  en todas las filas sin romper el borde derecho común.
 
 ## Rendimiento
 
