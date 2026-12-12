@@ -97,11 +97,12 @@ slots de kitty, sin duplicar valores: el valor de cada slot se lee de
 - Tratar como elección de racimo la diferencia entre el resultado directo y el
   valor vigente cuando el candidato cae bajo el umbral dEOKr2 de
   `kzpalette-cluster`
-- Advertir que algunas entradas se desvían de la aplicación directa por provenir
-  de una elección dentro de ese racimo; verificarlas por cercanía dEOKr2, no por
-  igualdad
-- Advertir que `color10` no reproduce el valor vigente al aplicar la receta
-  sobre las bases actuales; conservar la receta como origen documentado hasta
-  volver a derivarlo
+- Documentar como variación de racimo las entradas cuyo valor vigente aparece
+  en el racimo del resultado directo: `selection_foreground`, `color12`,
+  `color14` y `color15`
+- Advertir que `color8`, `color6` y `color10` no reproducen el valor vigente al
+  aplicar la receta sobre las bases actuales ni aparecen en el racimo del
+  resultado directo; conservar la receta como origen documentado hasta volver
+  a derivarlas
 - Dejar prevalecer el valor de `04-colors.conf` cuando difiera del resultado
   directo
