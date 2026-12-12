@@ -4,30 +4,58 @@
 
 setopt localoptions noksharrays
 
-local color1="$1"
-local color2="$2"
-local steps="${3:-10}"
-local space_arg="${4:-all}"
-local view="${5:-}"
-local -a grads keys labels g row colnames
-local C_BLU C_RED C_RST canon lview lspace i j key raw
-
+# Colores ANSI se resuelven antes de parsear: un flag invalido tambien avisa
+# con color. Sin TTY quedan vacios.
 if [[ -t 1 ]]; then
-    C_BLU=$'\033[0;34m'
-    C_RED=$'\033[0;31m'
-    C_RST=$'\033[0m'
+    local -r C_BLU=$'\033[0;34m' C_RED=$'\033[0;31m' C_RST=$'\033[0m'
 else
-    C_BLU=''
-    C_RED=''
-    C_RST=''
+    local -r C_BLU='' C_RED='' C_RST=''
 fi
+
+# El uso completo se define antes del parser: un flag invalido lo cita.
+local -r USAGE='kzpalette-spaces-blend <color> <color2> [steps] [space] [view]'
+
+# ──「 ARGUMENTOS 」────────────────────────────────────────
+# Parsea flags y operandos en una pasada. Un flag desconocido es uso invalido
+# (rc 2) en vez de colarse como color; un numero negativo si es operando, para
+# que el error hable de steps y no de la opcion. No hay `--`: el unico motivo
+# para escribirlo seria pasar un color que empieza por guion, y pastel solo
+# admite `-` (stdin), que no sirve aqui porque los colores se releen por paso.
+local help=0
+local -a _pos=()
+while (($# > 0)); do
+    case "$1" in
+        -h | --help)
+            help=1
+            ;;
+        -[0-9]*)
+            _pos+=("$1")
+            ;;
+        -*)
+            printf '%s>>FAIL Opcion desconocida: %s.%s\n' "$C_RED" "$1" "$C_RST" >&2
+            printf '   Uso: %s.\n' "$USAGE" >&2
+            return 2
+            ;;
+        *)
+            _pos+=("$1")
+            ;;
+    esac
+    shift
+done
+local color1="${_pos[1]:-}"
+local color2="${_pos[2]:-}"
+local steps="${_pos[3]:-10}"
+local space_arg="${_pos[4]:-all}"
+local view="${_pos[5]:-}"
+local -a grads keys labels g row colnames
+local canon lview lspace i j key raw
 
 # Pinta cada celda sin arrancar pastel (una fila lleva una celda por espacio,
 # asi que aqui el proceso por celda pesaba mas que en las rampas). Se carga por
 # ruta absoluta desde lib/, sin depender de fpath.
 local -r SGR_HELPER_FILE="${${(%):-%x}:h}/lib/_kzcolor-sgr"
 
-if [[ "$color1" == "-h" || "$color1" == "--help" ]]; then
+if ((help)); then
     printf '%s>>HELP Uso: kzpalette-spaces-blend <color> <color2> [steps] [space] [view]%s\n' "$C_BLU" "$C_RST"
     printf '  :: Que hace\n'
     printf '      Mezcla dos colores y muestra la transicion entre ellos.\n'
@@ -48,9 +76,15 @@ if [[ "$color1" == "-h" || "$color1" == "--help" ]]; then
 fi
 
 # ──「 VALIDACION 」────────────────────────────────────────────
+if ((${#_pos[@]} > 5)); then
+    printf '%s>>FAIL Demasiados argumentos posicionales.%s\n' "$C_RED" "$C_RST" >&2
+    printf '   Uso: %s.\n' "$USAGE" >&2
+    return 2
+fi
+
 if [[ -z "$color1" || -z "$color2" ]]; then
     printf '%s>>FAIL Faltan colores de origen y destino.%s\n' "$C_RED" "$C_RST" >&2
-    printf '   Pasa <color> <color2>; usa -h para ver el uso.\n' >&2
+    printf '   Uso: %s.\n' "$USAGE" >&2
     return 2
 fi
 
@@ -80,11 +114,7 @@ if [[ -z "$lview" ]]; then
     fi
 fi
 case "$lview" in
-    block)
-        lview='block'
-        ;;
-    data)
-        lview='data'
+    block | data)
         ;;
     *)
         printf '%s>>FAIL view invalido: %s.%s\n' "$C_RED" "$view" "$C_RST" >&2
