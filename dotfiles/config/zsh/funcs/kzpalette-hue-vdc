@@ -99,9 +99,9 @@ local -ar PRESET_COUNTS=(1 2 4 8 16)
 local -r ROTATIONS_MAX=16
 local -r ROTATION_RE='^[+-]?[0-9]+(\.[0-9]+)?$'
 # Fila humana: marcador y chip (fondo = color, texto de contraste), como en
-# hue-harmonize. Dos espacios tras la muestra hasta el angulo, y el relleno a
-# ancho fijo va DESPUES de el (campo a la izquierda): el margen hasta el
-# primer digito es siempre dos y la croma siguiente queda en columna fija.
+# hue-harmonize. Dos espacios separan la muestra del campo del angulo y dos la
+# croma; dentro, el token se alinea a la derecha en ancho fijo, para que el
+# signo y la croma siguiente queden en columna constante.
 local -r ROW_MARKER='▒' ROW_SEPARATOR=$'\ue0b0'
 local -r ROW_SAMPLE_TEXT="Blowzy night-frumps vex'd Jack Q."
 local -r ROW_ANGLE_WIDTH=8
@@ -419,7 +419,7 @@ local -r DIM_ON=$'\033[90m' DIM_OFF=$'\033[0m'
 local rot_col name_disp vdc_suffix
 
 for ((i = 1; i <= expected_count; i++)); do
-    printf -v rot_col "%-${ROW_ANGLE_WIDTH}s" "${rotations[i]}°"
+    printf -v rot_col "%${ROW_ANGLE_WIDTH}s" "${rotations[i]}°"
     name_disp="${color_names[i]:-}"
     vdc_suffix=''
     if ((${#rotations_degrees[@]} > 0)) && [[ "${tags[i]:-}" == 'vdc' ]]; then
