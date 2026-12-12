@@ -7,8 +7,8 @@ slots de kitty, sin duplicar valores: el valor de cada slot se lee de
 
 ## Texto y selección
 
-- `foreground`: base de texto
-- `background`: base de fondo del terminal
+- `foreground`: **base** de texto
+- `background`: **base** de fondo del terminal
 - `selection_foreground`: paso `100` de la escala de `kzpalette-oklch-scale`
   sobre `background` con ancla `600`
 - `selection_background`: repite `foreground`
@@ -17,29 +17,24 @@ slots de kitty, sin duplicar valores: el valor de cada slot se lee de
 
 ### Negro
 
-- `color0`: base
+- `color0`: **base**
 - `color8`: `foreground` con la propiedad `oklab-l` fijada a `49.9%` mediante
   `kzpalette-ramp-light`
 
 ### Rojo
 
-- `color1`: base
+- `color1`: **base**
 - `color9`: rotación de `color1` a `-10°` con `kzpalette-hue-harmonize`
+
+### Amarillo
+
+- `color3`: **base**
+- `color11`: rotación de `color3` a `10°` con `kzpalette-hue-harmonize`
 
 ### Verde
 
 - `color2`: fila de tono de `kzcolor-inspect` sobre `color3` a `90°`
 - `color10`: rotación de `color2` a `-30°` con `kzpalette-hue-harmonize`
-
-### Amarillo
-
-- `color3`: base
-- `color11`: rotación de `color3` a `10°` con `kzpalette-hue-harmonize`
-
-### Azul
-
-- `color4`: rotación de `color12` a `10°` con `kzpalette-hue-harmonize`
-- `color12`: fila de tono de `kzcolor-inspect` sobre `color14` a `270°`
 
 ### Magenta
 
@@ -51,9 +46,14 @@ slots de kitty, sin duplicar valores: el valor de cada slot se lee de
 - `color6`: rotación de `color14` a `-15°` con `kzpalette-hue-harmonize`
 - `color14`: fila de tono de `kzcolor-inspect` sobre `color1` a `270°`
 
+### Azul
+
+- `color4`: rotación de `color12` a `10°` con `kzpalette-hue-harmonize`
+- `color12`: fila de tono de `kzcolor-inspect` sobre `color14` a `270°`
+
 ### Blanco
 
-- `color7`: base
+- `color7`: **base**
 - `color15`: `color7` con la propiedad `oklab-l` fijada a `71.0%` mediante
   `kzpalette-ramp-light`
 
