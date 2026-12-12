@@ -3,12 +3,11 @@
 # de croma que ese color admite, moviendo solo la croma: el matiz queda fijo y
 # la claridad solo se mueve en lo que arrastre la cuantizacion.
 #
-# min y max se escriben en la escala 0-100 (C = valor/250). Con --abs se
-# escriben como croma OkLCh cruda 0.0-0.4 y se muestran 4 decimales.
+# min y max son croma OkLCh cruda (0.0-0.4), mostrada con 4 decimales.
 # L y H de OkLCh quedan constantes. La rampa nunca pasa el techo del gamut a
 # esa L/H: sin max termina en el techo; un max mayor que el techo se recorta a
 # el (aviso >>WARN); si min alcanza o supera ese techo, falla (rc 2).
-# (medido sobre #5DBDC9, 0-33 en 20 pasos: L var 0.0028; H varia 11 grados
+# (medido sobre #5DBDC9, 0-0.132 en 20 pasos: L var 0.0028; H varia 11 grados
 # en pasos casi acromaticos y ~1 grado con C >= 0.05)
 #
 # El maximo por defecto es el techo del gamut, no la croma del base: sin
@@ -24,14 +23,13 @@
 # Para saturacion HSL: ver kzpalette-ramp-hsl.
 #
 # Uso: kzpalette-ramp-chroma <color> [min] [max] [steps] [view]
-#      [--abs] [--names]
-#   min       — croma inicial (default: 0); con --abs, C cruda
-#   max       — croma final (default: el techo del gamut a L/H del base); con
-#               --abs, C cruda. Si excede el techo, se recorta a el (>>WARN).
+#      [--names]
+#   min       — croma inicial OkLCh cruda 0.0-0.4 (default: 0)
+#   max       — croma final OkLCh cruda 0.0-0.4 (default: el techo del gamut
+#               a L/H del base). Si excede el techo, se recorta a el (>>WARN).
 #               "" (vacio) deja el techo: asi se dan steps sin fijar max
 #   steps     — entero >= 2 (default: 20)
 #   view      — block | data (default: block en terminal, data en pipe)
-#   --abs     — interpretar y mostrar min/max como C OkLCh cruda (0.0-0.4)
 #   --names   — anadir el nombre color.pizza por color
 #
 # Cada color generado se convierte a hexadecimal. En block se muestra como
@@ -49,7 +47,7 @@ else
 fi
 
 # El uso completo se define antes del parser: un flag invalido lo cita.
-local -r USAGE='kzpalette-ramp-chroma <color> [min] [max] [steps] [view] [--abs] [--names]'
+local -r USAGE='kzpalette-ramp-chroma <color> [min] [max] [steps] [view] [--names]'
 
 # ──「 ARGUMENTOS 」────────────────────────────────────────
 # Parsea flags y operandos en una pasada. Un flag desconocido es uso invalido
@@ -57,15 +55,12 @@ local -r USAGE='kzpalette-ramp-chroma <color> [min] [max] [steps] [view] [--abs]
 # que el error hable de min/max y no de la opcion. No hay `--`: el unico motivo
 # para escribirlo seria pasar un color que empieza por guion, y pastel solo
 # admite `-` (stdin), que no sirve aqui porque el base se relee por paso.
-local show_names=0 raw=0 help=0
+local show_names=0 help=0
 local -a _pos=()
 while (($# > 0)); do
     case "$1" in
         -h | --help)
             help=1
-            ;;
-        --abs)
-            raw=1
             ;;
         --names)
             show_names=1
@@ -85,8 +80,8 @@ while (($# > 0)); do
     shift
 done
 local base="${_pos[1]:-}"
-local sat_min="${_pos[2]:-0}"
-local sat_max="${_pos[3]:-}"
+local chroma_min="${_pos[2]:-0}"
+local chroma_max="${_pos[3]:-}"
 local steps="${_pos[4]:-20}"
 local view="${_pos[5]:-}"
 local -r INSPECT_CMD='kzcolor-inspect'
@@ -102,18 +97,18 @@ local int_re='^[0-9]+$'
 # ──「 AYUDA 」───────────────────────────────────────────────
 if ((help)); then
     printf '%s>>HELP Uso: kzpalette-ramp-chroma <color> [min] [max]%s\n' "$C_BLU" "$C_RST"
-    printf '            [steps] [view] [--abs] [--names]\n'
+    printf '            [steps] [view] [--names]\n'
     printf '  :: Que hace\n'
     printf '      Rampa de croma OkLCh desde un color: de gris al techo del gamut.\n'
     printf '  :: Argumentos\n'
     printf '      <color>     Color base (hex, nombre o formato pastel)\n'
-    printf '      [min]       Croma inicial (defecto: 0); con --abs, C cruda\n'
-    printf '      [max]       Croma final (defecto: techo del gamut); con --abs, C cruda\n'
-    printf '                  "" (vacio) deja el techo: es la forma de dar steps sin\n'
-    printf '                  fijar max, p. ej. <color> "" "" 20\n'
+    printf '      [min]       Croma inicial OkLCh cruda 0.0-0.4 (defecto: 0)\n'
+    printf '      [max]       Croma final OkLCh cruda 0.0-0.4 (defecto: techo)\n'
+    printf '                  del gamut a L/H del base; "" (vacio) tambien lo deja:\n'
+    printf '                  es la forma de dar steps sin fijar max, p. ej.\n'
+    printf '                  <color> "" "" 20\n'
     printf '      [steps]     Entero >= 2 (defecto: 20)\n'
     printf '      [view]      block|data (defecto: block en terminal, data en pipe)\n'
-    printf '      [--abs]     Min y max en C OkLCh cruda (0.0-0.4).\n'
     printf '      [--names]   Anade el nombre color.pizza (instancia local) por color.\n'
     printf '  :: Vistas\n'
     printf '      block      Hex, color y croma aplicada en crudo (4 decimales);\n'
@@ -121,8 +116,8 @@ if ((help)); then
     printf '      data       Tabla parseable: hex C_aplicada L_oklch C_oklch\n'
     printf '                 Cabecera: >>INFO Columnas y >>INFO Propiedad.\n'
     printf '  :: Notas\n'
-    printf '      Sin --abs, min y max van en 0-100 y C = valor/250; con --abs van\n'
-    printf '      en C absoluta y C = valor. Ojo: 0.5 sin --abs es C 0.002.\n'
+    printf '      Min y max son croma OkLCh cruda (0.0-0.4); un valor como 33\n'
+    printf '      excede el rango y falla: no hay escala 0-100.\n'
     printf '      Sin max, la rampa termina en el techo estimado a la L y H del base:\n'
     printf '      una aproximacion determinista, no un maximo exacto. No parte de C=0;\n'
     printf '      reduce desde un arranque y puede no hallar C representable. Un max\n'
@@ -150,15 +145,15 @@ if [[ -z "$base" ]]; then
     return 2
 fi
 
-if [[ ! "$sat_min" =~ $num_re ]]; then
+if [[ ! "$chroma_min" =~ $num_re ]]; then
     printf '%s>>FAIL min debe ser un numero >= 0.%s\n' "$C_RED" "$C_RST" >&2
-    printf '   Recibido: min=%s.\n' "$sat_min" >&2
+    printf '   Recibido: min=%s.\n' "$chroma_min" >&2
     return 2
 fi
 
-if [[ -n "$sat_max" && ! "$sat_max" =~ $num_re ]]; then
+if [[ -n "$chroma_max" && ! "$chroma_max" =~ $num_re ]]; then
     printf '%s>>FAIL max debe ser un numero >= 0.%s\n' "$C_RED" "$C_RST" >&2
-    printf '   Recibido: max=%s.\n' "$sat_max" >&2
+    printf '   Recibido: max=%s.\n' "$chroma_max" >&2
     return 2
 fi
 
@@ -208,42 +203,36 @@ case "$lview" in
 esac
 
 # ──「 UNIDAD 」──────────────────────────────────────────────
-# Una sola tabla para la unidad activa: indice 1 = escala 0-100, 2 = C cruda.
-# `divisor` convierte a croma OkLCh en python, `range_hi` acota min/max y
-# `acrom_limit` marca el gris ya en la unidad escrita, sin heuristica por
-# magnitud.
-local -a divisors=(250 1) highs=(100 0.4) acroms=(2.5 0.01)
-local -a suffixes=('' ' (abs)')
-local -i unit=1
-if ((raw)); then unit=2; fi
-local divisor="${divisors[unit]}" range_hi="${highs[unit]}"
-local acrom_limit="${acroms[unit]}" label='OkLCh C'
+# min y max son croma OkLCh cruda (0.0-0.4): `range_hi` acota ambos sin
+# conversion intermedia.
+local -r range_hi='0.4'
+local label='OkLCh C'
 local axis='oklch-c'
 
 # ──「 RANGO 」──────────────────────────────────────────────
-# min y max van en la unidad escrita; el final real (el techo del gamut a L/H
-# del base) lo decide python al generar, porque hay que medirlo con pastel.
-local range_check="$sat_min < 0 || $sat_min > $range_hi"
-if [[ -n "$sat_max" ]]; then
-    range_check+=" || $sat_max < 0 || $sat_max > $range_hi"
+# El final real (el techo del gamut a L/H del base) lo decide python al
+# generar, porque hay que medirlo con pastel.
+local range_check="$chroma_min < 0 || $chroma_min > $range_hi"
+if [[ -n "$chroma_max" ]]; then
+    range_check+=" || $chroma_max < 0 || $chroma_max > $range_hi"
 fi
 
 if (($(bc -l <<< "$range_check"))); then
     printf '%s>>FAIL min y max deben estar entre 0 y %s.%s\n' "$C_RED" "$range_hi" "$C_RST" >&2
-    printf '   Recibido: min=%s max=%s.\n' "$sat_min" "${sat_max:--}" >&2
+    printf '   Recibido: min=%s max=%s.\n' "$chroma_min" "${chroma_max:--}" >&2
     return 2
 fi
 
-if [[ -n "$sat_max" ]] && (($(bc -l <<< "$sat_min >= $sat_max"))); then
+if [[ -n "$chroma_max" ]] && (($(bc -l <<< "$chroma_min >= $chroma_max"))); then
     printf '%s>>FAIL min debe ser menor que max.%s\n' "$C_RED" "$C_RST" >&2
-    printf '   Recibido: min=%s max=%s.\n' "$sat_min" "$sat_max" >&2
+    printf '   Recibido: min=%s max=%s.\n' "$chroma_min" "$chroma_max" >&2
     return 2
 fi
 
 # ──「 GENERACION 」──────────────────────────────────────────
 local -r ICON=$'\uf4ee'
-local i sat_raw hex_color oklch lch Lval Cval rest closest marker name_suffix
-local -a raws hexs lchs color_names
+local i chroma_raw hex_color oklch lch Lval Cval rest closest marker name_suffix
+local -a chromas hexs lchs color_names
 
 hexs=()
 # Un solo python: lee el base en OkLCh, estima el techo de croma que entra en
@@ -252,8 +241,8 @@ hexs=()
 local pyout rc
 local -r OKLCH_FIT_MODULE="${${(%):-%x}:h}/lib/_kzpalette_oklch_fit.py"
 pyout="$(
-    python3 - "$base" "$C_RED" "$C_RST" "$C_YEL" "$divisor" "$acrom_limit" \
-        "$sat_min" "$sat_max" "$steps" "$OKLCH_FIT_MODULE" << 'PY'
+    python3 - "$base" "$C_RED" "$C_RST" "$C_YEL" \
+        "$chroma_min" "$chroma_max" "$steps" "$OKLCH_FIT_MODULE" << 'PY'
 import importlib.util
 import sys
 from decimal import Decimal, ROUND_DOWN
@@ -266,16 +255,14 @@ fit_spec = importlib.util.spec_from_file_location("kz_oklch_fit", fit_module_pat
 fit = importlib.util.module_from_spec(fit_spec)
 fit_spec.loader.exec_module(fit)
 
-# Factor de la unidad: 250 en la escala 0-100, 1 con --abs (el valor ya es
-# croma OkLCh). ACHROMATIC_CHROMA es el croma indistinguible de gris en esa
-# misma unidad.
-UNIT_SCALE = float(sys.argv[5])
-ACHROMATIC_CHROMA = float(sys.argv[6])
+# ACHROMATIC_CHROMA es el croma indistinguible de gris; con base por debajo
+# de ese umbral no hay matiz fiable y el techo sin max no aplica.
+ACHROMATIC_CHROMA = 0.01
 base, red, rst, yellow = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
-# min y max llegan en la unidad escrita; aqui pasan a croma OkLCh.
-CHROMA_START = float(sys.argv[7]) / UNIT_SCALE
-CHROMA_END_TEXT = sys.argv[8]
-STEP_COUNT = int(sys.argv[9])
+# min y max llegan como croma OkLCh cruda, sin conversion.
+CHROMA_START = float(sys.argv[5])
+CHROMA_END_TEXT = sys.argv[6]
+STEP_COUNT = int(sys.argv[7])
 
 def fail(message, rc=1):
     print(f"{red}>>FAIL {message}{rst}", file=sys.stderr)
@@ -286,17 +273,10 @@ try:
 except fit.FitError as error:
     fail(str(error), rc=2)
 
-# Formato de la croma en la unidad escrita para avisos y errores. Se trunca en
-# vez de redondear: un acarreo (0.09996 -> 0.1000) cambiaria el primer digito
+# Formato de la croma para avisos, errores y salida. Se trunca en vez de
+# redondear: un acarreo (0.09996 -> 0.1000) cambiaria el primer digito
 # significativo. Decimal evita que el float introduzca acarreos.
 def format_chroma(chroma):
-    quantum = Decimal('0.0001') if UNIT_SCALE == 1 else Decimal('0.1')
-    number = (Decimal(str(chroma)) * Decimal(str(UNIT_SCALE))).quantize(
-        quantum, rounding=ROUND_DOWN)
-    return f"{number:.4f}" if UNIT_SCALE == 1 else f"{number:.1f}"
-
-# La vista data trabaja en croma cruda, sin la escala 0-100 de la etiqueta.
-def format_raw(chroma):
     number = Decimal(str(chroma)).quantize(Decimal('0.0001'), rounding=ROUND_DOWN)
     return f"{number:.4f}"
 
@@ -311,7 +291,7 @@ if chroma_ceiling <= 0:
     fail(f"{base} no admite croma OkLCh a esa L/H; usa un base con croma", rc=2)
 
 if CHROMA_END_TEXT:
-    chroma_end = float(CHROMA_END_TEXT) / UNIT_SCALE
+    chroma_end = float(CHROMA_END_TEXT)
     if chroma_end > chroma_ceiling:
         print(f"{yellow}>>WARN max excede el gamut en OkLCh; techo "
               f"{format_chroma(chroma_ceiling)}; rampa hasta el techo.{rst}",
@@ -320,7 +300,7 @@ if CHROMA_END_TEXT:
 else:
     # Sin max el final es el techo. Un base acromatico no tiene matiz y su
     # techo seria otra familia de colores: ahi el max es obligatorio.
-    if base_chroma * UNIT_SCALE <= ACHROMATIC_CHROMA:
+    if base_chroma <= ACHROMATIC_CHROMA:
         fail(f"el base es acromatico en OkLCh; pasa max explicito "
              f"(base {base}, croma 0)", rc=2)
     chroma_end = chroma_ceiling
@@ -351,7 +331,7 @@ if len(hexes) != len(step_chromas):
 
 # Etiqueta cruda para block y data, y el hex de cada paso.
 for chroma, hex_color in zip(step_chromas, hexes):
-    print(f"{format_raw(chroma)} {hex_color}")
+    print(f"{format_chroma(chroma)} {hex_color}")
 PY
 )"
 rc=$?
@@ -362,9 +342,9 @@ local -a generated=("${(@f)pyout}")
     return 1
 }
 # python devuelve "croma_cruda hex": block y data comparten el mismo valor.
-raws=()
+chromas=()
 for ((i = 1; i <= steps; i++)); do
-    raws+=("${generated[i]%% *}")
+    chromas+=("${generated[i]%% *}")
     hexs+=("${generated[i]##* }")
 done
 
@@ -395,7 +375,7 @@ if [[ "$lview" == 'data' ]]; then
     else
         printf '>>INFO Columnas: hex C_aplicada L_oklch C_oklch\n'
     fi
-    printf '>>INFO Propiedad: %s%s\n' "$axis" "${suffixes[unit]}"
+    printf '>>INFO Propiedad: %s\n' "$axis"
 fi
 
 if [[ "$lview" == 'block' ]]; then
@@ -424,7 +404,7 @@ for ((i = 1; i <= steps; i++)); do
     hex_color="${hexs[i]}"
     if [[ "$lview" == 'block' ]]; then
         # Python ya da la croma cruda con 4 decimales; aqui solo se alinea.
-        sat_raw=$(printf '%7s' "${raws[i]}")
+        chroma_raw=$(printf '%7s' "${chromas[i]}")
         marker=''
         ((i == closest)) && marker=' [*]'
 
@@ -433,10 +413,10 @@ for ((i = 1; i <= steps; i++)); do
             name_suffix=''
             [[ -n "${color_names[i]:-}" ]] && name_suffix=" ── ${color_names[i]}"
             "${SGR_HELPER_FILE:t}" "$hex_color" \
-                "▋  ${ICON}   Lorem ipsum dolor sit amet  │ $label ├── $hex_color ── $sat_raw ──┤  🮍███🮌${name_suffix}${marker}"
+                "▋  ${ICON}   Lorem ipsum dolor sit amet  │ $label ├── $hex_color ── $chroma_raw ──┤  🮍███🮌${name_suffix}${marker}"
         else
             "${SGR_HELPER_FILE:t}" "$hex_color" \
-                "▋  ${ICON}   Lorem ipsum dolor sit amet  │ $label ├── $hex_color ── $sat_raw ──┤  🮍███🮌${marker}"
+                "▋  ${ICON}   Lorem ipsum dolor sit amet  │ $label ├── $hex_color ── $chroma_raw ──┤  🮍███🮌${marker}"
         fi
     else
         # Croma aplicado y coordenadas medidas del hex, con nombre opcional.
@@ -447,9 +427,9 @@ for ((i = 1; i <= steps; i++)); do
         rest="${lch#*, }"
         Cval="${rest%%,*}"
         if ((show_names)); then
-            printf '%s %s %s %s %s\n' "$hex_color" "${raws[i]}" "$Lval" "$Cval" "${color_names[i]}"
+            printf '%s %s %s %s %s\n' "$hex_color" "${chromas[i]}" "$Lval" "$Cval" "${color_names[i]}"
         else
-            printf '%s %s %s %s\n' "$hex_color" "${raws[i]}" "$Lval" "$Cval"
+            printf '%s %s %s %s\n' "$hex_color" "${chromas[i]}" "$Lval" "$Cval"
         fi
     fi
 done
