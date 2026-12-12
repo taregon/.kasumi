@@ -191,7 +191,7 @@ while (($# > 0)); do
     shift
 done
 local base="${_pos[1]:-}"
-local view="${_pos[2]:-block}"
+local view="${_pos[2]:-}"
 # JND de deltaEOK: constante del algoritmo de gamut mapping de CSS Color 4.
 # Por debajo, la diferencia es indistinguible del base y el numero se lee; por
 # encima solo ordena filas, asi que no se imprime.
@@ -269,7 +269,7 @@ if ((flag_help)); then
     printf '      Gira el tono para recorrer la rueda: vecinos, opuestos e intermedios.\n'
     printf '  :: Argumentos\n'
     printf '      <color>    Color base (hex, nombre o formato pastel)\n'
-    printf '      [view]     block|data (defecto: block)\n'
+    printf '      [view]     block|data (defecto: block en terminal, data en pipe)\n'
     printf '      [--names]  Anade el nombre color.pizza (instancia local) por color,\n'
     printf '                 pintado con ese mismo color.\n'
     printf '      --hue-rotations L\n'
@@ -336,7 +336,17 @@ if ! command -v bc > /dev/null 2>&1; then
 fi
 
 # ──「 VALIDACION 」──────────────────────────────────────────
-case "$view" in
+# Normaliza la vista: block en terminal, data en pipe.
+local lview="${view:l}"
+if [[ -z "$lview" ]]; then
+    if [[ -t 1 ]]; then
+        lview='block'
+    else
+        lview='data'
+    fi
+fi
+
+case "$lview" in
     block | data)
         ;;
     full)
@@ -446,7 +456,7 @@ done
 # imprime de_okr2, asi que no depende del helper: sigue saliendo en cron,
 # scripts y zsh -f sin funcs en fpath (se carga por ruta absoluta desde lib/).
 local de_state='ok' # ok | ausente | fallo
-if [[ "$view" == 'block' ]]; then
+if [[ "$lview" == 'block' ]]; then
     # Carga perezosa por ruta absoluta: el helper vive en lib/ y se resuelve
     # junto a este archivo, sin depender de fpath. La ausencia se decide con
     # -f: whence y functions_source no la distinguen con autoload ni con +X.
@@ -471,7 +481,7 @@ if [[ "$view" == 'block' ]]; then
     fi
 fi
 
-if [[ "$view" == 'data' ]]; then
+if [[ "$lview" == 'data' ]]; then
     printf '>>INFO Columnas: hex score_oklab rotate_deg%s\n' \
         "$([[ $show_names -eq 1 ]] && printf ' name')"
     printf '>>INFO Base: %s\n' "$base_hex"
@@ -480,7 +490,7 @@ if [[ "$view" == 'data' ]]; then
         sv="${scores[i]}"
         [[ "$sv" == .* ]] && sv="0$sv"
         row_fields=("${hexs[i]}" "$sv" "${angles[i]}")
-        ((show_names)) && [[ -n "${color_names[i]:-}" ]] && row_fields+=("${color_names[i]}")
+        ((show_names)) && row_fields+=("${color_names[i]}")
         printf '%s\n' "${(j: :)row_fields}"
     done
     return 0
