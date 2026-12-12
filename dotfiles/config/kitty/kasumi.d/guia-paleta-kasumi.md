@@ -67,7 +67,7 @@ slots de kitty y leen cada valor de `04-colors.conf`, única fuente de los hex.
 - Fijar la componente L de OkLab mediante la propiedad `oklab-l`, en escala
   `0–100`
 - Obtener un valor suelto como primer paso de una rampa:
-  `kzpalette-ramp-light <color> <valor> "" 2 oklab-l data`
+  `kzpalette-ramp-light <color> <valor> "" 2 oklab-l --data`
 - Tomar ese primer renglón como el color buscado
 
 ### Croma OkLCh: `kzpalette-ramp-chroma`
@@ -75,7 +75,7 @@ slots de kitty y leen cada valor de `04-colors.conf`, única fuente de los hex.
 - Mover la croma OkLCh al valor indicado, con L y H constantes y sujetas a la
   cuantización
 - Obtener un valor suelto como primer paso de una rampa:
-  `kzpalette-ramp-chroma <color> <valor> "" 2 data`
+  `kzpalette-ramp-chroma <color> <valor> "" 2 --data`
 - Tomar ese primer renglón como el color buscado
 
 ### Escala OkLCh: `kzpalette-oklch-scale`
@@ -83,14 +83,14 @@ slots de kitty y leen cada valor de `04-colors.conf`, única fuente de los hex.
 - Generar una escala de pasos `100–900` en Oklch con hue constante, declarando
   en qué paso vive el color dado
 - Obtener un paso suelto y tomar su fila:
-  `kzpalette-oklch-scale <color> <ancla> dark normal data`
+  `kzpalette-oklch-scale <color> <ancla> dark normal --data`
 
 ### Matiz en HSL: `kzpalette-hue-harmonize`
 
 - Girar el matiz en HSL, conservando la saturación y la luminosidad de HSL; la
   claridad y el croma perceptuales varían con el giro aplicado
 - Obtener una rotación suelta:
-  `kzpalette-hue-harmonize <color> data --hue-rotations=<ángulo>`
+  `kzpalette-hue-harmonize <color> --data --hue-rotations=<ángulo>`
 
 ### Matiz en OkLCh: `kzcolor-inspect`
 
