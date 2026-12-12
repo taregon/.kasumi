@@ -27,20 +27,21 @@
 # chroma hasta ~0.015 mayor que la referencia a mitad de escala; idempotencia
 # +/-1 RGB por redondeo a 4 decimales. Verificado contra la paleta kasumi local
 # (verde y rojo).
-# En block la linea del ancla lleva [*] (filtrable con grep); en data, anchor=1.
+# Sin --data la linea del ancla lleva [*] (filtrable con grep); con --data,
+# anchor=1 y el nombre va entrecomillado al final.
 
 setopt localoptions noksharrays
 
 # Colores ANSI se resuelven antes de parsear: un flag invalido tambien avisa
 # con color. Sin TTY quedan vacios.
 if [[ -t 1 ]]; then
-    local -r C_BLU=$'\033[0;34m' C_RED=$'\033[0;31m' C_RST=$'\033[0m'
+    local -r C_BLU=$'\033[0;34m' C_YEL=$'\033[0;33m' C_RED=$'\033[0;31m' C_RST=$'\033[0m'
 else
-    local -r C_BLU='' C_RED='' C_RST=''
+    local -r C_BLU='' C_YEL='' C_RED='' C_RST=''
 fi
 
 # El uso completo se define antes del parser: un flag invalido lo cita.
-local -r USAGE='kzpalette-oklch-scale <color> [anchor] [side] [scope] [view]'
+local -r USAGE='kzpalette-oklch-scale <color> [anchor] [side] [scope] [--data]'
 
 # ──「 ARGUMENTOS 」────────────────────────────────────────
 # Parsea flags y operandos en una pasada. Un flag desconocido es uso invalido
@@ -49,12 +50,15 @@ local -r USAGE='kzpalette-oklch-scale <color> [anchor] [side] [scope] [view]'
 # motivo para escribirlo seria pasar un color que empieza por guion, y pastel
 # solo admite `-` (stdin), que no sirve aqui porque el color se relee al
 # generar la escala.
-local help=0
+local opt_data=0 help=0
 local -a _pos=()
 while (($# > 0)); do
     case "$1" in
         -h | --help)
             help=1
+            ;;
+        --data)
+            opt_data=1
             ;;
         -[0-9]*)
             _pos+=("$1")
@@ -74,7 +78,7 @@ local color="${_pos[1]:-}"
 local anchor="${_pos[2]:-200}"
 local side="${_pos[3]:-dark}"
 local scope="${_pos[4]:-normal}"
-local view="${_pos[5]:-}"
+local -r INSPECT_CMD='kzcolor-inspect'
 
 # Pinta cada fila sin arrancar pastel: se carga por ruta absoluta desde lib/,
 # sin depender de fpath. -f decide la ausencia.
@@ -86,7 +90,7 @@ local -r SGR_HELPER_FILE="${${(%):-%x}:h}/lib/_kzcolor-sgr"
 
 # ──「 AYUDA 」───────────────────────────────────────────────
 if ((help)); then
-    printf '%s>>HELP Uso: kzpalette-oklch-scale <color> [anchor] [side] [scope] [view]%s\n' "$C_BLU" "$C_RST"
+    printf '%s>>HELP Uso: kzpalette-oklch-scale <color> [anchor] [side] [scope] [--data]%s\n' "$C_BLU" "$C_RST"
     printf '  :: Que hace\n'
     printf '      Escala de pasos tipo paleta de interfaz, hacia claros u oscuros.\n'
     printf '  :: Argumentos\n'
@@ -94,17 +98,23 @@ if ((help)); then
     printf '      [anchor]    Paso donde vive el color (defecto: 200; 50-800)\n'
     printf '      [side]      light|dark|l|d (defecto: dark)\n'
     printf '      [scope]     normal|total (defecto: normal; total agrega 50 y 950)\n'
-    printf '      [view]      block|data (defecto: block en terminal, data en pipe)\n'
+    printf '      [--data]    Tabla parseable por stdout en vez de la muestra.\n'
     printf '  :: Vistas\n'
-    printf '      block          Bloques con color por paso; [*] marca el ancla.\n'
-    printf '      data           Tabla parseable: hex step C_oklch anchor\n'
+    printf '      Sin --data     Bloques con color por paso y nombre si el servicio\n'
+    printf '                     responde; [*] marca el ancla.\n'
+    printf '      Con --data     Tabla parseable: hex step C_oklch anchor name\n'
     printf '                     Cabecera: >>INFO Columnas y >>INFO Direccion.\n'
-    printf '                     Filas: HEX PASO CROMA 0|1; PASO a 3 digitos (050-950).\n'
+    printf '                     Filas: HEX PASO CROMA 0|1 "name"; PASO a 3 digitos\n'
+    printf '                     (050-950). name entrecomillado, vacio si no hay\n'
+    printf '                     servicio.\n'
     printf '  :: Notas\n'
     printf '      Interpolacion polar en Oklch con hue constante.\n'
     printf '      C no es constante: la escala la reduce hacia 900/950. En pasos\n'
     printf '      generados es la croma objetivo tras el ajuste a gamut; en el ancla,\n'
-    printf '      la medida. El hex cuantiza a 8 bits.\n'
+    printf '      la medida. El hex cuantiza a 8 bits. El nombre sale siempre:\n'
+    printf '      sufijo en humano y campo entrecomillado con --data; si el\n'
+    printf '      servicio no responde, aviso >>WARN por stderr y el campo va\n'
+    printf '      vacio. >>WARN y >>FAIL van por stderr.\n'
     printf '      Ancla 900 y 950 no se admiten: no dejan pasos superiores.\n'
     printf '      Rampas de luminosidad (incluida Oklab-L): ver kzpalette-ramp-light.\n'
     printf '      Croma con matiz fijo: ver kzpalette-ramp-chroma.\n'
@@ -112,7 +122,7 @@ if ((help)); then
     return 0
 fi
 
-if ((${#_pos[@]} > 5)); then
+if ((${#_pos[@]} > 4)); then
     printf '%s>>FAIL Demasiados argumentos posicionales.%s\n' "$C_RED" "$C_RST" >&2
     printf '   Uso: %s.\n' "$USAGE" >&2
     return 2
@@ -135,26 +145,6 @@ if ! command -v python3 > /dev/null 2>&1; then
     printf '%s>>FAIL python3 no esta instalado.%s\n' "$C_RED" "$C_RST" >&2
     return 1
 fi
-
-# Normaliza la vista: block en terminal, data en pipe.
-local lview="${view:l}"
-if [[ -z "$lview" ]]; then
-    if [[ -t 1 ]]; then
-        lview='block'
-    else
-        lview='data'
-    fi
-fi
-
-case "$lview" in
-    block | data)
-        ;;
-    *)
-        printf '%s>>FAIL view invalido: %s.%s\n' "$C_RED" "$view" "$C_RST" >&2
-        printf '   Usa block (bloques con color) o data (tabla); -h para el uso.\n' >&2
-        return 2
-        ;;
-esac
 
 # ──「 GENERACION 」──────────────────────────────────────────
 # Un solo proceso python calcula la rampa completa (inversion del ancla,
@@ -270,21 +260,44 @@ if ((rc != 0)); then
 fi
 
 # ──「 VISTAS 」──────────────────────────────────────────────
-# Renderiza las lineas PASO HEX CROMA segun la vista; la linea del ancla
-# lleva [*] en ambas (filtrable con grep). En block el color de cada fila se
+# Renderiza las lineas PASO HEX CROMA segun --data; la linea del ancla lleva
+# [*] sin --data (filtrable con grep). Sin --data el color de cada fila se
 # emite como SGR desde el hex, sin un pastel por fila. 10# fuerza base 10,
 # porque los pasos vienen a 3 digitos y 050 seria octal en aritmetica zsh.
 local -r ICON=$'\uf4ee'
-local line step hex fields chroma anchor_mark is_anchor dir_label
-if [[ "$lview" == 'block' && ! -f "$SGR_HELPER_FILE" ]]; then
+local line step hex fields chroma anchor_mark is_anchor dir_label name_suffix name_esc
+local -i idx
+local -a hexs=() color_names=()
+
+# Nombres desde color.pizza via kzcolor-inspect, siempre. La lista se acepta
+# solo completa; si degrada, la columna sale vacia: aviso por stderr y
+# cadenas vacias en su lugar, sin perder el campo.
+for line in "${(@f)pyout}"; do
+    fields="${line#* }"
+    hexs+=("${fields%% *}")
+done
+if ! whence -w "$INSPECT_CMD" > /dev/null 2>&1; then
+    autoload -Uz "$INSPECT_CMD" 2> /dev/null || true
+fi
+# Un helper ausente falla en la llamada; el conteo lo trata como degradacion.
+color_names=("${(@f)$("$INSPECT_CMD" --names "${hexs[@]}" 2> /dev/null)}")
+if ((${#color_names[@]} != ${#hexs[@]})); then
+    color_names=()
+    for ((idx = 1; idx <= ${#hexs[@]}; idx++)); do
+        color_names+=('')
+    done
+    printf '%s>>WARN nombres no disponibles; columna name vacia.%s\n' "$C_YEL" "$C_RST" >&2
+fi
+
+if ((opt_data == 0 && ! -f "$SGR_HELPER_FILE")); then
     printf '%s>>FAIL helper %s no disponible.%s\n' \
         "$C_RED" "${SGR_HELPER_FILE:t}" "$C_RST" >&2
     return 1
 fi
-if [[ "$lview" == 'block' ]]; then
+if ((opt_data == 0)); then
     autoload -Uz "$SGR_HELPER_FILE"
 fi
-if [[ "$lview" == 'data' ]]; then
+if ((opt_data)); then
     case "${side:l}" in
         l | light)
             dir_label='light'
@@ -296,10 +309,12 @@ if [[ "$lview" == 'data' ]]; then
             dir_label="$side"
             ;;
     esac
-    printf '>>INFO Columnas: hex step C_oklch anchor\n'
+    printf '>>INFO Columnas: hex step C_oklch anchor name\n'
     printf '>>INFO Direccion: %s\n' "$dir_label"
 fi
+idx=0
 for line in "${(@f)pyout}"; do
+    idx=$((idx + 1))
     step="${line%% *}"
     fields="${line#* }"
     hex="${fields%% *}"
@@ -309,18 +324,19 @@ for line in "${(@f)pyout}"; do
     else
         anchor_mark=''
     fi
-    case "$lview" in
-        block)
-            "${SGR_HELPER_FILE:t}" "$hex" \
-                "▋  ${ICON}   Lorem ipsum dolor sit amet  │ Oklch ├── ${hex} ──  ${step}  ── C ${chroma} ──┤  🮍███🮌${anchor_mark} "
-            ;;
-        *)
-            if [[ -n "$anchor_mark" ]]; then
-                is_anchor=1
-            else
-                is_anchor=0
-            fi
-            printf '%s %s %s %s\n' "$hex" "$step" "$chroma" "$is_anchor"
-            ;;
-    esac
+    if ((opt_data == 0)); then
+        name_suffix=''
+        [[ -n "${color_names[idx]:-}" ]] && name_suffix=" ── ${color_names[idx]}"
+        "${SGR_HELPER_FILE:t}" "$hex" \
+            "▋  ${ICON}   Lorem ipsum dolor sit amet  │ Oklch ├── ${hex} ──  ${step}  ── C ${chroma} ──┤  🮍███🮌${name_suffix}${anchor_mark} "
+    else
+        if [[ -n "$anchor_mark" ]]; then
+            is_anchor=1
+        else
+            is_anchor=0
+        fi
+        name_esc="${color_names[idx]//\\/\\\\}"
+        name_esc="${name_esc//\"/\\\"}"
+        printf '%s %s %s %s "%s"\n' "$hex" "$step" "$chroma" "$is_anchor" "$name_esc"
+    fi
 done
