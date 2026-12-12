@@ -35,7 +35,7 @@ slots de kitty, sin duplicar valores: el valor de cada slot se lee de
 
 ### Amarillo
 
-- `color3`: fila de tono de `kzcolor-inspect` sobre `color2` a `270°`
+- `color3`: base
 - `color11`: rotación de `color3` a `10°` con `kzpalette-hue-harmonize`
 
 ### Azul
