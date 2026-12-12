@@ -1,4 +1,4 @@
-"""Ajuste de croma OkLCh al gamut sRGB, compartido por las rampas.
+"""Ajuste de croma OkLCh al gamut sRGB, compartido por rampas y helpers de tono.
 
 Modulo de `config/zsh/funcs/lib/`, subdirectorio de `fpath` que zsh no
 recursa: no se autoloada. Las rampas lo cargan directo con `importlib` (una
@@ -35,6 +35,13 @@ LIGHTNESS_TOLERANCE = 0.004
 CHROMA_TOLERANCE = 0.004
 HUE_TOLERANCE_DEGREES = 2.0
 HUE_PERIOD_DEGREES = 360.0
+# Rotacion de tonos: extremos de L al girar y umbral de croma neutra. Acotar
+# L evita la variante casi blanca (a L muy alta el gamut apenas admite croma
+# y las filas rotadas se vuelven indistinguibles); sin croma no hay tono que
+# girar y las filas repiten el color pedido.
+ROTATION_L_MIN = 0.35
+ROTATION_L_MAX = 0.80
+NEUTRAL_CHROMA = 0.005
 
 OKLCH_PATTERN = re.compile(
     r"oklch\(\s*([-\d.]+)\s*,?\s+([-\d.]+)\s*,?\s+([-\d.]+)\s*\)",
@@ -109,6 +116,28 @@ def fit_chroma(lightness, hue, chroma):
             return rounded_hex, trial_chroma
         trial_chroma *= CHROMA_FIT_STEP_FACTOR
     return to_hex(lightness, 0.0, hue), 0.0
+
+def rotate_hues(color, rotations):
+    """Devuelve [(hex, rotacion)] rotando el tono de `color` en OkLCh.
+
+    La L objetivo sale de acotar la del pedido, salvo croma despreciable, que
+    se conserva tal cual; la croma objetivo es siempre la del pedido y
+    `fit_chroma` la baja lo justo para que el ida y vuelta conserve L, C y H.
+    `FitError` de pastel se propaga sin envolver.
+    """
+    lightness, chroma, hue = read_oklch(color)
+    target_lightness = lightness
+    if chroma > NEUTRAL_CHROMA:
+        target_lightness = min(ROTATION_L_MAX, max(ROTATION_L_MIN, lightness))
+    return [
+        (
+            fit_chroma(
+                target_lightness, (hue + rotation) % HUE_PERIOD_DEGREES, chroma
+            )[0],
+            rotation,
+        )
+        for rotation in rotations
+    ]
 
 def gamut_ceiling(lightness, hue, initial_chroma=GAMUT_SEARCH_INITIAL_CHROMA):
     """Estimacion del techo de croma representable a ese lightness/hue; 0.0 si no hay.
