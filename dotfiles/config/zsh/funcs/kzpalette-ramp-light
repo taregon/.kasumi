@@ -48,14 +48,46 @@
 
 setopt localoptions noksharrays
 
-local show_names=0
+# Colores ANSI se resuelven antes de parsear: un flag invalido tambien avisa
+# con color. Sin TTY quedan vacios.
+if [[ -t 1 ]]; then
+    local -r C_BLU=$'\033[0;34m' C_YEL=$'\033[0;33m' C_RED=$'\033[0;31m' C_RST=$'\033[0m'
+else
+    local -r C_BLU='' C_YEL='' C_RED='' C_RST=''
+fi
+
+# El uso completo se define antes del parser: un flag invalido lo cita.
+local -r USAGE='kzpalette-ramp-light <color> [min] [max] [steps] [property] [view] [--names]'
+
+# ──「 ARGUMENTOS 」────────────────────────────────────────
+# Parsea flags y operandos en una pasada. Un flag desconocido es uso invalido
+# (rc 2) en vez de colarse como color; un numero negativo si es operando, para
+# que el error hable de min/max y no de la opcion. No hay `--`: el unico motivo
+# para escribirlo seria pasar un color que empieza por guion, y pastel solo
+# admite `-` (stdin), que no sirve aqui porque el base se relee por paso.
+local show_names=0 help=0
 local -a _pos=()
-local _arg
-for _arg in "$@"; do
-    case "$_arg" in
-        --names) show_names=1 ;;
-        *) _pos+=("$_arg") ;;
+while (($# > 0)); do
+    case "$1" in
+        -h | --help)
+            help=1
+            ;;
+        --names)
+            show_names=1
+            ;;
+        -[0-9]*)
+            _pos+=("$1")
+            ;;
+        -*)
+            printf '%s>>FAIL Opcion desconocida: %s.%s\n' "$C_RED" "$1" "$C_RST" >&2
+            printf '   Uso: %s.\n' "$USAGE" >&2
+            return 2
+            ;;
+        *)
+            _pos+=("$1")
+            ;;
     esac
+    shift
 done
 local base="${_pos[1]:-}"
 local light_min="${_pos[2]:-30}"
@@ -66,11 +98,6 @@ local view="${_pos[6]:-}"
 local -r INSPECT_CMD='kzcolor-inspect'
 local -r NEAREST_HELPER_FILE="${${(%):-%x}:h}/lib/_kzpalette-nearest"
 local -r SGR_HELPER_FILE="${${(%):-%x}:h}/lib/_kzcolor-sgr"
-if [[ -t 1 ]]; then
-    local -r C_BLU=$'\033[0;34m' C_YEL=$'\033[0;33m' C_RED=$'\033[0;31m' C_RST=$'\033[0m'
-else
-    local -r C_BLU='' C_YEL='' C_RED='' C_RST=''
-fi
 
 # ──「 VALIDACION 」──────────────────────────────────────────
 # Valida vista de ayuda, numericos y rango antes de tocar pastel o bc.
@@ -79,7 +106,7 @@ local num_re='^[0-9]+(\.[0-9]+)?$'
 local int_re='^[0-9]+$'
 
 # ──「 AYUDA 」───────────────────────────────────────────────
-if [[ "$base" == "-h" || "$base" == "--help" ]]; then
+if ((help)); then
     printf '%s>>HELP Uso: kzpalette-ramp-light <color> [min] [max] [steps]%s\n' "$C_BLU" "$C_RST"
     printf '            [property] [view] [--names]\n'
     printf '  :: Que hace\n'
@@ -120,9 +147,15 @@ if [[ "$base" == "-h" || "$base" == "--help" ]]; then
     return 0
 fi
 
+if ((${#_pos[@]} > 6)); then
+    printf '%s>>FAIL Demasiados argumentos posicionales.%s\n' "$C_RED" "$C_RST" >&2
+    printf '   Uso: %s.\n' "$USAGE" >&2
+    return 2
+fi
+
 if [[ -z "$base" ]]; then
     printf '%s>>FAIL Falta el color base.%s\n' "$C_RED" "$C_RST" >&2
-    printf '   Uso: kzpalette-ramp-light <color> [min] [max] [steps] [property] [view].\n' >&2
+    printf '   Uso: %s.\n' "$USAGE" >&2
     return 2
 fi
 
