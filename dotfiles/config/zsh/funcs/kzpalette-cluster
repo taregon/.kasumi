@@ -115,8 +115,8 @@ if ((flag_help)); then
     printf '      --all        Emitir todos los que caigan bajo threshold, sin\n'
     printf '                   recortar a count\n'
     printf '  :: Vistas\n'
-    printf '      Sin --data   Hex, dEOKr2 y nombre de cada color si el servicio\n'
-    printf '                   responde.\n'
+    printf '      Sin --data   Hex, dEOKr2; el nombre va en >>INFO Nombre si\n'
+    printf '                   todos lo comparten, o como sufijo por fila si difieren.\n'
     printf '      Con --data   Tabla parseable: hex dEOKr2\n'
     printf '                   Cabecera: >>INFO Columnas y >>INFO Threshold. Si\n'
     printf '                   todos comparten nombre, >>INFO Nombre lo lleva una\n'
@@ -127,11 +127,11 @@ if ((flag_help)); then
     printf '      Los posicionales se reconocen por tipo, no por orden: un entero\n'
     printf '      es count y un decimal es threshold, asi que <color> --all --data\n'
     printf '      o <color> 0.01 --data valen sin huecos.\n'
-    printf '      El nombre sale siempre: sufijo en humano; con --data, en\n'
-    printf '      >>INFO Nombre si todos lo comparten (lo habitual entre deltas\n'
-    printf '      del mismo ancla) o como campo entrecomillado por fila si\n'
-    printf '      difieren. Si el servicio no responde, aviso >>WARN por stderr y\n'
-    printf '      no hay nombre en ninguna forma. >>WARN y >>FAIL van por stderr.\n'
+    printf '      El nombre sale siempre: en >>INFO Nombre si todos lo comparten\n'
+    printf '      (lo habitual entre deltas del mismo ancla); si difieren, sufijo\n'
+    printf '      por fila en humano y campo entrecomillado con --data. Si el\n'
+    printf '      servicio no responde, aviso >>WARN por stderr y no hay nombre\n'
+    printf '      en ninguna forma. >>WARN y >>FAIL van por stderr.\n'
     printf '      El dEOKr2 se mide sobre el hex emitido: el prefiltro Oklch y la\n'
     printf '      cuantizacion a 8 bits pueden sacar algun candidato de threshold.\n'
     printf '      threshold util hasta ~0.011; por encima incluye el vecindario.\n'
@@ -367,9 +367,9 @@ if ((${#color_names[@]} != ${#hexs[@]})); then
     printf '%s>>WARN nombres no disponibles; sin nombre.%s\n' "$C_YEL" "$C_RST" >&2
 fi
 
-# En --data, si todos los nombres coinciden (lo habitual: son deltas del
-# mismo ancla), el nombre sale una sola vez en >>INFO Nombre y las filas
-# quedan solo con hex y dEOKr2. Si difieren, la columna name regresa por fila.
+# Si todos los nombres coinciden (lo habitual: son deltas del mismo ancla),
+# el nombre sale una sola vez en >>INFO Nombre en ambas vistas. Si difieren,
+# regresa por fila: sufijo en humano y columna name con --data.
 common_name="${color_names[1]:-}"
 names_uniform=1
 for ((idx = 2; idx <= ${#color_names[@]}; idx++)); do
@@ -398,12 +398,17 @@ if ((flag_data == 0)); then
         return 1
     fi
     autoload -Uz "$SGR_HELPER_FILE"
+    if ((names_uniform)) && [[ -n "$common_name" ]]; then
+        name_esc="${common_name//\\/\\\\}"
+        name_esc="${name_esc//\"/\\\"}"
+        printf '>>INFO Nombre: "%s"\n' "$name_esc"
+    fi
     for line in "${lines[@]}"; do
         idx=$((idx + 1))
         hex="${line%% *}"
         de_okr2="${line##* }"
         name_suffix=''
-        [[ -n "${color_names[idx]:-}" ]] && name_suffix=" ── ${color_names[idx]}"
+        ((names_uniform == 0)) && [[ -n "${color_names[idx]:-}" ]] && name_suffix=" ── ${color_names[idx]}"
         "${SGR_HELPER_FILE:t}" -n "$hex" \
             "▋  ${ICON}   Lorem ipsum dolor sit amet  │ dEOKr2 ├── ${hex} ── ${de_okr2} ──┤  🮍███🮌${name_suffix} "
         printf '\n'
