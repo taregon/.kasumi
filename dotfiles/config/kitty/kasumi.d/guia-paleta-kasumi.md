@@ -9,8 +9,8 @@ slots de kitty, sin duplicar valores: el valor de cada slot se lee de
 
 - `foreground`: base de texto
 - `background`: base de fondo del terminal
-- `selection_foreground`: `foreground` con la propiedad `oklab-l` fijada a `40%`
-  mediante `kzpalette-ramp-light`
+- `selection_foreground`: paso `100` de la escala de `kzpalette-oklch-scale`
+  sobre `background` con ancla `600`
 - `selection_background`: repite `foreground`
 
 ## Pares de color ANSI
@@ -29,9 +29,7 @@ slots de kitty, sin duplicar valores: el valor de cada slot se lee de
 ### Verde
 
 - `color2`: fila de tono de `kzcolor-inspect` sobre `color3` a `90°`
-- `color10`: fila de tono de `kzcolor-inspect` sobre `color9` a `112.5°`,
-  seguida de la propiedad `oklab-l` fijada a `85.8%` mediante
-  `kzpalette-ramp-light`
+- `color10`: rotación de `color2` a `-30°` con `kzpalette-hue-harmonize`
 
 ### Amarillo
 
@@ -69,6 +67,13 @@ slots de kitty, sin duplicar valores: el valor de cada slot se lee de
   `kzpalette-ramp-light <color> <valor> "" 2 oklab-l data`
 - Tomar ese primer renglón y descartar el resto de la rampa
 
+### Escala OkLCh: `kzpalette-oklch-scale`
+
+- Generar una escala de pasos `100–900` en Oklch con hue constante, declarando
+  en qué paso vive el color dado
+- Obtener un paso suelto y tomar su fila:
+  `kzpalette-oklch-scale <color> <ancla> dark normal data`
+
 ### Matiz en HSL: `kzpalette-hue-harmonize`
 
 - Girar el matiz en HSL, conservando la saturación y la luminosidad de HSL; la
@@ -98,8 +103,7 @@ slots de kitty, sin duplicar valores: el valor de cada slot se lee de
   valor vigente cuando el candidato cae bajo el umbral dEOKr2 de
   `kzpalette-cluster`
 - Documentar como variación de racimo las entradas cuyo valor vigente aparece en
-  el racimo del resultado directo: `selection_foreground`, `color12`, `color14`
-  y `color15`
+  el racimo del resultado directo: `color12`, `color14` y `color15`
 - Advertir que `color10` no reproduce el valor vigente al aplicar la receta
   sobre las bases actuales ni aparece en el racimo del resultado directo;
   conservar la receta como origen documentado hasta volver a derivarlo
