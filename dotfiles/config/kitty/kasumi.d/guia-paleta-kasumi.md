@@ -6,7 +6,7 @@ slots de kitty y leen cada valor de `04-colors.conf`, única fuente de los hex.
 
 ## Texto y selección
 
-- `foreground`: fila de tono de `kzcolor-inspect` sobre `color6` a `348.75°`,
+- `foreground`: rotación de `color6` a `348.75°` con `kzpalette-hue-vdc`,
   seguida de `kzpalette-ramp-chroma` en `0.0170` y de la propiedad `oklab-l`
   fijada a `84.8%` mediante `kzpalette-ramp-light`
 - `background`: **base** de fondo del terminal
@@ -35,23 +35,23 @@ slots de kitty y leen cada valor de `04-colors.conf`, única fuente de los hex.
 
 ### Verde
 
-- `color2`: fila de tono de `kzcolor-inspect` sobre `color3` a `90°`
+- `color2`: rotación de `color3` a `90°` con `kzpalette-hue-vdc`
 - `color10`: rotación de `color2` a `-30°` con `kzpalette-hue-harmonize`
 
 ### Magenta
 
 - `color5`: rotación de `color13` a `-10°` con `kzpalette-hue-harmonize`
-- `color13`: fila de tono de `kzcolor-inspect` sobre `color1` a `315°`
+- `color13`: rotación de `color1` a `315°` con `kzpalette-hue-vdc`
 
 ### Cian
 
 - `color6`: rotación de `color14` a `-15°` con `kzpalette-hue-harmonize`
-- `color14`: fila de tono de `kzcolor-inspect` sobre `color1` a `270°`
+- `color14`: rotación de `color1` a `270°` con `kzpalette-hue-vdc`
 
 ### Azul
 
 - `color4`: rotación de `color12` a `10°` con `kzpalette-hue-harmonize`
-- `color12`: fila de tono de `kzcolor-inspect` sobre `color14` a `270°`
+- `color12`: rotación de `color14` a `270°` con `kzpalette-hue-vdc`
 
 ### Blanco
 
@@ -92,12 +92,12 @@ slots de kitty y leen cada valor de `04-colors.conf`, única fuente de los hex.
 - Obtener una rotación suelta:
   `kzpalette-hue-harmonize <color> --data --hue-rotations=<ángulo>`
 
-### Matiz en OkLCh: `kzcolor-inspect`
+### Matiz en OkLCh: `kzpalette-hue-vdc`
 
 - Girar H en OkLCh, conservando L y C del color pedido, con L acotada a
   `0.35–0.80` y C reducida hasta caber en sRGB
 - Obtener una fila suelta y tomar su color:
-  `kzcolor-inspect <color> --hue-rotations=<ángulo>`
+  `kzpalette-hue-vdc <color> --data --hue-rotations=<ángulo>`
 
 ### Racimo: `kzpalette-cluster`
 
@@ -124,8 +124,8 @@ slots de kitty y leen cada valor de `04-colors.conf`, única fuente de los hex.
   por 100
 - `kzpalette-hue-harmonize`: diferencia de matiz HSL entre el valor vigente y la
   base, normalizada a `(-180°, 180°]`
-- Fila de tono de `kzcolor-inspect`: diferencia de matiz OkLCh entre el valor
-  vigente y la base, módulo 360
+- `kzpalette-hue-vdc`: diferencia de matiz OkLCh entre el valor vigente y la
+  base, módulo 360
 - Redondear la medida a un decimal y aplicarla hacia adelante como parámetro
   candidato
 - Verificar el parámetro candidato con una reproducción exacta al bit; comprobar
