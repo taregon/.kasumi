@@ -264,6 +264,8 @@ fi
 # [*] sin --data (filtrable con grep). Sin --data el color de cada fila se
 # emite como SGR desde el hex, sin un pastel por fila. 10# fuerza base 10,
 # porque los pasos vienen a 3 digitos y 050 seria octal en aritmetica zsh.
+# La linea no lleva rotulo de eje a proposito: con el nombre siempre
+# presente, "│ Oklch" dejaba la linea fuera de ventanas chicas.
 local -r ICON=$'\uf4ee'
 local line step hex fields chroma anchor_mark is_anchor dir_label name_suffix name_esc
 local -i idx

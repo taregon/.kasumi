@@ -24,6 +24,9 @@ Trabajar en un helper `kzpalette-*`: leer su cabecera y `--help`, donde vive el
 contrato exacto. El techo de gamut y las escalas son aproximaciones
 deterministas, no máximos exactos; no sustituirlos por búsquedas exhaustivas ni
 alinear `C_oklch` con `C_aplicada` para cerrar la cuantización de `pastel`.
+- La línea humana de `kzpalette-oklch-scale` no lleva rótulo de eje (`Oklch`):
+  con el nombre siempre presente, ese fragmento sacaba la línea de ventanas
+  chicas. No restituirlo al unificar el formato de vista con las rampas.
 
 ## Rendimiento
 
