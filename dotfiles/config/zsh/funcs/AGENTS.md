@@ -32,6 +32,10 @@ alinear `C_oklch` con `C_aplicada` para cerrar la cuantización de `pastel`.
   muestra y los más cortos se corren a la derecha dentro del campo. Es la
   alineación numérica aceptada; no perseguir dos espacios al primer dígito
   en todas las filas sin romper el borde derecho común.
+- La cadena `_kzcolor-names` -> `_kzcolor-pizza` es óptima tal cual: un solo
+  `curl` por lote y un solo sitio que toca la red, compartido con la ficha
+  de `kzcolor-inspect` en invocaciones separadas. No fusionarla en un solo
+  helper ni inlinear el fetch en cada llamante alegando llamadas de más.
 
 ## Rendimiento
 

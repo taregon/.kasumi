@@ -7,6 +7,9 @@
 # 2xx no imprime nada y devuelve 1: el llamante decide degradar en silencio
 # (la ficha) o con aviso (los nombres). No interpreta el JSON; eso es de
 # cada consumidor, que ya comparte jaq para extraer sus campos.
+# Es el unico sitio con curl hacia el servicio: la ficha y el transporte de
+# nombres lo comparten por separado (uno u otro por invocacion, nunca ambos),
+# asi que no hay vuelta duplicada que ahorrar fusionando helpers.
 local -r SERVICE_URL='http://127.0.0.1:8080/v1/'
 local -r SERVICE_TIMEOUT=3
 local values="${1:-}" description=0

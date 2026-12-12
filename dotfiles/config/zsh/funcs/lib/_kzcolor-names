@@ -10,6 +10,11 @@
 # avisos propios: el color del >>WARN es del llamante.
 # Un color con alfa se transporta tal cual: al no reconocerlo el servicio,
 # la respuesta queda incompleta y degrada el lote entero a vacias.
+# Llama una sola vez a _kzcolor-pizza con todos los valores unidos: delegar
+# en dos helpers no añade peticiones (es el unico curl del lote), y la
+# separacion es de contrato: aqui el transporte por posicion con su
+# degradacion, alli el cliente HTTP crudo que tambien usa la ficha. No
+# fusionar ni inlinear el fetch en cada llamante: duplicaria el cliente.
 local -r PIZZA_HELPER_FILE="${${(%):-%x}:h}/_kzcolor-pizza"
 local -a inputs=() hexes=() normalized=() names=()
 local line item joined response name_item
