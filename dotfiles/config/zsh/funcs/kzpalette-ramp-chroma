@@ -22,19 +22,18 @@
 #
 # Para saturacion HSL: ver kzpalette-ramp-hsl.
 #
-# Uso: kzpalette-ramp-chroma <color> [min] [max] [steps] [view]
-#      [--names]
+# Uso: kzpalette-ramp-chroma <color> [min] [max] [steps] [--data]
 #   min       — croma inicial OkLCh cruda 0.0-0.4 (default: 0)
 #   max       — croma final OkLCh cruda 0.0-0.4 (default: el techo del gamut
 #               a L/H del base). Si excede el techo, se recorta a el (>>WARN).
 #               "" (vacio) deja el techo: asi se dan steps sin fijar max
-#   steps     — entero >= 2 (default: 20)
-#   view      — block | data (default: block en terminal, data en pipe)
-#   --names   — anadir el nombre color.pizza por color
+#   steps     — entero >= 2 (defecto: 20 en humano, 10 con --data)
+#   --data    — tabla parseable por stdout con el nombre entrecomillado al
+#               final; sin el, muestra coloreada
 #
-# Cada color generado se convierte a hexadecimal. En block se muestra como
-# muestra coloreada con el croma aplicado crudo (4 decimales); en data se emite
-# hex, ese mismo croma y L y C medidos.
+# Cada color generado se convierte a hexadecimal. Sin --data se muestra como
+# muestra coloreada con el croma aplicado crudo (4 decimales); con --data se
+# emite hex, ese mismo croma, L y C medidos y el nombre entrecomillado.
 
 setopt localoptions noksharrays
 
@@ -47,7 +46,7 @@ else
 fi
 
 # El uso completo se define antes del parser: un flag invalido lo cita.
-local -r USAGE='kzpalette-ramp-chroma <color> [min] [max] [steps] [view] [--names]'
+local -r USAGE='kzpalette-ramp-chroma <color> [min] [max] [steps] [--data]'
 
 # ──「 ARGUMENTOS 」────────────────────────────────────────
 # Parsea flags y operandos en una pasada. Un flag desconocido es uso invalido
@@ -55,15 +54,15 @@ local -r USAGE='kzpalette-ramp-chroma <color> [min] [max] [steps] [view] [--name
 # que el error hable de min/max y no de la opcion. No hay `--`: el unico motivo
 # para escribirlo seria pasar un color que empieza por guion, y pastel solo
 # admite `-` (stdin), que no sirve aqui porque el base se relee por paso.
-local show_names=0 help=0
+local opt_data=0 help=0
 local -a _pos=()
 while (($# > 0)); do
     case "$1" in
         -h | --help)
             help=1
             ;;
-        --names)
-            show_names=1
+        --data)
+            opt_data=1
             ;;
         -[0-9]*)
             _pos+=("$1")
@@ -82,14 +81,17 @@ done
 local base="${_pos[1]:-}"
 local chroma_min="${_pos[2]:-0}"
 local chroma_max="${_pos[3]:-}"
-local steps="${_pos[4]:-20}"
-local view="${_pos[5]:-}"
+local steps="${_pos[4]:-}"
+# Sin steps explicito: 20 en la vista humana, 10 con --data.
+if [[ -z "$steps" ]]; then
+    if ((opt_data)); then steps=10; else steps=20; fi
+fi
 local -r INSPECT_CMD='kzcolor-inspect'
 local -r NEAREST_HELPER_FILE="${${(%):-%x}:h}/lib/_kzpalette-nearest"
 local -r SGR_HELPER_FILE="${${(%):-%x}:h}/lib/_kzcolor-sgr"
 
 # ──「 VALIDACION 」──────────────────────────────────────────
-# Valida vista de ayuda, numericos y rango antes de tocar pastel o bc.
+# Valida la ayuda, los numericos y el rango antes de tocar pastel o bc.
 # Uso invalido en zsh devuelve 2; la dependencia ausente devuelve 1.
 local num_re='^[0-9]+(\.[0-9]+)?$'
 local int_re='^[0-9]+$'
@@ -97,7 +99,7 @@ local int_re='^[0-9]+$'
 # ──「 AYUDA 」───────────────────────────────────────────────
 if ((help)); then
     printf '%s>>HELP Uso: kzpalette-ramp-chroma <color> [min] [max]%s\n' "$C_BLU" "$C_RST"
-    printf '            [steps] [view] [--names]\n'
+    printf '            [steps] [--data]\n'
     printf '  :: Que hace\n'
     printf '      Rampa de croma OkLCh desde un color: de gris al techo del gamut.\n'
     printf '  :: Argumentos\n'
@@ -107,14 +109,15 @@ if ((help)); then
     printf '                  del gamut a L/H del base; "" (vacio) tambien lo deja:\n'
     printf '                  es la forma de dar steps sin fijar max, p. ej.\n'
     printf '                  <color> "" "" 20\n'
-    printf '      [steps]     Entero >= 2 (defecto: 20)\n'
-    printf '      [view]      block|data (defecto: block en terminal, data en pipe)\n'
-    printf '      [--names]   Anade el nombre color.pizza (instancia local) por color.\n'
+    printf '      [steps]     Entero >= 2 (defecto: 20 en humano, 10 con --data)\n'
+    printf '      [--data]    Tabla parseable por stdout en vez de la muestra.\n'
     printf '  :: Vistas\n'
-    printf '      block      Hex, color y croma aplicada en crudo (4 decimales);\n'
-    printf '                 [*] marca el mas cercano al base por dEOKr2.\n'
-    printf '      data       Tabla parseable: hex C_aplicada L_oklch C_oklch\n'
-    printf '                 Cabecera: >>INFO Columnas y >>INFO Propiedad.\n'
+    printf '      Sin --data   Hex, color, croma aplicada en crudo (4 decimales)\n'
+    printf '                   y nombre si el servicio responde; [*] marca el\n'
+    printf '                   mas cercano al base por dEOKr2.\n'
+    printf '      Con --data   Tabla parseable: hex C_aplicada L_oklch C_oklch name\n'
+    printf '                   Cabecera: >>INFO Columnas y >>INFO Propiedad.\n'
+    printf '                   name va entrecomillado y puede ir vacio ("").\n'
     printf '  :: Notas\n'
     printf '      Min y max son croma OkLCh cruda (0.0-0.4).\n'
     printf '      Sin max, la rampa termina en el techo estimado a la L y H del base:\n'
@@ -122,8 +125,11 @@ if ((help)); then
     printf '      reduce desde un arranque y puede no hallar C representable. Un max\n'
     printf '      mayor que el techo se recorta a el (>>WARN); si min alcanza o supera el\n'
     printf '      techo, falla (rc 2).\n'
-    printf '      En block y data, C_aplicada es el croma aplicado en crudo (0.0-0.4).\n'
-    printf '      En data, L_oklch y C_oklch son coordenadas medidas del hex final.\n'
+    printf '      En ambas vistas, C_aplicada es el croma aplicado en crudo (0.0-0.4).\n'
+    printf '      Con --data, L_oklch y C_oklch son coordenadas medidas del hex final.\n'
+    printf '      El nombre sale siempre: sufijo en humano y campo entrecomillado\n'
+    printf '      con --data; si el servicio no responde, aviso >>WARN por stderr\n'
+    printf '      y el campo va vacio. >>WARN y >>FAIL van por stderr.\n'
     printf '      El hex cuantiza a 8 bits por canal.\n'
     printf '      Para saturacion HSL: ver kzpalette-ramp-hsl.\n'
     printf '      Matiz variable, S/L fijos: ver kzpalette-hue-harmonize.\n'
@@ -132,7 +138,7 @@ if ((help)); then
     return 0
 fi
 
-if ((${#_pos[@]} > 5)); then
+if ((${#_pos[@]} > 4)); then
     printf '%s>>FAIL Demasiados argumentos posicionales.%s\n' "$C_RED" "$C_RST" >&2
     printf '   Uso: %s.\n' "$USAGE" >&2
     return 2
@@ -181,26 +187,6 @@ if ! command -v bc > /dev/null 2>&1; then
     return 1
 fi
 
-# Normaliza la vista: block en terminal, data en pipe.
-local lview="${view:l}"
-if [[ -z "$lview" ]]; then
-    if [[ -t 1 ]]; then
-        lview='block'
-    else
-        lview='data'
-    fi
-fi
-
-case "$lview" in
-    block | data)
-        ;;
-    *)
-        printf '%s>>FAIL view invalido: %s.%s\n' "$C_RED" "$view" "$C_RST" >&2
-        printf '   Usa block (bloques con color) o data (tabla); -h para el uso.\n' >&2
-        return 2
-        ;;
-esac
-
 # ──「 UNIDAD 」──────────────────────────────────────────────
 # min y max son croma OkLCh cruda (0.0-0.4): `range_hi` acota ambos sin
 # conversion intermedia.
@@ -230,7 +216,7 @@ fi
 
 # ──「 GENERACION 」──────────────────────────────────────────
 local -r ICON=$'\uf4ee'
-local i chroma_raw hex_color oklch lch Lval Cval rest closest marker name_suffix
+local i chroma_raw hex_color oklch lch Lval Cval rest closest marker name_suffix name_esc
 local -a chromas hexs lchs color_names
 
 hexs=()
@@ -328,7 +314,7 @@ except fit.FitError as error:
 if len(hexes) != len(step_chromas):
     fail(f"pastel no convirtio los {len(step_chromas)} colores a hex")
 
-# Etiqueta cruda para block y data, y el hex de cada paso.
+# Etiqueta cruda para ambas vistas, y el hex de cada paso.
 for chroma, hex_color in zip(step_chromas, hexes):
     print(f"{format_chroma(chroma)} {hex_color}")
 PY
@@ -340,44 +326,41 @@ local -a generated=("${(@f)pyout}")
     printf '%s>>FAIL no se pudieron generar %s colores.%s\n' "$C_RED" "$steps" "$C_RST" >&2
     return 1
 }
-# python devuelve "croma_cruda hex": block y data comparten el mismo valor.
+# python devuelve "croma_cruda hex": ambas vistas comparten el mismo valor.
 chromas=()
 for ((i = 1; i <= steps; i++)); do
     chromas+=("${generated[i]%% *}")
     hexs+=("${generated[i]##* }")
 done
 
-# Nombres opcionales desde color.pizza via kzcolor-inspect. La lista se acepta
+# Nombres desde color.pizza via kzcolor-inspect, siempre. La lista se acepta
 # solo completa: el modo --names degrada a lineas vacias y (@f) las colapsa,
-# asi que una cantidad distinta desalinearia los nombres.
+# asi que una cantidad distinta desalinearia los nombres; en ese caso la
+# columna sale vacia y el aviso va por stderr.
 color_names=()
-if ((show_names)); then
-    if ! whence -w "$INSPECT_CMD" > /dev/null 2>&1; then
-        autoload -Uz "$INSPECT_CMD" 2> /dev/null || true
-    fi
-    # Un helper ausente falla en la llamada; el conteo lo trata como degradacion.
-    color_names=("${(@f)$("$INSPECT_CMD" --names "${hexs[@]}" 2> /dev/null)}")
-    if ((${#color_names[@]} != ${#hexs[@]})); then
-        color_names=()
-        show_names=0
-        printf '%s>>WARN nombres no disponibles; se omite --names.%s\n' "$C_YEL" "$C_RST" >&2
-    fi
+if ! whence -w "$INSPECT_CMD" > /dev/null 2>&1; then
+    autoload -Uz "$INSPECT_CMD" 2> /dev/null || true
 fi
-if [[ "$lview" == 'data' ]]; then
+# Un helper ausente falla en la llamada; el conteo lo trata como degradacion.
+color_names=("${(@f)$("$INSPECT_CMD" --names "${hexs[@]}" 2> /dev/null)}")
+if ((${#color_names[@]} != ${#hexs[@]})); then
+    color_names=()
+    for ((i = 1; i <= ${#hexs[@]}; i++)); do
+        color_names+=('')
+    done
+    printf '%s>>WARN nombres no disponibles; columna name vacia.%s\n' "$C_YEL" "$C_RST" >&2
+fi
+if ((opt_data)); then
     lchs=("${(@f)$(pastel format oklch "${hexs[@]}")}")
     if ((${#lchs[@]} != steps)); then
         printf '%s>>FAIL pastel no devolvio L/C de los colores.%s\n' "$C_RED" "$C_RST" >&2
         return 1
     fi
-    if ((show_names)); then
-        printf '>>INFO Columnas: hex C_aplicada L_oklch C_oklch name\n'
-    else
-        printf '>>INFO Columnas: hex C_aplicada L_oklch C_oklch\n'
-    fi
+    printf '>>INFO Columnas: hex C_aplicada L_oklch C_oklch name\n'
     printf '>>INFO Propiedad: %s\n' "$axis"
 fi
 
-if [[ "$lview" == 'block' ]]; then
+if ((opt_data == 0)); then
     # dEOKr2 identifica el paso mas cercano al base. Ante empate exacto gana
     # el primero en el orden de la rampa. El helper se carga por ruta absoluta
     # desde lib/, sin depender de fpath; -f decide la ausencia.
@@ -401,34 +384,27 @@ fi
 
 for ((i = 1; i <= steps; i++)); do
     hex_color="${hexs[i]}"
-    if [[ "$lview" == 'block' ]]; then
+    if ((opt_data == 0)); then
         # Python ya da la croma cruda con 4 decimales; aqui solo se alinea.
         chroma_raw=$(printf '%7s' "${chromas[i]}")
         marker=''
         ((i == closest)) && marker=' [*]'
 
         # Muestra visual junto con el valor hexadecimal generado.
-        if ((show_names)); then
-            name_suffix=''
-            [[ -n "${color_names[i]:-}" ]] && name_suffix=" ── ${color_names[i]}"
-            "${SGR_HELPER_FILE:t}" "$hex_color" \
-                "▋  ${ICON}   Lorem ipsum dolor sit amet  │ $label ├── $hex_color ── $chroma_raw ──┤  🮍███🮌${name_suffix}${marker}"
-        else
-            "${SGR_HELPER_FILE:t}" "$hex_color" \
-                "▋  ${ICON}   Lorem ipsum dolor sit amet  │ $label ├── $hex_color ── $chroma_raw ──┤  🮍███🮌${marker}"
-        fi
+        name_suffix=''
+        [[ -n "${color_names[i]:-}" ]] && name_suffix=" ── ${color_names[i]}"
+        "${SGR_HELPER_FILE:t}" "$hex_color" \
+            "▋  ${ICON}   Lorem ipsum dolor sit amet  │ $label ├── $hex_color ── $chroma_raw ──┤  🮍███🮌${name_suffix}${marker}"
     else
-        # Croma aplicado y coordenadas medidas del hex, con nombre opcional.
+        # Croma aplicado y coordenadas medidas del hex, con nombre entrecomillado.
         oklch="${lchs[i]}"
         lch="${oklch#*\(}"
         lch="${lch%\)}"
         Lval="${lch%%,*}"
         rest="${lch#*, }"
         Cval="${rest%%,*}"
-        if ((show_names)); then
-            printf '%s %s %s %s %s\n' "$hex_color" "${chromas[i]}" "$Lval" "$Cval" "${color_names[i]}"
-        else
-            printf '%s %s %s %s\n' "$hex_color" "${chromas[i]}" "$Lval" "$Cval"
-        fi
+        name_esc="${color_names[i]//\\/\\\\}"
+        name_esc="${name_esc//\"/\\\"}"
+        printf '%s %s %s %s "%s"\n' "$hex_color" "${chromas[i]}" "$Lval" "$Cval" "$name_esc"
     fi
 done
