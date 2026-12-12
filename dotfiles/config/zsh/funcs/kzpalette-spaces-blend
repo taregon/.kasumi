@@ -61,14 +61,13 @@ if ! command -v pastel > /dev/null 2>&1; then
 fi
 
 if [[ "$steps" != <-> ]]; then
-    printf '%s>>FAIL steps no es un entero: %s.%s\n' "$C_RED" "$steps" "$C_RST" >&2
-    printf '   Pasa un entero mayor o igual a 2.\n' >&2
+    printf '%s>>FAIL steps debe ser un entero mayor que 1.%s\n' "$C_RED" "$C_RST" >&2
+    printf '   Recibido: steps=%s.\n' "$steps" >&2
     return 2
 fi
 
 if ((steps < 2)); then
-    printf '%s>>FAIL steps debe ser mayor o igual a 2.%s\n' "$C_RED" "$C_RST" >&2
-    printf '   Pasa un valor mayor o igual a 2.\n' >&2
+    printf '%s>>FAIL steps debe ser mayor que 1.%s\n' "$C_RED" "$C_RST" >&2
     return 2
 fi
 
@@ -89,7 +88,7 @@ case "$lview" in
         ;;
     *)
         printf '%s>>FAIL view invalido: %s.%s\n' "$C_RED" "$view" "$C_RST" >&2
-        printf '   Usa block o data; usa -h para ver el uso.\n' >&2
+        printf '   Usa block (bloques con color) o data (tabla); -h para el uso.\n' >&2
         return 2
         ;;
 esac

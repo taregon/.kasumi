@@ -149,7 +149,7 @@ if ((flag_help)); then
 fi
 
 if [[ -z "$color" ]]; then
-    printf '%s>>FAIL Falta el color de origen.%s\n' "$C_RED" "$C_RST" >&2
+    printf '%s>>FAIL Falta el color base.%s\n' "$C_RED" "$C_RST" >&2
     printf '   Uso: %s.\n' "$USAGE" >&2
     return 2
 fi

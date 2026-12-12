@@ -33,7 +33,7 @@
 # Uso: kzcolor-rainbow [--text] [--hex]
 #   --text  Solo el texto de prueba en el color de cada ronda, con el estilo
 #           de bloque de kzcolor-inspect; requiere kitty.
-#   --hex   El hex en lugar de la muestra, en la vista activa.
+#   --hex   El hex en lugar de la muestra, en el modo activo.
 
 emulate -L zsh
 setopt localoptions noksharrays
@@ -81,8 +81,8 @@ if ((opt_help)); then
     printf '              kzcolor-inspect, en indices 256; kitty solo decide\n'
     printf '              el contraste del chip, cuyo texto es negro o\n'
     printf '              blanco reales sobre el indice.\n'
-    printf '      --hex   El hex del color en vez de la muestra, en la vista\n'
-    printf '              activa; combinable con --text.\n'
+    printf '      --hex   El hex del color en vez de la muestra, en el modo\n'
+    printf '              activo; combinable con --text.\n'
     return 0
 fi
 
@@ -171,7 +171,7 @@ local chan lin lum
 local -i pill_r pill_g pill_b
 local -a pill_chans=() pill_weights=(0.2126 0.7152 0.0722)
 # Toda celda mide cell_width: el relleno se reparte entre los dos lados, asi
-# que la vista activa solo cambia el contenido, nunca el ancho de la rejilla.
+# que el modo activo solo cambia el contenido, nunca el ancho de la rejilla.
 local -i cell_pad=$PAD cell_tail=$PAD
 if ((show_hex)); then
     # El hex mide 7 caracteres: una columna a cada lado deja dos espacios

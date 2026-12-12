@@ -341,12 +341,12 @@ case "$view" in
         ;;
     full)
         printf '%s>>FAIL full ya no existe: block muestra todo.%s\n' "$C_RED" "$C_RST" >&2
-        printf '   Usa block o data; -h para el uso.\n' >&2
+        printf '   Usa block (bloques con color) o data (tabla); -h para el uso.\n' >&2
         return 2
         ;;
     *)
         printf '%s>>FAIL view invalido: %s.%s\n' "$C_RED" "$view" "$C_RST" >&2
-        printf '   Usa block o data; -h para el uso.\n' >&2
+        printf '   Usa block (bloques con color) o data (tabla); -h para el uso.\n' >&2
         return 2
         ;;
 esac

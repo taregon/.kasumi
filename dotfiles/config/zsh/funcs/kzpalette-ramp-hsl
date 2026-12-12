@@ -83,7 +83,7 @@ if ((help)); then
     printf '%s>>HELP Uso: kzpalette-ramp-hsl <color> [min] [max]%s\n' "$C_BLU" "$C_RST"
     printf '            [steps] [view] [--names]\n'
     printf '  :: Que hace\n'
-    printf '      Rampa de saturacion HSL desde un color: de gris al base.\n'
+    printf '      Rampa de saturacion HSL desde un color: de gris al techo (S=100).\n'
     printf '  :: Argumentos\n'
     printf '      <color>     Color base (hex, nombre o formato pastel)\n'
     printf '      [min]       Saturacion HSL inicial 0-100 (defecto: 0)\n'
