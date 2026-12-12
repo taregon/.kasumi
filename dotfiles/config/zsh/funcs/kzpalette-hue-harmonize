@@ -129,7 +129,7 @@
 # sRGB, así que ninguna harmonía se recorta y no hay techo que recortar (a
 # diferencia del croma OkLCh, ver kzpalette-ramp-chroma). Lo que sí cambia
 # con el ángulo es la claridad y el croma perceptivos: eso es inherente a HSL
-# y es lo que mide score_oklab en la vista data.
+# y es lo que mide score_oklab con --data.
 #
 # --hue-rotations sustituye la lista de arriba por los ángulos dados (hasta 64,
 # separados por comas o espacios): la relación de armonía deja de ser una
@@ -148,16 +148,16 @@ fi
 # ──「 ARGUMENTOS 」────────────────────────────────────────
 # Una pasada con flags: --hue-rotations consume su valor en el argumento
 # siguiente o tras el '=', asi que el bucle necesita shift.
-local -r USAGE='kzpalette-hue-harmonize <color> [view] [--names] [--hue-rotations LISTA]'
-local show_names=0 flag_help=0 rotations_argument=''
+local -r USAGE='kzpalette-hue-harmonize <color> [--data] [--hue-rotations LISTA]'
+local flag_data=0 flag_help=0 rotations_argument=''
 local -a _pos=()
 while (($# > 0)); do
     case "$1" in
         -h | --help)
             flag_help=1
             ;;
-        --names)
-            show_names=1
+        --data)
+            flag_data=1
             ;;
         --hue-rotations | --hue-rotations=*)
             if [[ "$1" == --hue-rotations ]]; then
@@ -191,7 +191,6 @@ while (($# > 0)); do
     shift
 done
 local base="${_pos[1]:-}"
-local view="${_pos[2]:-}"
 # JND de deltaEOK: constante del algoritmo de gamut mapping de CSS Color 4.
 # Por debajo, la diferencia es indistinguible del base y el numero se lee; por
 # encima solo ordena filas, asi que no se imprime.
@@ -269,27 +268,27 @@ if ((flag_help)); then
     printf '      Gira el tono para recorrer la rueda: vecinos, opuestos e intermedios.\n'
     printf '  :: Argumentos\n'
     printf '      <color>    Color base (hex, nombre o formato pastel)\n'
-    printf '      [view]     block|data (defecto: block en terminal, data en pipe)\n'
-    printf '      [--names]  Anade el nombre color.pizza (instancia local) por color,\n'
-    printf '                 pintado con ese mismo color.\n'
+    printf '      [--data]   Tabla parseable por stdout en vez de la vista humana.\n'
     printf '      --hue-rotations L\n'
     printf '                 Angulos propios en grados (comas o espacios) en lugar\n'
     printf '                 de la lista: 1-%s filas, sin repetir el mismo valor. 0\n' "$ROTATIONS_MAX"
     printf '                 se marca [*] igual que en la lista; -180 y 180 cuentan\n'
     printf '                 como valores distintos, como ahi.\n'
     printf '  :: Detalles\n'
-    printf '      block      Una fila por angulo: marcador y chip del hex (fondo del\n'
-    printf '                 color, texto de contraste), muestra de texto y, solo\n'
-    printf '                 valores, cuatro columnas que la cabecera >>INFO\n'
-    printf '                 Columnas nombra en orden:\n'
-    printf '                 Puntos    intensidad 0-100 del color = 100*score_oklab\n'
-    printf '                 Matiz     H de HSL del color generado, en grados\n'
-    printf '                 Rotacion  giro aplicado al matiz en HSL, en grados\n'
-    printf '                 dEOKr2    distancia al color pedido; se omite sobre el\n'
-    printf '                           JND. [*] marca la rotacion 0.\n'
-    printf '      data       Contrato parseable: hex score_oklab rotate_deg [name].\n'
-    printf '                 score 4 decimales; rotate_deg hasta 3; name es el resto\n'
-    printf '                 de la linea (puede tener espacios). Sin dEOKr2.\n'
+    printf '      Sin --data   Una fila por angulo: marcador y chip del hex (fondo\n'
+    printf '                   del color, texto de contraste), muestra de texto y,\n'
+    printf '                   solo valores, cuatro columnas que la cabecera\n'
+    printf '                   >>INFO Columnas nombra en orden:\n'
+    printf '                   Puntos    intensidad 0-100 del color = 100*score_oklab\n'
+    printf '                   Matiz     H de HSL del color generado, en grados\n'
+    printf '                   Rotacion  giro aplicado al matiz en HSL, en grados\n'
+    printf '                   dEOKr2    distancia al color pedido; se omite sobre el\n'
+    printf '                             JND. [*] marca la rotacion 0.\n'
+    printf '      Con --data   Contrato parseable: hex score_oklab rotate_deg name.\n'
+    printf '                   name va entrecomillado, es el resto de la linea si\n'
+    printf '                   tiene espacios, y puede ir vacio (""). Sin dEOKr2.\n'
+    printf '                   Cabecera: >>INFO Columnas, >>INFO Base y\n'
+    printf '                   >>INFO Rotaciones.\n'
     printf '  :: Notas\n'
     printf '      Solo gira el matiz en HSL: L y C perceptuales no se conservan.\n'
     if [[ -n "$rotations_argument" ]]; then
@@ -298,10 +297,14 @@ if ((flag_help)); then
         printf '      Angulos en %s pasos (-180..180); -180 y 180 dan el mismo color.\n' "${#angles[@]}"
     fi
     printf '      score_oklab = 0.6*L + 0.4*C en OkLab (0-1); Puntos = 100*score a\n'
-    printf '      2 decimales, en block. En data la columna es score_oklab.\n'
-    printf '      dEOKr2 (CSS Color 4 20.5) se mide sobre el hex generado: en block\n'
-    printf '      se imprime solo bajo el JND 0.02; por encima se omite, y esa\n'
-    printf '      celda vacia es lo que deja alinear el marcador al final.\n'
+    printf '      2 decimales, sin --data. Con --data la columna es score_oklab.\n'
+    printf '      dEOKr2 (CSS Color 4 20.5) se mide sobre el hex generado: sin\n'
+    printf '      --data se imprime solo bajo el JND 0.02; por encima se omite, y\n'
+    printf '      esa celda vacia es lo que deja alinear el marcador al final.\n'
+    printf '      El nombre sale siempre: pintado en la vista humana y campo\n'
+    printf '      entrecomillado con --data; si el servicio no responde, aviso\n'
+    printf '      >>WARN por stderr y el campo va vacio. >>WARN y >>FAIL van\n'
+    printf '      por stderr.\n'
     printf '      Puntos va en el color por defecto; Matiz, Rotacion y dEOKr2 en\n'
     printf '      color8 (SGR 90), que cada emulador resuelve con su paleta. En\n'
     printf '      una tuberia no se emite ningun escape.\n'
@@ -316,7 +319,7 @@ if [[ -z "$base" ]]; then
     return 2
 fi
 
-if ((${#_pos[@]} > 2)); then
+if ((${#_pos[@]} > 1)); then
     printf '%s>>FAIL Demasiados argumentos posicionales.%s\n' "$C_RED" "$C_RST" >&2
     printf '   Uso: %s.\n' "$USAGE" >&2
     return 2
@@ -335,31 +338,10 @@ if ! command -v bc > /dev/null 2>&1; then
     return 1
 fi
 
-# ──「 VALIDACION 」──────────────────────────────────────────
-# Normaliza la vista: block en terminal, data en pipe.
-local lview="${view:l}"
-if [[ -z "$lview" ]]; then
-    if [[ -t 1 ]]; then
-        lview='block'
-    else
-        lview='data'
-    fi
-fi
-
-case "$lview" in
-    block | data)
-        ;;
-    *)
-        printf '%s>>FAIL view invalido: %s.%s\n' "$C_RED" "$view" "$C_RST" >&2
-        printf '   Usa block (bloques con color) o data (tabla); -h para el uso.\n' >&2
-        return 2
-        ;;
-esac
-
 # pastel rotate exige una llamada por angulo, pero format acepta varios
 # colores: se agrupan las conversiones en pocos procesos y el score se
 # calcula en un unico bc. dEOKr2 lo resuelve el helper centralizado.
-local i lab degrees sv base_hex name_disp de_disp marker
+local i lab degrees sv base_hex name_disp name_esc de_disp marker
 local de_raw de_acrom
 local hsl hsl_base hsl_note hsl_const pct_col h_col rot_col de_col
 local -i de_key de_limit
@@ -380,21 +362,22 @@ if ((${#hexs[@]} != ${#angles[@]})); then
     return 1
 fi
 
-# Nombres opcionales desde color.pizza (instancia local). La lista se acepta
+# Nombres desde color.pizza (instancia local), siempre. La lista se acepta
 # solo completa: el helper degrada a lineas vacias y (@f) las colapsa, asi
-# que una cantidad distinta desalinearia los nombres.
+# que una cantidad distinta desalinearia los nombres; en ese caso la columna
+# sale vacia y el aviso va por stderr.
 color_names=()
-if ((show_names)); then
-    if ! whence -w "$INSPECT_CMD" > /dev/null 2>&1; then
-        autoload -Uz "$INSPECT_CMD" 2> /dev/null || true
-    fi
-    # Un helper ausente falla en la llamada; el conteo lo trata como degradacion.
-    color_names=("${(@f)$("$INSPECT_CMD" --names "${hexs[@]}" 2> /dev/null)}")
-    if ((${#color_names[@]} != ${#hexs[@]})); then
-        color_names=()
-        show_names=0
-        printf '%s>>WARN nombres no disponibles; se omite --names.%s\n' "$C_YEL" "$C_RST" >&2
-    fi
+if ! whence -w "$INSPECT_CMD" > /dev/null 2>&1; then
+    autoload -Uz "$INSPECT_CMD" 2> /dev/null || true
+fi
+# Un helper ausente falla en la llamada; el conteo lo trata como degradacion.
+color_names=("${(@f)$("$INSPECT_CMD" --names "${hexs[@]}" 2> /dev/null)}")
+if ((${#color_names[@]} != ${#hexs[@]})); then
+    color_names=()
+    for ((i = 1; i <= ${#hexs[@]}; i++)); do
+        color_names+=('')
+    done
+    printf '%s>>WARN nombres no disponibles; columna name vacia.%s\n' "$C_YEL" "$C_RST" >&2
 fi
 
 # oklab: representacion cartesiana (L, a, b) en un solo lote, base primero.
@@ -447,11 +430,11 @@ for i in {1..$#rows}; do
     pcts+=("${fields[2]}")
 done
 
-# dEOKr2: calculo unico en el helper, y solo en la vista humana. data no
+# dEOKr2: calculo unico en el helper, y solo sin --data. Con --data no se
 # imprime de_okr2, asi que no depende del helper: sigue saliendo en cron,
 # scripts y zsh -f sin funcs en fpath (se carga por ruta absoluta desde lib/).
 local de_state='ok' # ok | ausente | fallo
-if [[ "$lview" == 'block' ]]; then
+if ((flag_data == 0)); then
     # Carga perezosa por ruta absoluta: el helper vive en lib/ y se resuelve
     # junto a este archivo, sin depender de fpath. La ausencia se decide con
     # -f: whence y functions_source no la distinguen con autoload ni con +X.
@@ -471,27 +454,27 @@ if [[ "$lview" == 'block' ]]; then
         de_hint='no se pudo calcular dEOKr2'
     fi
     if [[ "$de_state" != 'ok' ]]; then
-        # Se degrada como --names: se omite la columna, no la tabla.
+        # Se degrada igual que los nombres: se omite la columna, no la tabla.
         printf '%s>>WARN %s; se omite de_okr2.%s\n' "$C_YEL" "$de_hint" "$C_RST" >&2
     fi
 fi
 
-if [[ "$lview" == 'data' ]]; then
-    printf '>>INFO Columnas: hex score_oklab rotate_deg%s\n' \
-        "$([[ $show_names -eq 1 ]] && printf ' name')"
+if ((flag_data)); then
+    printf '>>INFO Columnas: hex score_oklab rotate_deg name\n'
     printf '>>INFO Base: %s\n' "$base_hex"
     printf '>>INFO Rotaciones: %s\n' "${#angles[@]}"
     for i in {1..$#hexs}; do
         sv="${scores[i]}"
         [[ "$sv" == .* ]] && sv="0$sv"
-        row_fields=("${hexs[i]}" "$sv" "${angles[i]}")
-        ((show_names)) && row_fields+=("${color_names[i]}")
+        name_esc="${color_names[i]//\\/\\\\}"
+        name_esc="${name_esc//\"/\\\"}"
+        row_fields=("${hexs[i]}" "$sv" "${angles[i]}" "\"$name_esc\"")
         printf '%s\n' "${(j: :)row_fields}"
     done
     return 0
 fi
 
-# Vista humana unica (block): coordenadas HSL del hex generado, con S y L
+# Vista humana (sin --data): coordenadas HSL del hex generado, con S y L
 # constantes, H por fila y la rotacion aplicada.
 hsls=("${(@f)$(pastel format hsl "${hexs[@]}")}")
 if ((${#hsls[@]} != ${#angles[@]})); then
@@ -575,7 +558,7 @@ for i in {1..$#hexs}; do
         ((de_key < de_limit)) && de_disp="$de_raw"
     fi
     name_disp=''
-    ((show_names)) && name_disp="${color_names[i]:-}"
+    name_disp="${color_names[i]:-}"
 
     # Celda de ancho fijo (8 = dos separadores + 6 del valor) para que el
     # marcador caiga al final tambien cuando no hay dEOKr2.
