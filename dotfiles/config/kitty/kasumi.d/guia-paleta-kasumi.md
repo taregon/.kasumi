@@ -50,7 +50,7 @@ slots de kitty, sin duplicar valores: el valor de cada slot se lee de
 
 ### Cian
 
-- `color6`: rotación de `color14` a `-10°` con `kzpalette-hue-harmonize`
+- `color6`: rotación de `color14` a `-15°` con `kzpalette-hue-harmonize`
 - `color14`: fila de tono de `kzcolor-inspect` sobre `color1` a `270°`
 
 ### Blanco
@@ -97,12 +97,12 @@ slots de kitty, sin duplicar valores: el valor de cada slot se lee de
 - Tratar como elección de racimo la diferencia entre el resultado directo y el
   valor vigente cuando el candidato cae bajo el umbral dEOKr2 de
   `kzpalette-cluster`
-- Documentar como variación de racimo las entradas cuyo valor vigente aparece
-  en el racimo del resultado directo: `selection_foreground`, `color12`,
-  `color14` y `color15`
-- Advertir que `color8`, `color6` y `color10` no reproducen el valor vigente al
+- Documentar como variación de racimo las entradas cuyo valor vigente aparece en
+  el racimo del resultado directo: `selection_foreground`, `color12`, `color14`
+  y `color15`
+- Advertir que `color8` y `color10` no reproducen el valor vigente al
   aplicar la receta sobre las bases actuales ni aparecen en el racimo del
-  resultado directo; conservar la receta como origen documentado hasta volver
-  a derivarlas
+  resultado directo; conservar la receta como origen documentado hasta volver a
+  derivarlas
 - Dejar prevalecer el valor de `04-colors.conf` cuando difiera del resultado
   directo
