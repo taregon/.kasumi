@@ -9,16 +9,17 @@
 # color (a diferencia del croma OkLCh, que si tiene techo por gamut). Por eso
 # aca no hay recorte ni pasos repetidos; el maximo por defecto es 100.
 #
-# Uso: kzpalette-ramp-hsl <color> [min] [max] [steps] [view] [--names]
+# Uso: kzpalette-ramp-hsl <color> [min] [max] [steps] [--data]
 #   min       — saturacion HSL inicial 0-100 (default: 0)
 #   max       — saturacion HSL final 0-100 (default: techo HSL, 100).
 #               "" (vacio) deja el techo: asi se dan steps sin fijar max
-#   steps     — entero >= 2 (default: 20)
-#   view      — block | data (default: block en terminal, data en pipe)
+#   steps     — entero >= 2 (defecto: 20 en humano, 10 con --data)
+#   --data    — tabla parseable por stdout con el nombre entrecomillado al
+#               final; sin el, muestra coloreada
 #
-# Cada color generado se convierte a hexadecimal. En block se muestra como
-# muestra coloreada; en data se emite hex, la saturacion aplicada en 0-1 y L y
-# C OkLCh medidos.
+# Cada color generado se convierte a hexadecimal. Sin --data se muestra como
+# muestra coloreada; con --data se emite hex, la saturacion aplicada en 0-1, L
+# y C OkLCh medidos y el nombre entrecomillado.
 
 setopt localoptions noksharrays
 
@@ -31,7 +32,7 @@ else
 fi
 
 # El uso completo se define antes del parser: un flag invalido lo cita.
-local -r USAGE='kzpalette-ramp-hsl <color> [min] [max] [steps] [view] [--names]'
+local -r USAGE='kzpalette-ramp-hsl <color> [min] [max] [steps] [--data]'
 
 # ──「 ARGUMENTOS 」────────────────────────────────────────
 # Parsea flags y operandos en una pasada. Un flag desconocido es uso invalido
@@ -39,15 +40,15 @@ local -r USAGE='kzpalette-ramp-hsl <color> [min] [max] [steps] [view] [--names]'
 # que el error hable de min/max y no de la opcion. No hay `--`: el unico motivo
 # para escribirlo seria pasar un color que empieza por guion, y pastel solo
 # admite `-` (stdin), que no sirve aqui porque el base se relee por paso.
-local show_names=0 help=0
+local opt_data=0 help=0
 local -a _pos=()
 while (($# > 0)); do
     case "$1" in
         -h | --help)
             help=1
             ;;
-        --names)
-            show_names=1
+        --data)
+            opt_data=1
             ;;
         -[0-9]*)
             _pos+=("$1")
@@ -66,14 +67,17 @@ done
 local base="${_pos[1]:-}"
 local sat_min="${_pos[2]:-0}"
 local sat_max="${_pos[3]:-}"
-local steps="${_pos[4]:-20}"
-local view="${_pos[5]:-}"
+local steps="${_pos[4]:-}"
+# Sin steps explicito: 20 en la vista humana, 10 con --data.
+if [[ -z "$steps" ]]; then
+    if ((opt_data)); then steps=10; else steps=20; fi
+fi
 local -r INSPECT_CMD='kzcolor-inspect'
 local -r NEAREST_HELPER_FILE="${${(%):-%x}:h}/lib/_kzpalette-nearest"
 local -r SGR_HELPER_FILE="${${(%):-%x}:h}/lib/_kzcolor-sgr"
 
 # ──「 VALIDACION 」──────────────────────────────────────────
-# Valida vista de ayuda, numericos y rango antes de tocar pastel o bc.
+# Valida la ayuda, los numericos y el rango antes de tocar pastel o bc.
 # Uso invalido en zsh devuelve 2; la dependencia ausente devuelve 1.
 local num_re='^[0-9]+(\.[0-9]+)?$'
 local int_re='^[0-9]+$'
@@ -81,7 +85,7 @@ local int_re='^[0-9]+$'
 # ──「 AYUDA 」───────────────────────────────────────────────
 if ((help)); then
     printf '%s>>HELP Uso: kzpalette-ramp-hsl <color> [min] [max]%s\n' "$C_BLU" "$C_RST"
-    printf '            [steps] [view] [--names]\n'
+    printf '            [steps] [--data]\n'
     printf '  :: Que hace\n'
     printf '      Rampa de saturacion HSL desde un color: de gris al techo (S=100).\n'
     printf '  :: Argumentos\n'
@@ -90,27 +94,32 @@ if ((help)); then
     printf '      [max]       Saturacion HSL final 0-100 (defecto: techo HSL, 100)\n'
     printf '                  "" (vacio) deja el techo: es la forma de dar steps sin\n'
     printf '                  fijar max, p. ej. <color> 0 "" 20\n'
-    printf '      [steps]     Entero >= 2 (defecto: 20)\n'
-    printf '      [view]      block|data (defecto: block en terminal, data en pipe)\n'
-    printf '      [--names]   Anade el nombre color.pizza (instancia local) por color.\n'
+    printf '      [steps]     Entero >= 2 (defecto: 20 en humano, 10 con --data)\n'
+    printf '      [--data]    Tabla parseable por stdout en vez de la muestra.\n'
     printf '  :: Vistas\n'
-    printf '      block      Hex, color y %% de saturacion aplicado; [*] marca el mas\n'
-    printf '                 cercano al base por dEOKr2.\n'
-    printf '      data       Tabla parseable: hex S_hsl L_oklch C_oklch\n'
-    printf '                 Cabecera: >>INFO Columnas y >>INFO Propiedad.\n'
+    printf '      Sin --data   Hex, color y %% de saturacion aplicado, con el\n'
+    printf '                   nombre si el servicio responde; [*] marca el mas\n'
+    printf '                   cercano al base por dEOKr2.\n'
+    printf '      Con --data   Tabla parseable: hex S_hsl L_oklch C_oklch name\n'
+    printf '                   Cabecera: >>INFO Columnas y >>INFO Propiedad.\n'
+    printf '                   name va entrecomillado y puede ir vacio ("").\n'
     printf '  :: Notas\n'
     printf '      Sin max, la rampa termina en el techo de HSL (S=100), que siempre\n'
     printf '      cabe en sRGB: esta propiedad no se recorta al gamut ni repite\n'
     printf '      pasos. El techo del croma OkLCh, que si depende del color, esta en\n'
     printf '      kzpalette-ramp-chroma.\n'
     printf '      H y L de HSL quedan fijos; el croma OkLCh cambia.\n'
-    printf '      En data, S_hsl es la saturacion aplicada en 0-1; L_oklch y C_oklch son\n'
-    printf '      coordenadas medidas del hex final. El hex cuantiza a 8 bits por canal.\n'
+    printf '      Con --data, S_hsl es la saturacion aplicada en 0-1; L_oklch y\n'
+    printf '      C_oklch son coordenadas medidas del hex final. El hex cuantiza a\n'
+    printf '      8 bits por canal. El nombre sale siempre: sufijo en humano y\n'
+    printf '      campo entrecomillado con --data; si el servicio no responde,\n'
+    printf '      aviso >>WARN por stderr y el campo va vacio. >>WARN y >>FAIL\n'
+    printf '      van por stderr.\n'
     printf '      Para croma OkLCh: ver kzpalette-ramp-chroma.\n'
     return 0
 fi
 
-if ((${#_pos[@]} > 5)); then
+if ((${#_pos[@]} > 4)); then
     printf '%s>>FAIL Demasiados argumentos posicionales.%s\n' "$C_RED" "$C_RST" >&2
     printf '   Uso: %s.\n' "$USAGE" >&2
     return 2
@@ -159,26 +168,6 @@ if ! command -v bc > /dev/null 2>&1; then
     return 1
 fi
 
-# Normaliza la vista: block en terminal, data en pipe.
-local lview="${view:l}"
-if [[ -z "$lview" ]]; then
-    if [[ -t 1 ]]; then
-        lview='block'
-    else
-        lview='data'
-    fi
-fi
-
-case "$lview" in
-    block | data)
-        ;;
-    *)
-        printf '%s>>FAIL view invalido: %s.%s\n' "$C_RED" "$view" "$C_RST" >&2
-        printf '   Usa block (bloques con color) o data (tabla); -h para el uso.\n' >&2
-        return 2
-        ;;
-esac
-
 # ──「 TECHO 」─────────────────────────────────────────────
 # Todo el cilindro HSL cae dentro de sRGB, asi que el techo de la saturacion
 # es el final del dominio: sin max la rampa va de gris a S=100. Un base gris no
@@ -221,7 +210,7 @@ fi
 
 # ──「 GENERACION 」──────────────────────────────────────────
 local -r ICON=$'\uf4ee'
-local i pctv lvl sat_pct sat_unit hex_color col closest marker name_suffix
+local i pctv lvl sat_pct sat_unit hex_color col closest marker name_suffix name_esc
 local oklch lch Lval Cval rest
 local -a rows pcts sats cols hexs lchs color_names
 # Un solo bc calcula todos los niveles en las dos unidades: p en 0-100 para la
@@ -263,37 +252,34 @@ if ((${#hexs[@]} != steps)); then
     return 1
 fi
 
-# Nombres opcionales desde color.pizza (instancia local). La lista se acepta
+# Nombres desde color.pizza (instancia local), siempre. La lista se acepta
 # solo completa: el helper degrada a lineas vacias y (@f) las colapsa, asi
-# que una cantidad distinta desalinearia los nombres.
+# que una cantidad distinta desalinearia los nombres; en ese caso la columna
+# sale vacia y el aviso va por stderr.
 color_names=()
-if ((show_names)); then
-    if ! whence -w "$INSPECT_CMD" > /dev/null 2>&1; then
-        autoload -Uz "$INSPECT_CMD" 2> /dev/null || true
-    fi
-    # Un helper ausente falla en la llamada; el conteo lo trata como degradacion.
-    color_names=("${(@f)$("$INSPECT_CMD" --names "${hexs[@]}" 2> /dev/null)}")
-    if ((${#color_names[@]} != ${#hexs[@]})); then
-        color_names=()
-        show_names=0
-        printf '%s>>WARN nombres no disponibles; se omite --names.%s\n' "$C_YEL" "$C_RST" >&2
-    fi
+if ! whence -w "$INSPECT_CMD" > /dev/null 2>&1; then
+    autoload -Uz "$INSPECT_CMD" 2> /dev/null || true
 fi
-if [[ "$lview" == 'data' ]]; then
+# Un helper ausente falla en la llamada; el conteo lo trata como degradacion.
+color_names=("${(@f)$("$INSPECT_CMD" --names "${hexs[@]}" 2> /dev/null)}")
+if ((${#color_names[@]} != ${#hexs[@]})); then
+    color_names=()
+    for ((i = 1; i <= ${#hexs[@]}; i++)); do
+        color_names+=('')
+    done
+    printf '%s>>WARN nombres no disponibles; columna name vacia.%s\n' "$C_YEL" "$C_RST" >&2
+fi
+if ((opt_data)); then
     lchs=("${(@f)$(pastel format oklch "${hexs[@]}")}")
     if ((${#lchs[@]} != steps)); then
         printf '%s>>FAIL pastel no devolvio L/C de los colores.%s\n' "$C_RED" "$C_RST" >&2
         return 1
     fi
-    if ((show_names)); then
-        printf '>>INFO Columnas: hex S_hsl L_oklch C_oklch name\n'
-    else
-        printf '>>INFO Columnas: hex S_hsl L_oklch C_oklch\n'
-    fi
+    printf '>>INFO Columnas: hex S_hsl L_oklch C_oklch name\n'
     printf '>>INFO Propiedad: hsl-saturation\n'
 fi
 
-if [[ "$lview" == 'block' ]]; then
+if ((opt_data == 0)); then
     # dEOKr2 identifica el paso mas cercano al base. Ante empate exacto gana
     # el primero en el orden de la rampa. El helper se carga por ruta absoluta
     # desde lib/, sin depender de fpath; -f decide la ausencia.
@@ -317,34 +303,27 @@ fi
 
 for ((i = 1; i <= steps; i++)); do
     hex_color="${hexs[i]}"
-    if [[ "$lview" == 'block' ]]; then
+    if ((opt_data == 0)); then
         sat_pct=$(printf '%5.1f' "${pcts[i]}")
         sat_unit='%'
         marker=''
         ((i == closest)) && marker=' [*]'
 
         # Muestra visual junto con el valor hexadecimal generado.
-        if ((show_names)); then
-            name_suffix=''
-            [[ -n "${color_names[i]:-}" ]] && name_suffix=" ── ${color_names[i]}"
-            "${SGR_HELPER_FILE:t}" "$hex_color" \
-                "▋  ${ICON}   Lorem ipsum dolor sit amet  │ HSL S ├── $hex_color ── $sat_pct${sat_unit} ──┤  🮍███🮌${name_suffix}${marker}"
-        else
-            "${SGR_HELPER_FILE:t}" "$hex_color" \
-                "▋  ${ICON}   Lorem ipsum dolor sit amet  │ HSL S ├── $hex_color ── $sat_pct${sat_unit} ──┤  🮍███🮌${marker}"
-        fi
+        name_suffix=''
+        [[ -n "${color_names[i]:-}" ]] && name_suffix=" ── ${color_names[i]}"
+        "${SGR_HELPER_FILE:t}" "$hex_color" \
+            "▋  ${ICON}   Lorem ipsum dolor sit amet  │ HSL S ├── $hex_color ── $sat_pct${sat_unit} ──┤  🮍███🮌${name_suffix}${marker}"
     else
-        # Saturacion aplicada y coordenadas medidas del hex, con nombre opcional.
+        # Saturacion aplicada y coordenadas medidas del hex, con nombre entrecomillado.
         oklch="${lchs[i]}"
         lch="${oklch#*\(}"
         lch="${lch%\)}"
         Lval="${lch%%,*}"
         rest="${lch#*, }"
         Cval="${rest%%,*}"
-        if ((show_names)); then
-            printf '%s %.4f %s %s %s\n' "$hex_color" "${sats[i]}" "$Lval" "$Cval" "${color_names[i]}"
-        else
-            printf '%s %.4f %s %s\n' "$hex_color" "${sats[i]}" "$Lval" "$Cval"
-        fi
+        name_esc="${color_names[i]//\\/\\\\}"
+        name_esc="${name_esc//\"/\\\"}"
+        printf '%s %.4f %s %s "%s"\n' "$hex_color" "${sats[i]}" "$Lval" "$Cval" "$name_esc"
     fi
 done
