@@ -18,7 +18,7 @@ slots de kitty, sin duplicar valores: el valor de cada slot se lee de
 ### Negro
 
 - `color0`: base
-- `color8`: `foreground` con la propiedad `oklab-l` fijada a `51.4%` mediante
+- `color8`: `foreground` con la propiedad `oklab-l` fijada a `49.9%` mediante
   `kzpalette-ramp-light`
 
 ### Rojo
@@ -100,9 +100,8 @@ slots de kitty, sin duplicar valores: el valor de cada slot se lee de
 - Documentar como variación de racimo las entradas cuyo valor vigente aparece en
   el racimo del resultado directo: `selection_foreground`, `color12`, `color14`
   y `color15`
-- Advertir que `color8` y `color10` no reproducen el valor vigente al
-  aplicar la receta sobre las bases actuales ni aparecen en el racimo del
-  resultado directo; conservar la receta como origen documentado hasta volver a
-  derivarlas
+- Advertir que `color10` no reproduce el valor vigente al aplicar la receta
+  sobre las bases actuales ni aparece en el racimo del resultado directo;
+  conservar la receta como origen documentado hasta volver a derivarlo
 - Dejar prevalecer el valor de `04-colors.conf` cuando difiera del resultado
   directo
