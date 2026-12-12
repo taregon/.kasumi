@@ -12,15 +12,16 @@
 # La metrica y el threshold siguen el catalogo dE (fx-deltae): dEOKr2 con JND
 # 0.02 en escala Oklab (CSS Color 4, gamut mapping), conservador en croma.
 #
-# Uso: kzpalette-cluster <color> [count] [threshold] [view] [--all]
-#   count      Cuantos emitir (defecto: 8)
+# Uso: kzpalette-cluster <color> [count] [threshold] [--data] [--all]
+#   count      Cuantos emitir (defecto: 20 en humano, 10 con --data)
 #   threshold  dEOKr2 maximo (defecto: 0.02, JND de trabajo)
-#   view       block|data (defecto: block en terminal, data en pipe)
+#   --data     Tabla parseable por stdout con el nombre entrecomillado al
+#              final; sin el, muestra coloreada
 #   --all      Emitir todos los que caigan bajo threshold, sin recortar a count
 #
-# Los posicionales se reconocen por tipo, no por orden: un block|data es la
-# vista, un entero es count, un decimal es threshold y el resto es el color.
-# Asi <color> --all data o <color> 0.01 data valen sin rellenar huecos.
+# Los posicionales se reconocen por tipo, no por orden: un entero es count,
+# un decimal es threshold y el resto es el color. Asi <color> --all --data o
+# <color> 0.01 --data valen sin rellenar huecos.
 
 setopt localoptions noksharrays
 
@@ -34,10 +35,11 @@ fi
 # ──「 ARGUMENTOS 」────────────────────────────────────────
 # Una pasada: flags a un lado y el resto como operandos, que se clasifican
 # despues por tipo (vista, count, threshold o color).
-local -r USAGE='kzpalette-cluster <color> [count] [threshold] [view] [--all]'
+local -r USAGE='kzpalette-cluster <color> [count] [threshold] [--data] [--all]'
+local -r INSPECT_CMD='kzcolor-inspect'
 local -r SGR_HELPER_FILE="${${(%):-%x}:h}/lib/_kzcolor-sgr"
-local color='' count='' threshold='' view=''
-local -i flag_all=0 flag_help=0
+local color='' count='' threshold=''
+local -i flag_all=0 flag_data=0 flag_help=0
 local -a _pos=()
 local _arg _token
 for _arg in "$@"; do
@@ -47,6 +49,9 @@ for _arg in "$@"; do
             ;;
         --all)
             flag_all=1
+            ;;
+        --data)
+            flag_data=1
             ;;
         -*)
             printf '%s>>FAIL Opcion desconocida: %s.%s\n' "$C_RED" "$_arg" "$C_RST" >&2
@@ -63,17 +68,10 @@ local int_re='^[0-9]+$'
 local num_re='^[0-9]+(\.[0-9]+)?$'
 local zero_re='^0+(\.0+)?$'
 
-# Clasificacion por tipo: view (block o data), count (entero), threshold
-# (decimal) y color (lo demas). Permite dar la vista sin rellenar los huecos
-# anteriores.
+# Clasificacion por tipo: count (entero), threshold (decimal) y color (lo
+# demas). Permite omitir huecos sin rellenar los anteriores.
 for _token in "${_pos[@]}"; do
-    if [[ "${_token:l}" == 'block' || "${_token:l}" == 'data' ]]; then
-        if [[ -n "$view" ]]; then
-            printf '%s>>FAIL view repetido: %s.%s\n' "$C_RED" "$_token" "$C_RST" >&2
-            return 2
-        fi
-        view="$_token"
-    elif [[ "$_token" =~ $int_re ]]; then
+    if [[ "$_token" =~ $int_re ]]; then
         if [[ -z "$count" ]]; then
             count="$_token"
         elif [[ -z "$threshold" ]]; then
@@ -93,7 +91,6 @@ for _token in "${_pos[@]}"; do
     else
         if [[ -n "$color" ]]; then
             printf '%s>>FAIL argumento de mas: %s.%s\n' "$C_RED" "$_token" "$C_RST" >&2
-            printf '   Ya hay color; la vista es block o data.\n' >&2
             printf '   Uso: %s.\n' "$USAGE" >&2
             return 2
         fi
@@ -102,17 +99,8 @@ for _token in "${_pos[@]}"; do
 done
 
 # ──「 VALIDACION 」──────────────────────────────────────────
-# Normaliza la vista (block en terminal, data en pipe) y valida argumentos y
-# dependencias antes de tocar pastel o python. Uso invalido devuelve 2; la
-# dependencia ausente devuelve 1.
-local lview="${view:l}"
-if [[ -z "$lview" ]]; then
-    if [[ -t 1 ]]; then
-        lview='block'
-    else
-        lview='data'
-    fi
-fi
+# Valida argumentos y dependencias antes de tocar pastel o python. Uso
+# invalido devuelve 2; la dependencia ausente devuelve 1.
 
 # ──「 AYUDA 」───────────────────────────────────────────────
 if ((flag_help)); then
@@ -121,21 +109,26 @@ if ((flag_help)); then
     printf '      Encuentra colores casi indistinguibles del tuyo.\n'
     printf '  :: Argumentos\n'
     printf '      <color>      Color base, ej: #80c8a1\n'
-    printf '      [count]      Cuantos emitir (defecto: 8)\n'
+    printf '      [count]      Cuantos emitir (defecto: 20 en humano, 10 con --data)\n'
     printf '      [threshold]  dEOKr2 maximo (defecto: 0.02 = JND)\n'
-    printf '      [view]       block|data (defecto: block en terminal, data en pipe)\n'
+    printf '      [--data]     Tabla parseable por stdout en vez de la muestra.\n'
     printf '      --all        Emitir todos los que caigan bajo threshold, sin\n'
     printf '                   recortar a count\n'
     printf '  :: Vistas\n'
-    printf '      block        Hex y dEOKr2 de cada color\n'
-    printf '      data         Tabla parseable: hex dEOKr2\n'
+    printf '      Sin --data   Hex, dEOKr2 y nombre de cada color si el servicio\n'
+    printf '                   responde.\n'
+    printf '      Con --data   Tabla parseable: hex dEOKr2 name\n'
     printf '                   Cabecera: >>INFO Columnas y >>INFO Threshold.\n'
+    printf '                   name va entrecomillado y puede ir vacio ("").\n'
     printf '  :: Notas\n'
     printf '      Conserva dEOKr2 < threshold, de menor a mayor; sin --all y con\n'
     printf '      mas candidatos que count, emite los mas cercanos.\n'
-    printf '      Los posicionales se reconocen por tipo, no por orden: block|data\n'
-    printf '      es la vista, un entero es count y un decimal es threshold, asi\n'
-    printf '      que <color> --all data o <color> 0.01 data valen sin huecos.\n'
+    printf '      Los posicionales se reconocen por tipo, no por orden: un entero\n'
+    printf '      es count y un decimal es threshold, asi que <color> --all --data\n'
+    printf '      o <color> 0.01 --data valen sin huecos.\n'
+    printf '      El nombre sale siempre: sufijo en humano y campo entrecomillado\n'
+    printf '      con --data; si el servicio no responde, aviso >>WARN por stderr\n'
+    printf '      y el campo va vacio. >>WARN y >>FAIL van por stderr.\n'
     printf '      El dEOKr2 se mide sobre el hex emitido: el prefiltro Oklch y la\n'
     printf '      cuantizacion a 8 bits pueden sacar algun candidato de threshold.\n'
     printf '      threshold util hasta ~0.011; por encima incluye el vecindario.\n'
@@ -151,7 +144,10 @@ if [[ -z "$color" ]]; then
 fi
 
 # Defaults despues del parseo: los operandos dados ya ganaron su lugar.
-[[ -n "$count" ]] || count=8
+# Sin count explicito: 20 en la vista humana, 10 con --data.
+if [[ -z "$count" ]]; then
+    if ((flag_data)); then count=10; else count=20; fi
+fi
 [[ -n "$threshold" ]] || threshold=0.02
 
 # 10# fuerza base 10, porque un count con cero inicial (08) seria octal en
@@ -340,8 +336,9 @@ fi
 # ──「 VISTAS 」─────────────────────────────────────────────
 # El helper no emite salto con -n; cada fila cierra con un unico printf.
 local -r ICON=$'\uf4ee'
-local line hex de_okr2 total
-local -a lines=("${(@f)raw}")
+local line hex de_okr2 total name_suffix name_esc
+local -i idx
+local -a lines=("${(@f)raw}") hexs=() color_names=()
 total=${#lines[@]}
 if ((! flag_all)) && ((total < count)); then
     printf '%s>>WARN generados %s de %s colores bajo threshold %s.%s\n' \
@@ -349,33 +346,56 @@ if ((! flag_all)) && ((total < count)); then
     printf '   Sube threshold o usa --all.\n' >&2
 fi
 
-if [[ "$lview" == 'data' ]]; then
-    printf '>>INFO Columnas: hex dEOKr2\n'
+# Nombres desde color.pizza via kzcolor-inspect, siempre. La lista se acepta
+# solo completa; si degrada, la columna sale vacia: aviso por stderr y
+# cadenas vacias en su lugar, sin perder el campo.
+for line in "${lines[@]}"; do
+    hexs+=("${line%% *}")
+done
+if ! whence -w "$INSPECT_CMD" > /dev/null 2>&1; then
+    autoload -Uz "$INSPECT_CMD" 2> /dev/null || true
+fi
+# Un helper ausente falla en la llamada; el conteo lo trata como degradacion.
+color_names=("${(@f)$("$INSPECT_CMD" --names "${hexs[@]}" 2> /dev/null)}")
+if ((${#color_names[@]} != ${#hexs[@]})); then
+    color_names=()
+    for ((idx = 1; idx <= ${#hexs[@]}; idx++)); do
+        color_names+=('')
+    done
+    printf '%s>>WARN nombres no disponibles; columna name vacia.%s\n' "$C_YEL" "$C_RST" >&2
+fi
+
+if ((flag_data)); then
+    printf '>>INFO Columnas: hex dEOKr2 name\n'
     printf '>>INFO Threshold: %s\n' "$threshold"
 fi
 
-case "$lview" in
-    block)
-        if [[ ! -f "$SGR_HELPER_FILE" ]]; then
-            printf '%s>>FAIL helper %s no disponible.%s\n' \
-                "$C_RED" "${SGR_HELPER_FILE:t}" "$C_RST" >&2
-            return 1
-        fi
-        autoload -Uz "$SGR_HELPER_FILE"
-        for line in "${lines[@]}"; do
-            hex="${line%% *}"
-            de_okr2="${line##* }"
-            "${SGR_HELPER_FILE:t}" -n "$hex" \
-                "▋  ${ICON}   Lorem ipsum dolor sit amet  │ dEOKr2 ├── ${hex} ── ${de_okr2} ──┤  🮍███🮌 "
-            printf '\n'
-        done
-        ;;
-    *)
-        for line in "${lines[@]}"; do
-            hex="${line%% *}"
-            de_okr2="${line##* }"
-            printf '%s %s\n' "$hex" "$de_okr2"
-        done
-        ;;
-esac
+idx=0
+if ((flag_data == 0)); then
+    if [[ ! -f "$SGR_HELPER_FILE" ]]; then
+        printf '%s>>FAIL helper %s no disponible.%s\n' \
+            "$C_RED" "${SGR_HELPER_FILE:t}" "$C_RST" >&2
+        return 1
+    fi
+    autoload -Uz "$SGR_HELPER_FILE"
+    for line in "${lines[@]}"; do
+        idx=$((idx + 1))
+        hex="${line%% *}"
+        de_okr2="${line##* }"
+        name_suffix=''
+        [[ -n "${color_names[idx]:-}" ]] && name_suffix=" ── ${color_names[idx]}"
+        "${SGR_HELPER_FILE:t}" -n "$hex" \
+            "▋  ${ICON}   Lorem ipsum dolor sit amet  │ dEOKr2 ├── ${hex} ── ${de_okr2} ──┤  🮍███🮌${name_suffix} "
+        printf '\n'
+    done
+else
+    for line in "${lines[@]}"; do
+        idx=$((idx + 1))
+        hex="${line%% *}"
+        de_okr2="${line##* }"
+        name_esc="${color_names[idx]//\\/\\\\}"
+        name_esc="${name_esc//\"/\\\"}"
+        printf '%s %s "%s"\n' "$hex" "$de_okr2" "$name_esc"
+    done
+fi
 return 0
