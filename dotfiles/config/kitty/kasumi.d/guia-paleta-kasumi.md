@@ -45,13 +45,13 @@ slots de kitty, sin duplicar valores: el valor de cada slot se lee de
 
 ### Magenta
 
-- `color13`: fila de tono de `kzcolor-inspect` sobre `color1` a `315°`
 - `color5`: rotación de `color13` a `-10°` con `kzpalette-hue-harmonize`
+- `color13`: fila de tono de `kzcolor-inspect` sobre `color1` a `315°`
 
 ### Cian
 
-- `color14`: fila de tono de `kzcolor-inspect` sobre `color1` a `270°`
 - `color6`: rotación de `color14` a `-10°` con `kzpalette-hue-harmonize`
+- `color14`: fila de tono de `kzcolor-inspect` sobre `color1` a `270°`
 
 ### Blanco
 
