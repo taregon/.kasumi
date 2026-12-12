@@ -1,0 +1,22 @@
+# vim: filetype=zsh
+# Cliente minimo del servicio local color.pizza, compartido por la ficha de
+# kzcolor-inspect y por el transporte de nombres.
+#
+# Uso: _kzcolor-pizza <values-csv> [--description]
+# Imprime la respuesta JSON cruda por stdout. Sin curl o con respuesta no
+# 2xx no imprime nada y devuelve 1: el llamante decide degradar en silencio
+# (la ficha) o con aviso (los nombres). No interpreta el JSON; eso es de
+# cada consumidor, que ya comparte jaq para extraer sus campos.
+local -r SERVICE_URL='http://127.0.0.1:8080/v1/'
+local -r SERVICE_TIMEOUT=3
+local values="${1:-}" description=0
+case "${2:-}" in
+    --description) description=1 ;;
+    '') ;;
+    *) return 1 ;;
+esac
+[[ -n "$values" ]] || return 1
+command -v curl > /dev/null 2>&1 || return 1
+local url="${SERVICE_URL}?values=${values}"
+((description)) && url+="&description=true"
+curl -fsS -m "$SERVICE_TIMEOUT" "$url" 2> /dev/null

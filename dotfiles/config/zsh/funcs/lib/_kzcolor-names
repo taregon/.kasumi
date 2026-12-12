@@ -1,0 +1,70 @@
+# vim: filetype=zsh
+# Transporte de nombres color.pizza por posicion, compartido por los helpers
+# que los muestran junto a cada hex generado.
+#
+# Uso: _kzcolor-names <color...>    (sin argumentos: lineas por stdin)
+# Imprime un nombre por entrada, en el mismo orden. Devuelve 0 solo con la
+# respuesta completa (normalizacion, peticion y conteo con los nombres); en
+# cualquier degradacion imprime una linea vacia por entrada y devuelve 1,
+# para que el llamante rellene y avise sin revalidar conteos. No emite
+# avisos propios: el color del >>WARN es del llamante.
+# Un color con alfa se transporta tal cual: al no reconocerlo el servicio,
+# la respuesta queda incompleta y degrada el lote entero a vacias.
+local -r PIZZA_HELPER_FILE="${${(%):-%x}:h}/_kzcolor-pizza"
+local -a inputs=() hexes=() normalized=() names=()
+local line item joined response name_item
+local -i ok=1
+
+if (($# > 0)); then
+    inputs=("$@")
+else
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        [[ -z "$line" ]] && continue
+        inputs+=("$line")
+    done
+fi
+((${#inputs[@]} > 0)) || return 0
+
+# Normaliza a hex en un solo pastel; si algun color no parsea, el conteo no
+# cuadra y se degrada a lineas vacias.
+if command -v pastel > /dev/null 2>&1; then
+    hexes=("${(@f)$(pastel format hex "${inputs[@]}" 2> /dev/null)}")
+    ((${#hexes[@]} == ${#inputs[@]})) || ok=0
+else
+    ok=0
+fi
+
+# La respuesta se acepta solo completa: mezclar nombres y entradas
+# desalinearia a quien consume por posicion.
+if ((ok)) && [[ -f "$PIZZA_HELPER_FILE" ]]; then
+    for item in "${hexes[@]}"; do
+        normalized+=("${item#\#}")
+    done
+    autoload -Uz "$PIZZA_HELPER_FILE"
+    joined="${(j:,:)normalized}"
+    response="$("$PIZZA_HELPER_FILE:t" "$joined" 2> /dev/null)" || ok=0
+    if ((ok)) && [[ -n "$response" ]] && command -v jaq > /dev/null 2>&1; then
+        names=("${(@f)$(printf '%s' "$response" \
+            | jaq -r '.colors[].name // empty' 2> /dev/null)}")
+        ((${#names[@]} == ${#normalized[@]})) || ok=0
+    else
+        ok=0
+    fi
+else
+    ok=0
+fi
+
+# Un nombre vacio en cualquier posicion colapsaria las lineas al capturar:
+# se trata como respuesta incompleta, igual que un conteo distinto.
+if ((ok)); then
+    for name_item in "${names[@]}"; do
+        [[ -n "$name_item" ]] || ok=0
+    done
+fi
+
+if ((ok)); then
+    printf '%s\n' "${names[@]}"
+    return 0
+fi
+printf '\n%.0s' "${inputs[@]}"
+return 1
