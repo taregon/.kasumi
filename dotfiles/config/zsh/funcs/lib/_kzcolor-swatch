@@ -11,19 +11,39 @@
 # escapes y el bloque queda con el mismo ancho en texto plano.
 # El texto queda pegado al borde izquierdo del bloque (sin espacio interno).
 #
-# Requiere: pastel. Retorno: 0 exito; 2 hex invalido.
+# Requiere: pastel. Sin color de texto explicito, el chip lo pinta
+# lib/_kzcolor-sgr en proceso (con repliegue a pastel si falta el helper).
+# Retorno: 0 exito; 2 hex invalido.
 
 emulate -L zsh
 
 local -r DEFAULT_BLOCK_WIDTH=25
+local -r SGR_HELPER_FILE="${${(%):-%x}:h}/_kzcolor-sgr"
 
 local bg_color="${1:-}"
 local fg_color="${2:-}"
 local block_width="${3:-$DEFAULT_BLOCK_WIDTH}"
 
-# Normaliza el fondo y valida el color en una sola conversion.
+# Normaliza el fondo y valida el color en una sola conversion. Un #rrggbb
+# ya valido solo pasa a minusculas, que es lo que pastel devolveria.
 local bg_hex
-bg_hex="$(pastel format hex "$bg_color" 2> /dev/null)" || return 2
+if [[ "$bg_color" =~ '^#[0-9A-Fa-f]{6}$' ]]; then
+    bg_hex="${bg_color:l}"
+else
+    bg_hex="$(pastel format hex "$bg_color" 2> /dev/null)" || return 2
+fi
+
+local padding
+printf -v padding "%-${block_width}s" "$bg_hex"
+
+# Sin color de texto explicito, --chip de _kzcolor-sgr elige el texto WCAG
+# en proceso y ahorra textcolor|format|paint; con texto explicito o sin el
+# helper, el camino de pastel de siempre.
+if [[ -z "$fg_color" && -f "$SGR_HELPER_FILE" ]]; then
+    autoload -Uz "$SGR_HELPER_FILE"
+    "${SGR_HELPER_FILE:t}" -n --chip "$bg_hex" "$padding"
+    return $?
+fi
 
 if [[ -z "$fg_color" ]]; then
     fg_color="$(pastel textcolor "$bg_hex" 2> /dev/null \
@@ -31,6 +51,4 @@ if [[ -z "$fg_color" ]]; then
     [[ -z "$fg_color" ]] && fg_color='black'
 fi
 
-local padding
-printf -v padding "%-${block_width}s" "$bg_hex"
 pastel paint "$fg_color" -o "$bg_hex" -n "$padding"

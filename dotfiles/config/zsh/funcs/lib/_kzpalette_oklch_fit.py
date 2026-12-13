@@ -51,15 +51,28 @@ OKLCH_PATTERN = re.compile(
 class FitError(Exception):
     """pastel fallo o color no parseable."""
 
-def run_pastel(*arguments):
+def run_pastel_many(prefix, values):
+    """Una llamada `pastel <prefix> <valores...>`: una linea por valor.
+
+    `pastel format` acepta varios colores en una invocacion, asi que el lote
+    cuesta un proceso sin importar cuantos valores lleve. Devuelve las lineas
+    de salida; quien llama valida el conteo contra lo pedido.
+    """
+    if not values:
+        return []
     completed_process = subprocess.run(
-        ["pastel", *arguments],
+        ["pastel", *prefix, *values],
         capture_output=True,
         text=True,
     )
     if completed_process.returncode != 0:
         raise FitError(f"pastel fallo: {completed_process.stderr.strip()}")
-    return completed_process.stdout.strip()
+    return completed_process.stdout.strip().splitlines()
+
+def run_pastel(*arguments):
+    # Un solo valor: el lote de uno, con sus lineas reunidas sin el recorte
+    # final que la salida de un color no lleva.
+    return "\n".join(run_pastel_many(arguments[:-1], arguments[-1:]))
 
 def read_oklch(color):
     pastel_output = run_pastel("format", "oklch", color)
@@ -77,26 +90,55 @@ def hue_distance(reference_hue, measured_hue):
         - half_period_offset
     )
 
-def to_hex(lightness, chroma, hue):
+def read_oklch_many(colors):
+    lines = run_pastel_many(("format", "oklch"), colors)
+    if len(lines) != len(colors):
+        raise FitError(f"pastel no devolvio un OkLCh por color: {lines}")
+    measured = []
+    for line in lines:
+        oklch_match = OKLCH_PATTERN.search(line)
+        if not oklch_match:
+            raise FitError(f"no se pudo leer OkLCh: {line}")
+        measured.append(tuple(float(component) for component in oklch_match.groups()))
+    return measured
+
+def _oklch_text(lightness, chroma, hue):
     lightness = min(1.0, max(0.0, lightness))
     chroma = max(0.0, chroma)
     hue = hue % HUE_PERIOD_DEGREES
-    return run_pastel("format", "hex", f"oklch({lightness:.6f} {chroma:.6f} {hue:.4f})")
+    return f"oklch({lightness:.6f} {chroma:.6f} {hue:.4f})"
 
-def _fits(lightness, hue, chroma):
-    """(representable, hex) de `chroma` a ese lightness/hue tras ida y vuelta."""
-    rounded_hex = to_hex(lightness, chroma, hue)
-    measured_lightness, measured_chroma, measured_hue = read_oklch(rounded_hex)
+def to_hex(lightness, chroma, hue):
+    return run_pastel("format", "hex", _oklch_text(lightness, chroma, hue))
+
+def to_hex_many(triples):
+    lines = run_pastel_many(
+        ("format", "hex"), [_oklch_text(*triple) for triple in triples]
+    )
+    if len(lines) != len(triples):
+        raise FitError(f"pastel no devolvio un hex por color: {lines}")
+    return lines
+
+def _within_tolerance(lightness, hue, chroma, measured):
+    """Si el ida y vuelta conserva L, C y H dentro de las tolerancias."""
+    measured_lightness, measured_chroma, measured_hue = measured
     lightness_gap = abs(measured_lightness - lightness)
     chroma_gap = abs(measured_chroma - chroma)
     hue_gap = hue_distance(measured_hue, hue)
     hue_within_tolerance = (
         hue_gap <= HUE_TOLERANCE_DEGREES or chroma < 0.01 or measured_chroma < 0.005
     )
-    within_tolerance = (
+    return (
         lightness_gap <= LIGHTNESS_TOLERANCE
         and chroma_gap <= CHROMA_TOLERANCE
         and hue_within_tolerance
+    )
+
+def _fits(lightness, hue, chroma):
+    """(representable, hex) de `chroma` a ese lightness/hue tras ida y vuelta."""
+    rounded_hex = to_hex(lightness, chroma, hue)
+    within_tolerance = _within_tolerance(
+        lightness, hue, chroma, read_oklch(rounded_hex)
     )
     return within_tolerance, rounded_hex
 
@@ -124,20 +166,45 @@ def rotate_hues(color, rotations):
     se conserva tal cual; la croma objetivo es siempre la del pedido y
     `fit_chroma` la baja lo justo para que el ida y vuelta conserve L, C y H.
     `FitError` de pastel se propaga sin envolver.
+
+    Las rotaciones avanzan en lockstep: en cada ronda se convierte el lote
+    pendiente con una sola llamada a pastel por paso (hex y lectura OkLCh),
+    en vez de dos procesos por intento y rotacion como saldria de encadenar
+    `fit_chroma`. Cada rotacion sigue la misma secuencia de cromas de prueba
+    y se detiene en el mismo intento aceptado; solo cambia donde se paga el
+    proceso.
     """
     lightness, chroma, hue = read_oklch(color)
     target_lightness = lightness
     if chroma > NEUTRAL_CHROMA:
         target_lightness = min(ROTATION_L_MAX, max(ROTATION_L_MIN, lightness))
-    return [
-        (
-            fit_chroma(
-                target_lightness, (hue + rotation) % HUE_PERIOD_DEGREES, chroma
-            )[0],
-            rotation,
+    rotations = list(rotations)
+    hues = [(hue + rotation) % HUE_PERIOD_DEGREES for rotation in rotations]
+    resolved = [None] * len(rotations)
+    pending = list(range(len(rotations)))
+    trial_chromas = [max(0.0, chroma)] * len(rotations)
+    for _attempt in range(CHROMA_FIT_MAX_ATTEMPTS):
+        if not pending:
+            break
+        hexes = to_hex_many(
+            [(target_lightness, trial_chromas[i], hues[i]) for i in pending]
         )
-        for rotation in rotations
-    ]
+        measured = read_oklch_many(hexes)
+        still_pending = []
+        for i, rounded_hex, measured_oklch in zip(pending, hexes, measured):
+            if _within_tolerance(
+                target_lightness, hues[i], trial_chromas[i], measured_oklch
+            ):
+                resolved[i] = rounded_hex
+            else:
+                trial_chromas[i] *= CHROMA_FIT_STEP_FACTOR
+                still_pending.append(i)
+        pending = still_pending
+    if pending:
+        fallback = to_hex_many([(target_lightness, 0.0, hues[i]) for i in pending])
+        for i, rounded_hex in zip(pending, fallback):
+            resolved[i] = rounded_hex
+    return [(resolved[i], rotations[i]) for i in range(len(rotations))]
 
 def gamut_ceiling(lightness, hue, initial_chroma=GAMUT_SEARCH_INITIAL_CHROMA):
     """Estimacion del techo de croma representable a ese lightness/hue; 0.0 si no hay.

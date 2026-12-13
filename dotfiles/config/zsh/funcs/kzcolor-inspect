@@ -9,8 +9,9 @@
 # Los giros de tono arbitrarios se imprimen con kzpalette-hue-vdc
 # (--hue-rotations); aqui las filas son siempre los tetradicos.
 #
-# Requiere: pastel. La vista humana necesita python3 y los modulos
-# lib/_kzcolor-swatch y lib/_kzpalette_oklch_fit.py.
+# Requiere: pastel. La vista humana necesita python3 y los helpers
+# lib/_kzcolor-swatch y lib/_kzcolor-sgr y el modulo
+# lib/_kzpalette_oklch_fit.py.
 # color.pizza es opcional: sin curl, sin jaq, sin el servicio en
 # 127.0.0.1:8080 o sin coincidencia, los campos de paleta y descripcion quedan
 # sin datos y el resto se calcula igual. Se consulta siempre la lista default.
@@ -128,6 +129,7 @@ local -r ROW_LABEL_PREFIX="${ROW_MARKER_PREFIX} "
 
 # Rutas de los helpers de lib/.
 local -r SWATCH_HELPER_FILE="${${(%):-%x}:h}/lib/_kzcolor-swatch"
+local -r SGR_HELPER_FILE="${${(%):-%x}:h}/lib/_kzcolor-sgr"
 local -r PIZZA_HELPER_FILE="${${(%):-%x}:h}/lib/_kzcolor-pizza"
 local -r OKLCH_FIT_MODULE="${${(%):-%x}:h}/lib/_kzpalette_oklch_fit.py"
 
@@ -247,13 +249,19 @@ if ! command -v pastel > /dev/null 2>&1; then
     return 1
 fi
 
-# La vista humana pinta las muestras con el helper de lib/, asi que se exige
-# antes de gastar conversiones y una consulta al servicio; --json no lo usa.
-# Se decide con -f: autoload marca functions_source aunque el archivo falte.
-if ((! opt_json)) && [[ ! -f "$SWATCH_HELPER_FILE" ]]; then
-    printf '%s>>FAIL helper %s no disponible.%s\n' \
-        "$C_RED" "${SWATCH_HELPER_FILE:t}" "$C_RST" >&2
-    return 1
+# La vista humana pinta las muestras con los helpers de lib/, asi que se
+# exigen antes de gastar conversiones y una consulta al servicio; --json no
+# los usa. Se decide con -f: autoload marca functions_source aunque el
+# archivo falte.
+local helper_file
+if ((! opt_json)); then
+    for helper_file in "$SWATCH_HELPER_FILE" "$SGR_HELPER_FILE"; do
+        if [[ ! -f "$helper_file" ]]; then
+            printf '%s>>FAIL helper %s no disponible.%s\n' \
+                "$C_RED" "${helper_file:t}" "$C_RST" >&2
+            return 1
+        fi
+    done
 fi
 if ((! opt_json)); then
     if ! command -v python3 > /dev/null 2>&1 || [[ ! -f "$OKLCH_FIT_MODULE" ]]; then
@@ -286,9 +294,13 @@ local color_rgb color_hsl color_oklch color_complement
 color_rgb="$(pastel format rgb "$color_input" 2> /dev/null)"
 color_hsl="$(pastel format hsl "$color_input" 2> /dev/null)"
 color_oklch="$(pastel format oklch "$color_input" 2> /dev/null)"
-# Complementario HSL para el contrato JSON.
-color_complement="$(pastel rotate 180 "$color_hex" 2> /dev/null \
-    | pastel format hex - 2> /dev/null)"
+# Complementario HSL para el contrato JSON; la vista humana no lo muestra,
+# asi que fuera de --json no se pagan sus dos procesos.
+color_complement=''
+if ((opt_json)); then
+    color_complement="$(pastel rotate 180 "$color_hex" 2> /dev/null \
+        | pastel format hex - 2> /dev/null)"
+fi
 # Nombre CSS/X11 mas cercano, local: no depende del servicio. Va justo debajo
 # del HEX en la caja y se deja en minusculas, como el identificador de la
 # especificacion.
@@ -317,34 +329,45 @@ if [[ -f "$PIZZA_HELPER_FILE" ]]; then
     pizza_response="$("$PIZZA_HELPER_FILE:t" "${color_hex#\#}" --description)" \
         || pizza_response=''
     if [[ -n "$pizza_response" ]]; then
-        pizza_name="$(printf '%s' "$pizza_response" \
-            | jaq -r '.colors[0].name // empty' 2> /dev/null)"
-        pizza_luminance="$(printf '%s' "$pizza_response" \
-            | jaq -r '.colors[0].luminance // empty' 2> /dev/null)"
-        pizza_tagline="$(printf '%s' "$pizza_response" \
-            | jaq -r '.colors[0].tagline // empty' 2> /dev/null)"
-        pizza_assigned="$(printf '%s' "$pizza_response" \
-            | jaq -r '.colors[0].hex // empty' 2> /dev/null)"
-        pizza_distance="$(printf '%s' "$pizza_response" \
-            | jaq -r '.colors[0].distance // empty' 2> /dev/null)"
-        pizza_adjectives="$(printf '%s' "$pizza_response" \
-            | jaq -c '.colors[0].description.adjectives // empty' 2> /dev/null)"
-        pizza_adjectives="${pizza_adjectives:-null}"
+        # Una sola invocacion de jaq, una linea por campo en orden fijo:
+        # name, luminance, tagline, hex asignado, distance, adjectives,
+        # nouns, hueGroup, descripcion de temperatura y valor de temperatura.
+        # Los textos libres llevan las lineas nuevas, retornos y tabulaciones
+        # sustituidos por un espacio, para que ningun valor ocupe dos
+        # posiciones del lote; adjectives y nouns viajan como JSON compacto
+        # (tojson) o `null` literal. Los campos vacios salen como linea vacia
+        # y la asignacion por indice rellena los defectos de salida; las
+        # lineas vacias del final las pierde la sustitucion, sin efecto por
+        # ese relleno. Diez tuberias jaq costaban ~8 ms cada una en zsh.
         # NOTA: pizza_nouns solo se emite en JSON (--json). No se muestra en
         # la vista humana por verbosidad; no agregarlo a la caja.
-        pizza_nouns="$(printf '%s' "$pizza_response" \
-            | jaq -c '.colors[0].description.nouns // empty' 2> /dev/null)"
-        pizza_nouns="${pizza_nouns:-null}"
-        pizza_hue_group="$(printf '%s' "$pizza_response" | jaq -r \
-            '.colors[0].description.nouns // [] | join(", ")' 2> /dev/null)"
+        local -a pizza_fields=()
+        pizza_fields=("${(@f)$(printf '%s' "$pizza_response" | jaq -r '
+            ((.colors[0].name // "") | gsub("[\\n\\r\\t]+"; " ")),
+            (.colors[0].luminance // ""),
+            ((.colors[0].tagline // "") | gsub("[\\n\\r\\t]+"; " ")),
+            (.colors[0].hex // ""),
+            (.colors[0].distance // ""),
+            ((.colors[0].description.adjectives // null) | tojson),
+            ((.colors[0].description.nouns // null) | tojson),
+            (((.colors[0].description.nouns // []) | join(", "))
+                | gsub("[\\n\\r\\t]+"; " ")),
+            (((.colors[0].description.temperature.descriptive // [])
+                | join(", ")) | gsub("[\\n\\r\\t]+"; " ")),
+            (.colors[0].description.temperature.value // "")
+        ' 2> /dev/null)}")
+        pizza_name="${pizza_fields[1]:-}"
+        pizza_luminance="${pizza_fields[2]:-}"
+        pizza_tagline="${pizza_fields[3]:-}"
+        pizza_assigned="${pizza_fields[4]:-}"
+        pizza_distance="${pizza_fields[5]:-}"
+        pizza_adjectives="${pizza_fields[6]:-null}"
+        pizza_nouns="${pizza_fields[7]:-null}"
+        pizza_hue_group="${pizza_fields[8]:-}"
 
         # Indice CCT correlacionado del dataset, orientativo: no mide la luz.
-        local pizza_temp_desc pizza_temp_value
-        pizza_temp_desc="$(printf '%s' "$pizza_response" | jaq -r \
-            '.colors[0].description.temperature.descriptive // [] | join(", ")' \
-            2> /dev/null)"
-        pizza_temp_value="$(printf '%s' "$pizza_response" | jaq -r \
-            '.colors[0].description.temperature.value // empty' 2> /dev/null)"
+        local pizza_temp_desc="${pizza_fields[9]:-}"
+        local pizza_temp_value="${pizza_fields[10]:-}"
         if [[ -n "$pizza_temp_desc" && -n "$pizza_temp_value" ]]; then
             pizza_temperature="${pizza_temp_desc} (${pizza_temp_value})"
         elif [[ -n "$pizza_temp_desc" ]]; then
@@ -408,9 +431,10 @@ fi
 # ──「 SALIDA HUMANA 」───────────────────────────────────────
 # La caja mantiene 40 columnas interiores: 2 de margen, 14 de rotulo y 24 de
 # valor. tagline y nouns se omiten por verbosidad: solo viajan en JSON.
-# El helper ya se valido en DEPENDENCIAS; aqui solo se carga, por ruta
+# Los helpers ya se validaron en DEPENDENCIAS; aqui solo se cargan, por ruta
 # absoluta desde lib/, sin fpath.
 autoload -Uz "$SWATCH_HELPER_FILE"
+autoload -Uz "$SGR_HELPER_FILE"
 
 # Variantes de tono en OkLCh: los tetradicos (+90°, +180°, +270°). Los giros
 # arbitrarios y el reparto Van der Corput completo viven en
@@ -495,7 +519,7 @@ printf '%s%s%s\n' "$C_FRAME" "$BOX_RULE_MID" "$C_RST"
 local box_sample_padding
 printf -v box_sample_padding '%-*s' "$((BOX_CONTENT_WIDTH - ${#BOX_SAMPLE_TEXT}))" ''
 printf '%s│%s  ' "$C_FRAME" "$C_RST"
-pastel paint "$color_hex" -n "$BOX_SAMPLE_TEXT"
+"${SGR_HELPER_FILE:t}" -n "$color_hex" "$BOX_SAMPLE_TEXT"
 printf '%s%s│%s\n' "$box_sample_padding" "$C_FRAME" "$C_RST"
 printf '%s%s%s\n' "$C_FRAME" "$BOX_RULE_MID" "$C_RST"
 printf '%s│%s  %-*s%s│%s\n' \
@@ -521,7 +545,7 @@ printf '%s│%s  %-*s%s│%s\n' \
     "$C_FRAME" "$C_RST" "$BOX_CONTENT_WIDTH" "TETRADICOS" \
     "$C_FRAME" "$C_RST"
 local row_index=1
-local row_color row_fg row_label row_value row_label_padding row_value_padding row_angle_display
+local row_color row_label row_value row_label_padding row_value_padding row_angle_display
 local row_rotation
 for row_rotation in "${row_rotations[@]}"; do
     printf '%s│%s  ' "$C_FRAME" "$C_RST"
@@ -532,14 +556,15 @@ for row_rotation in "${row_rotations[@]}"; do
     printf -v row_value_padding '%-*s' \
         "$((BOX_VALUE_WIDTH - ${#row_color} - ${#ROW_SAMPLE_TEXT}))" ''
     row_value="${row_color}${row_value_padding}"
-    row_fg="$(pastel textcolor "$row_color" 2> /dev/null \
-        | pastel format hex - 2> /dev/null)"
-    [[ -n "$row_fg" ]] || row_fg='black'
-    pastel paint "$row_color" -n "$ROW_MARKER_PREFIX"
-    pastel paint "$row_fg" -o "$row_color" -n " ${row_angle_display}${ROW_DEGREE} "
-    pastel paint "$row_color" -n "$ROW_MARKER_SUFFIX"
+    # Pintado con SGR en proceso (lib/_kzcolor-sgr): sin un proceso pastel
+    # por fragmento ni el par textcolor|format por fila. --chip elige el
+    # texto por el mismo criterio WCAG que pastel textcolor, y sin tty el
+    # helper no emite escapes, igual que pastel en una tuberia.
+    "${SGR_HELPER_FILE:t}" -n "$row_color" "$ROW_MARKER_PREFIX"
+    "${SGR_HELPER_FILE:t}" -n --chip "$row_color" " ${row_angle_display}${ROW_DEGREE} "
+    "${SGR_HELPER_FILE:t}" -n "$row_color" "$ROW_MARKER_SUFFIX"
     printf '%s' "$row_label_padding"
-    pastel paint "$row_color" -n "${row_value}${ROW_SAMPLE_TEXT}"
+    "${SGR_HELPER_FILE:t}" -n "$row_color" "${row_value}${ROW_SAMPLE_TEXT}"
     printf '%s│%s\n' "$C_FRAME" "$C_RST"
     ((row_index++))
 done
