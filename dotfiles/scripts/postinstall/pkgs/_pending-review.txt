@@ -16,5 +16,4 @@ shotcut           # +228 aislado: editor de vídeo no lineal; no imprescindible 
 obs-studio        # +213 aislado: grabación/transmisión en directo (arrastra Qt6 y multimedia completo)
 obs-v4l2sink-git  # Depende de obs-studio: expone su salida como cámara virtual v4l2 (AUR)
 spek              # +212 aislado: analizador de espectro GUI; cava ya cubre la visualización
-shellcheck        # +55 aislado: analizador estático de shell; arrastra ghc-libs y todo Haskell
 pandoc-cli        # +243 aislado: conversor de documentos; arrastra GHC/Haskell (antes pandoc-bin, AUR)

@@ -9,6 +9,7 @@ npm             # Gestor de paquetes para Node.js
 tree-sitter     # Biblioteca para parsing incremental y reutilizable
 tree-sitter-cli # Desarrollo, prueba y uso de parsers Tree-sitter
 ast-grep        # Herramienta de búsqueda y lint de código (repo; antes ast-grep-bin)
+shellcheck      # Analizador estático de scripts bash/sh (arrastra ghc-libs: ~55 paquetes)
 
 # Editores y notas
 # (visual-studio-code-bin y `code` se retiraron a propósito)
