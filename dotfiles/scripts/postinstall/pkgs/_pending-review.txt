@@ -13,7 +13,10 @@
 
 gst-plugins-bad   # +217 aislado: códecs raros/experimentales; good+libav+ugly cubren lo común
 shotcut           # +228 aislado: editor de vídeo no lineal; no imprescindible de entrada
-obs-studio        # +213 aislado: grabación/transmisión en directo (arrastra Qt6 y multimedia completo)
-obs-v4l2sink-git  # Depende de obs-studio: expone su salida como cámara virtual v4l2 (AUR)
-spek              # +212 aislado: analizador de espectro GUI; cava ya cubre la visualización
 pandoc-cli        # +243 aislado: conversor de documentos; arrastra GHC/Haskell (antes pandoc-bin, AUR)
+
+# Descartado por incompatibilidad, no por tamaño:
+obs-v4l2sink-git  # Rechazado: plugin AUR congelado en la API de OBS 25 (v0.1.0.r12+obs25.0.8,
+                  # último cambio en 2020 y marcado OutOfDate) frente a obs-studio 33 de los
+                  # repos. Además es innecesario: OBS trae cámara virtual nativa desde la 26,
+                  # que usa v4l2loopback (ya presentes v4l2loopback-dkms/-utils en el sistema).
