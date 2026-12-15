@@ -65,7 +65,7 @@ fi
 
 # 4. Usuario en grupo seat?
 CURRENT_USER=$(whoami)
-if groups | grep -qw seat; then
+if grep -qw seat < <(groups); then
     echo -e "${C_OK}✓${C_RST} Usuario '$CURRENT_USER' pertenece al grupo 'seat'"
 else
     echo -e "${RED}✗${C_RST} Usuario '$CURRENT_USER' NO está en el grupo 'seat'"
@@ -89,7 +89,11 @@ journalctl -u seatd -n 10 --no-pager || echo "No hay logs disponibles"
 echo -e "\n${C_ACTION}Resumen rápido:${C_RST}"
 IS_ACTIVE=$(systemctl is-active --quiet seatd && echo "yes" || echo "no")
 HAS_SOCKET=$([[ -S "$SOCKET" ]] && echo "yes" || echo "no")
-IN_SEAT_GROUP=$(groups | grep -qw seat && echo "yes" || echo "no")
+if grep -qw seat < <(groups); then
+    IN_SEAT_GROUP="yes"
+else
+    IN_SEAT_GROUP="no"
+fi
 
 if [[ "$IS_ACTIVE" == "yes" && "$HAS_SOCKET" == "yes" && "$IN_SEAT_GROUP" == "yes" ]]; then
     echo -e "${C_OK}✓ Todo parece correcto → seatd debería funcionar bien con Sway/Hyprland/etc.${C_RST}"

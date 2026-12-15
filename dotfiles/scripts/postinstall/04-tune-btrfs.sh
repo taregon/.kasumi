@@ -142,7 +142,10 @@ for timer in \
     btrfs-scrub.timer \
     btrfs-trim.timer \
     btrfs-balance.timer; do
-    if systemctl list-unit-files --type=timer --all | grep -qx "$timer"; then
+    # Ojo: list-unit-files imprime "nombre estado preset", así que el
+    # nombre debe anclarse con un espacio final; `grep -qx` nunca
+    # coincidía y este bloque se saltaba siempre.
+    if grep -q "^${timer//./\.} " < <(systemctl list-unit-files --type=timer --all); then
         if systemctl is-enabled --quiet "$timer"; then
             if systemctl is-active --quiet "$timer"; then
                 echo -e "   ${C_OK} ${C_RST} $timer activo"
