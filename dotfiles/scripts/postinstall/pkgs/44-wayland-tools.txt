@@ -1,0 +1,12 @@
+# ─[ HERRAMIENTAS WAYLAND ]────────────────────────────────────
+# Portapapeles, capturas y entrada; requeridas por los atajos
+# definidos en la configuración de sway.
+
+wl-clipboard # Utilidades de portapapeles en Wayland
+cliphist     # Gestor de historial del portapapeles para Wayland
+grim         # Captura de pantalla en Wayland
+slurp        # Selección de región en Wayland
+swappy       # Editor interactivo para capturas de pantalla en Wayland
+hyprpicker   # Selector de color en Wayland
+wtype        # Escribe texto y pulsaciones de teclas en Wayland (tipo xdotool)
+wev          # Visor de eventos de entrada en Wayland

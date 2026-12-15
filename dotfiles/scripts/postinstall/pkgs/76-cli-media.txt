@@ -1,0 +1,12 @@
+# ─[ IMÁGENES Y METADATOS ]────────────────────────────────────
+# Conversión, optimización y lectura de metadatos desde CLI.
+
+imagemagick         # Conversión y procesamiento de imágenes
+chafa               # Dibuja imágenes en la terminal, vista previa de lf
+mediainfo           # Muestra metadatos de audio y video
+perl-image-exiftool # Lectura y extracción de metadatos (EXIF/IPTC/XMP)
+jpegoptim           # Optimiza imágenes JPEG reduciendo peso con mínima pérdida.
+libwebp-utils       # Utilidades CLI de WebP (incluye dwebp, cwebp, gif2webp)
+oxipng              # Optimizador de imágenes PNG sin pérdida (recompresión eficiente)
+python-pillow       # Procesamiento de imágenes en Python (PIL)
+python-chardet      # Detección de codificación de texto

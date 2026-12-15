@@ -1,0 +1,8 @@
+# ─[ SISTEMAS DE ARCHIVOS ]────────────────────────────────────
+# Herramientas de comprobación y reparación (fsck) para los
+# sistemas de archivos que se montan en discos externos.
+
+exfatprogs # Herramientas para exFAT (moderno)
+f2fs-tools # Herramientas para F2FS
+nilfs-utils # Herramientas para NILFS2
+ntfs-3g    # Soporte lectura/escritura NTFS

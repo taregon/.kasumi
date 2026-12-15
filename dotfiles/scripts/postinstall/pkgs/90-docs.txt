@@ -1,0 +1,10 @@
+# ─[ DOCUMENTOS Y OCR ]───────────────────────────────────────
+zathura            # Visor de documentos ligero
+zathura-pdf-mupdf  # Backend para abrir archivos PDF en Zathura
+poppler            # Utilidades y herramientas para PDF
+tesseract          # Motor OCR base
+tesseract-data-eng # Datos de reconocimiento OCR en inglés
+tesseract-data-spa # Datos de reconocimiento OCR en español
+hyphen-es          # Reglas de separación silábica en español
+libreoffice-fresh  # Suite ofimática con nuevas funciones
+libreoffice-fresh-es # Paquete de idioma español para LibreOffice

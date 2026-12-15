@@ -1,0 +1,9 @@
+# ─[ MONITOREO Y HARDWARE ]────────────────────────────────────
+btop          # Monitor del sistema en tiempo real (TUI)
+fastfetch     # Info del sistema, rápido y ligero
+lm_sensors    # Lectura de sensores de hardware
+nvtop         # Monitor de GPU en tiempo real (TUI)
+wluma         # Ajuste automático de brillo según luz ambiental
+brightnessctl # Control de brillo de pantalla desde terminal
+ncdu          # Analizador interactivo de uso de disco (repo; cdu sólo existe en AUR)
+lnav          # Visor avanzado de logs (TUI)

@@ -1,0 +1,22 @@
+# ─[ DESARROLLO Y EDICIÓN ]────────────────────────────────────
+# Toolchain de Neovim, editores gráficos, notas y dotfiles.
+
+neovim          # Editor de texto/IDE ligero
+neovim-symlinks # vim y vi se redirigen a Neovim
+luarocks        # Gestor de paquetes para Lua (plugins de nvim)
+nodejs          # Requerido por VSCode y plugins de nvim
+npm             # Gestor de paquetes para Node.js
+tree-sitter     # Biblioteca para parsing incremental y reutilizable
+tree-sitter-cli # Desarrollo, prueba y uso de parsers Tree-sitter
+ast-grep        # Herramienta de búsqueda y lint de código (repo; antes ast-grep-bin)
+
+# Editores y notas
+# visual-studio-code-bin viene de AUR; `code` (repo) es la
+# compilación open source, sin el marketplace de Microsoft.
+visual-studio-code-bin # Editor/IDE completo y extensible (AUR)
+xed                    # Editor de texto simple y ligero (MATE)
+obsidian               # Editor de notas en Markdown enfocado en conocimiento
+
+# Dotfiles
+dotdrop # Gestor de dotfiles con perfiles y plantillas
+stow    # Gestor minimalista de dotfiles basado en symlinks modulares y reversibles

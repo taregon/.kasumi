@@ -1,0 +1,8 @@
+# ─[ COMPRESIÓN ]──────────────────────────────────────────────
+# Formatos que no cubre tar/gzip por defecto.
+
+7zip  # .7z (reemplazo de p7zip, retirado de los repos)
+atool # Manejo de archivos comprimidos desde CLI
+unrar # .rar
+unzip # Descomprimir .zip
+zip   # Comprimir archivos .zip

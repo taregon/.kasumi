@@ -1,0 +1,12 @@
+# ─[ RED Y CONECTIVIDAD ]──────────────────────────────────────
+# Stack de red completo: iwd + systemd-networkd + resolved
+# (los servicios se habilitan al final, ver enable_services).
+
+iputils     # Herramientas de red (ping, traceroute, etc.)
+iw          # Configuración avanzada de Wi-Fi
+iwd         # Demonio de Wi-Fi para Linux (reemplaza wpa_supplicant)
+iwgtk       # Interfaz GTK para redes inalámbricas con iwd
+openssh     # Cliente y servidor SSH
+sshfs       # Montaje de sistemas remotos vía SSH
+syncthing   # Sincronización privada y cifrada entre dispositivos
+blueman     # Gestor gráfico de Bluetooth (repo; blueberry sólo existe en AUR)

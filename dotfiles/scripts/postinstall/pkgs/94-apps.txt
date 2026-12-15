@@ -1,0 +1,6 @@
+# ─[ UTILIDADES DE USUARIO ]──────────────────────────────────
+keepassxc        # Gestor de contraseñas local con base de datos cifrada
+opencode         # Asistente interactivo de IA para desarrollo de software
+aria2            # Gestor de descargas multiprotocolo (HTTP, FTP, BitTorrent)
+python-pipx      # Ejecuta aplicaciones Python en entornos aislados
+python-curl_cffi # Dependencia de impersonación de yt-dlp

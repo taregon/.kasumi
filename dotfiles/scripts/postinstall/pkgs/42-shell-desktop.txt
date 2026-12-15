@@ -1,0 +1,9 @@
+# ─[ SHELL DE ESCRITORIO ]─────────────────────────────────────
+# Barra, lanzador, notificaciones y fondo: lo que hace el
+# escritorio usable sin abrir una terminal.
+
+waybar    # Barra de estado altamente personalizable para Wayland
+rofi      # Lanzador de aplicaciones y selector interactivo
+rofi-calc # Plugin de calculadora para rofi con lenguaje natural
+mako      # Demonio de notificaciones para Wayland
+awww      # Gestor de fondos animados para Wayland

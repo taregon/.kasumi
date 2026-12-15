@@ -1,0 +1,9 @@
+# ─[ COMPOSITOR WAYLAND ]──────────────────────────────────────
+# Sesión gráfica mínima: compositor, bloqueo, inactividad,
+# menú de cierre y terminal.
+
+swayfx    # Gestor de ventanas Wayland con efectos y animaciones
+kitty     # Emulador de terminal acelerado por GPU (requerido por la configuración de sway)
+swayidle  # Demonio de gestión de inactividad para Wayland
+swaylock  # Pantalla de bloqueo para Sway/Wayland
+wlogout   # Menú minimalista de cierre de sesión

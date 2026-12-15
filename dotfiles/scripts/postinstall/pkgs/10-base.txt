@@ -1,0 +1,15 @@
+# ─[ SISTEMA BASE ]────────────────────────────────────────────
+# Lo mínimo que un Arch recién instalado necesita para poder
+# administrarse: manuales, discos, gestor de paquetes, cron.
+# Formato: paquete [# comentario]. Todo lo que sigue a # es para
+# quien audita; el script sólo lee el primer campo.
+
+pacman-contrib            # Utilidades adicionales para pacman (paccache, checkupdates)
+cronie                    # daemon cron oficial Arch Linux para tareas programadas
+udisks2                   # Gestión discos y montaje automático
+man-db                    # Comando man y base de datos
+man-pages-es              # Páginas de manual en español
+file                      # Identifica el tipo real de un archivo
+xdg-utils                 # Utilidades CLI de integración con el escritorio (xdg-open, xdg-mime, etc.)
+gsettings-desktop-schemas # Esquemas GSettings para configuración de escritorio
+xorg-xhost                # Control acceso servidor X (X11)

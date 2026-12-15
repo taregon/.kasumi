@@ -1,0 +1,20 @@
+# ─[ PENDIENTES DE REVISIÓN — NO SE INSTALAN ]─────────────────
+# Este archivo NO es un grupo instalable (empieza con "_").
+#
+# Criterio: `pactree -s -u <paquete>` (dependencias transitivas
+# únicas) medido como marginal aislado sobre la base de Arch
+# (136 paquetes), es decir, lo que ese paquete costaría por sí
+# solo en un sistema recién instalado. El umbral de referencia es
+# DEPS_REVIEW_THRESHOLD (40) en `./03-system.sh --deps`, pero la
+# decisión final es de mantenimiento: coste alto + no esencial
+# para un escritorio funcional = se descarta hasta nuevo aviso.
+#
+# Para reactivar uno: muévelo al grupo que le corresponda.
+
+gst-plugins-bad   # +217 aislado: códecs raros/experimentales; good+libav+ugly cubren lo común
+shotcut           # +228 aislado: editor de vídeo no lineal; no imprescindible de entrada
+obs-studio        # +213 aislado: grabación/transmisión en directo (arrastra Qt6 y multimedia completo)
+obs-v4l2sink-git  # Depende de obs-studio: expone su salida como cámara virtual v4l2 (AUR)
+spek              # +212 aislado: analizador de espectro GUI; cava ya cubre la visualización
+shellcheck        # +55 aislado: analizador estático de shell; arrastra ghc-libs y todo Haskell
+pandoc-cli        # +243 aislado: conversor de documentos; arrastra GHC/Haskell (antes pandoc-bin, AUR)

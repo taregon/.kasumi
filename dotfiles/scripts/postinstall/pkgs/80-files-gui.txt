@@ -1,0 +1,10 @@
+# ─[ GESTIÓN DE ARCHIVOS (GUI) ]───────────────────────────────
+# Thunar + GVFS: montajes MTP/cámaras y miniaturas.
+
+thunar        # Explorador de archivos GTK
+thunar-volman # Gestión volúmenes en Thunar
+tumbler       # Generador de miniaturas
+gvfs          # Sistema virtual de archivos (GVFS)
+gvfs-mtp      # Soporte MTP (Android, etc.)
+gvfs-gphoto2  # Soporte cámaras PTP
+engrampa      # GUI MATE para archivos comprimidos
