@@ -305,7 +305,15 @@ install_group() {
     fi
 
     if [[ ${#aur_pkgs[@]} -gt 0 ]]; then
-        # paru bloquea AUR como root: se ejecuta como el usuario real
+        # paru bloquea AUR como root: se ejecuta como el usuario real.
+        # Si el script ya corría como root (login root, contenedor,
+        # tty de rescate), no hay usuario real al que bajar y paru
+        # fallaría sin explicar el motivo.
+        if [[ $real_user == root ]]; then
+            err "hay paquetes AUR en '$name' y paru no puede usarlos como root."
+            err "Ejecuta el script con sudo desde tu usuario habitual."
+            return 1
+        fi
         sudo -u "$real_user" paru -S --needed --noconfirm "${aur_pkgs[@]}" \
             || {
                 err "paru falló en $name"; return 1
