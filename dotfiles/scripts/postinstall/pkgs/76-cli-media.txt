@@ -3,6 +3,7 @@
 # Conversión, optimización y lectura de metadatos desde CLI.
 
   imagemagick         # Conversión y procesamiento de imágenes
+  ffmpeg              # Codificación/decodificación A/V (kzaudio-cut, kzvid-sprite)
   chafa               # Dibuja imágenes en la terminal, vista previa de lf
   mediainfo           # Muestra metadatos de audio y video
   perl-image-exiftool # Lectura y extracción de metadatos (EXIF/IPTC/XMP)

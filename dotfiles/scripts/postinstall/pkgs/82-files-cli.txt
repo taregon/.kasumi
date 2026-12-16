@@ -2,5 +2,6 @@
 # ─[ GESTIÓN DE ARCHIVOS (CLI) ]───────────────────────────────
   lf        # Gestor de archivos en terminal (estilo VI)
   binutils  # `strings` para la vista previa de binarios en lf
+  xxhash  # xxhsum: hashes rápidos (kzfile-xxhash-rename y -undo)
   trash-cli # Envía archivos a la papelera desde CLI
   ripdrag   # [AUR] drag & drop desde terminal
