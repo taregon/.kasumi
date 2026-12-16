@@ -40,10 +40,6 @@ dotfiles:
     src: config/git
     dst: ~/.config/git
     link: absolute
-  d_gotop:
-    src: config/gotop
-    dst: ~/.config/gotop
-    link: absolute
   d_kitty:
     src: config/kitty
     dst: ~/.config/kitty
@@ -189,7 +185,6 @@ profiles:
     dotfiles:
       - d_gammastep
       - d_git
-      - d_gotop
       - d_kitty
       - d_lf
       - d_mako
