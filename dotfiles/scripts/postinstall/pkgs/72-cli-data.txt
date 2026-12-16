@@ -8,7 +8,6 @@
   miller  # Procesador de datos estilo awk (Miller; el nombre del paquete es "miller")
   xan     # Utilidad para procesamiento de tablas CSV
   htmlq   # Similar a jq, pero para HTML
-  pup-bin # [AUR] Parseador de HTML desde la línea de comandos
   ugrep   # grep avanzado con búsqueda difusa y soporte de archivos comprimidos
   bc      # Calculadora CLI con soporte para decimales de alta precisión
   pastel  # Generación, análisis, conversión y manipulación de colores
