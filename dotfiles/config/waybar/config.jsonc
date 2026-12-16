@@ -439,7 +439,8 @@
     "tooltip": true,
     "tooltip-format-wifi": "{essid} ({signalStrength}%)\n{ipaddr}/{cidr}",
     "tooltip-format-ethernet": "{ipaddr}/{cidr}",
-    "on-click": "iwgtk"
+    // impala es TUI; alternativa GUI: "on-click": "iwgtk"
+    "on-click": "kitty -e impala"
   },
 
   // ── Batería ────────────────────────────────────────────────

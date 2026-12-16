@@ -6,7 +6,8 @@
   iputils     # Herramientas de red (ping, traceroute, etc.)
   iw          # Configuración avanzada de Wi-Fi
   iwd         # Demonio de Wi-Fi para Linux (reemplaza wpa_supplicant)
-  iwgtk       # [AUR] Interfaz GTK para redes inalámbricas con iwd
+  impala      # Interfaz TUI para iwd desde el repo (waybar la abre con kitty -e impala)
+  # iwgtk     # [AUR] Alternativa GUI para iwd; descomenta y quita impala si prefieres ratón
   openssh     # Cliente y servidor SSH
   sshfs       # Montaje de sistemas remotos vía SSH
   wget        # Descargas HTTP/FTP (kzdl-wget)
