@@ -2,7 +2,8 @@
 # ─[ TEMAS ]──────────────────────────────────────────────────
 # Motor GTK, temas instalados y el selector gráfico (nwg-look).
 
-  arc-gtk-theme        # Tema GTK plano con transparencias (Arc)
+# arc-gtk-theme se movió a _pending-review.txt: el AUR no compila
+# (upstream arc-theme-20221218 con el meson roto).
   gnome-themes-extra   # Temas adicionales de GNOME (Adwaita, etc.)
   gtk-engine-murrine   # Motor de temas GTK2 clásico (Murrine)
   gtk-engines          # Colección de motores de temas GTK
