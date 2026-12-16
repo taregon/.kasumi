@@ -9,4 +9,4 @@
   audacity          # Editor de audio multipista (repo; sólo +14 reales sobre el resto del grupo)
   swayimg           # Visor de imágenes Wayland (configurable en Lua)
   upscayl-bin       # [AUR] Mejora y reescalado de imágenes con IA
-  localsend-bin     # [AUR] Compartir archivos en red local sin configuración compleja
+  localsend-bin     # [AUR] Sin equivalente en repos; se conserva por uso puntual
