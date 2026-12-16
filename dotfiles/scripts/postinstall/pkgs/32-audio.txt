@@ -7,6 +7,10 @@
   wireplumber    # Session manager moderno para PipeWire (reemplaza pipewire-media-session)
   wiremix        # Mezclador de audio TUI nativo PipeWire
   playerctl      # Control de reproductores multimedia desde CLI
-  mpdris2-rs     # [AUR] Puente MPRIS2 para MPD (control multimedia desde el escritorio)
+# MPD no habla MPRIS y waybar/playerctl sólo ven reproductores MPRIS:
+# sin este puente, la música de rmpc no aparece en la barra ni responde a
+# las teclas multimedia (media-control usa playerctl). Alternativa de
+# repos con la misma función: mpd-mpris.
+  mpdris2-rs     # [AUR] Puente MPD→MPRIS (waybar mpris/playerctld + teclas multimedia)
   rmpc           # Cliente MPD en terminal (lo abre $music = kitty -e rmpc)
   cava           # Visualizador de espectro de audio en terminal
