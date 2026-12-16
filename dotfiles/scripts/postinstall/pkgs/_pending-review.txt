@@ -47,3 +47,9 @@
   wluma               # [DESCARTADO] [AUR] sin ~/.config/wluma: sin config no ajusta nada
   neovim-symlinks     # [DESCARTADO] [AUR] 0 referencias; vim/vi se resuelven con symlinks
   transmission-cli    # [DESCARTADO] sólo aparecía en .zcompdump
+
+# OCR sin consumidor: nadie en config/ ni scripts/ invoca tesseract (las dos
+# coincidencias del grep eran una URL de Yandex y "monocromáticas").
+  tesseract           # [DESCARTADO] motor OCR base
+  tesseract-data-eng  # [DESCARTADO] datos OCR en inglés
+  tesseract-data-spa  # [DESCARTADO] datos OCR en español
