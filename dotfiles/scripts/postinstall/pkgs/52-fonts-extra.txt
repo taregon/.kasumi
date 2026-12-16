@@ -13,9 +13,8 @@
   ttf-sofia-sans              # Fuente Sofia Sans
 
 # Fuentes de Windows
-# Este entra en conflicto con ttf-ms-fonts,
-# que a su vez es más básico (menos fuentes).
-  ttf-ms-win10-auto           # Fuentes de Windows 10
+# ttf-ms-win10-auto se movió a _pending-review.txt: sin FUSE (o sin
+# paciencia) descarga la ISO completa de Windows 10 (~5.2 GB).
 
 # Herramientas de fuentes
   fontforge                   # Editor de fuentes abierto

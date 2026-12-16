@@ -8,3 +8,4 @@
   brightnessctl # Control de brillo de pantalla desde terminal
   ncdu          # Analizador interactivo de uso de disco (repo; cdu sólo existe en AUR)
   lnav          # Visor avanzado de logs (TUI)
+  gammastep     # Temperatura de color según horario (night light; lo arranca sway)

@@ -8,4 +8,5 @@
   wiremix        # Mezclador de audio TUI nativo PipeWire
   playerctl      # Control de reproductores multimedia desde CLI
   mpdris2-rs     # Puente MPRIS2 para MPD (control multimedia desde el escritorio)
+  rmpc           # Cliente MPD en terminal (lo abre $music = kitty -e rmpc)
   cava           # Visualizador de espectro de audio en terminal

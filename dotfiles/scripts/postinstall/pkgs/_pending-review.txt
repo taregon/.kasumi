@@ -15,6 +15,9 @@
 gst-plugins-bad   # +217 aislado: códecs raros/experimentales; good+libav+ugly cubren lo común
 shotcut           # +228 aislado: editor de vídeo no lineal; no imprescindible de entrada
 pandoc-cli        # +243 aislado: conversor de documentos; arrastra GHC/Haskell (antes pandoc-bin, AUR)
+ttf-ms-win10-auto # +fuera de escala: AUR; sin /dev/fuse descarga la ISO completa de Windows 10
+                  # (~5.2 GB) para extraer las fuentes. Con FUSE funciona, pero el coste no
+                  # compensa en una instalación desde cero (antes en 52-fonts-extra).
 
 # Descartado por incompatibilidad, no por tamaño:
 obs-v4l2sink-git  # Rechazado: plugin AUR congelado en la API de OBS 25 (v0.1.0.r12+obs25.0.8,
