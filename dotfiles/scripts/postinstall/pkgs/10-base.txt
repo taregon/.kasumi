@@ -16,6 +16,8 @@
   xdg-utils                 # Utilidades CLI de integración con el escritorio (xdg-open, xdg-mime, etc.)
   gsettings-desktop-schemas # Esquemas GSettings para configuración de escritorio
 
-# Soporte de sistemas de archivos en discos externos (venían de 12-filesystems)
-  exfatprogs                # Herramientas para exFAT (moderno)
-  ntfs-3g                   # Soporte lectura/escritura NTFS
+# Discos extraíbles: USB en NTFS/FAT32 y tarjetas de cámara en exFAT.
+# FAT32 lo cubre el kernel (vfat); exFAT y NTFS necesitan estos paquetes.
+# (venían de 12-filesystems)
+  exfatprogs                # exFAT: tarjetas SD de cámara
+  ntfs-3g                   # NTFS: pendrives y discos USB

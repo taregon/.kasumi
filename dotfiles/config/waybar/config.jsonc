@@ -104,12 +104,12 @@
   "cpu": {
     "states": { "warning": 70, "critical": 85 },
     "format": " {usage}%",
-    "on-click": "kitty -e gotop"
+    "on-click": "kitty -e btop"
   },
   "memory": {
     "states": { "warning": 80, "critical": 90 },
     "format": " {}%",
-    "on-click": "kitty -e gotop"
+    "on-click": "kitty -e btop"
   },
   "disk": {
     "path": "/",
