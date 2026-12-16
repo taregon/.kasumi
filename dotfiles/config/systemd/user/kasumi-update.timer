@@ -1,0 +1,12 @@
+[Unit]
+Description=Ejecutar kasumi-update al iniciar sesión y semanalmente
+
+[Timer]
+OnBootSec=2min
+OnCalendar=weekly
+Persistent=true
+RandomizedDelaySec=1h
+Unit=kasumi-update.service
+
+[Install]
+WantedBy=timers.target

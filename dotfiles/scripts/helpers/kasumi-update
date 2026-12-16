@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Actualización periódica: zinit y pin del submódulo dotdrop.
+# Ruta: ~/.local/bin/kasumi/helpers/kasumi-update
+# Invocado por kasumi-update.{service,timer} (systemd --user); también manual.
+
+set -uo pipefail
+
+readonly REPO="${HOME}/.kasumi"
+readonly LOCK="/tmp/kasumi-update.lock"
+
+exec 9> "${LOCK}"
+if ! flock -n 9; then
+    echo ">>SKIP kasumi-update ya se está ejecutando"
+    exit 0
+fi
+
+status=0
+
+echo ">>INFO kasumi-update: iniciando ($(date '+%F %T'))"
+
+# --- zinit ---
+echo ">>INFO actualizando zinit"
+if ! "${HOME}/.local/bin/kasumi/helpers/update-zinit"; then
+    echo ">>WARN update-zinit terminó con error"
+    status=1
+fi
+
+# --- dotdrop: bumpear pin y commitear solo el submódulo ---
+echo ">>INFO verificando submódulo dotdrop"
+cd "${REPO}" || {
+    echo ">>FAIL no existe ${REPO}"; exit 1
+}
+
+if [[ -n "$(git -C dotdrop status --porcelain)" ]]; then
+    echo ">>WARN submódulo dotdrop con cambios sin commitear; se omite el bump"
+    exit 1
+fi
+
+current="$(git -C dotdrop rev-parse HEAD)"
+if ! git -C dotdrop fetch --quiet origin master; then
+    echo ">>FAIL fetch de dotdrop falló; pin intacto en ${current:0:7}"
+    exit 1
+fi
+target="$(git -C dotdrop rev-parse origin/master)"
+
+if [[ "${current}" == "${target}" ]]; then
+    echo ">>PASS dotdrop ya está en ${current:0:7}; sin cambios"
+    exit "${status}"
+fi
+
+behind="$(git -C dotdrop rev-list --count "${current}..${target}")"
+echo ">>INFO dotdrop ${current:0:7} -> ${target:0:7} (${behind} commits)"
+
+git -C dotdrop checkout --quiet "${target}" || {
+    echo ">>FAIL checkout de ${target:0:7} falló"; exit 1
+}
+git add dotdrop
+if ! git commit -m "chore(dotdrop): actualizar submódulo a ${target:0:7}" -- dotdrop; then
+    echo ">>FAIL commit del bump de dotdrop falló"
+    exit 1
+fi
+echo ">>PASS bump de dotdrop commiteado: ${target:0:7}"
+
+exit "${status}"
