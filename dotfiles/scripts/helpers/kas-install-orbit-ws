@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Compila orbit-ws desde el espejo desplegado e instala el binario.
-# Ruta: ~/.local/bin/kasumi/helpers/orbit-ws-install
+# Ruta: ~/.local/bin/kasumi/helpers/kas-install-orbit-ws
 # Idempotente: recompila e instala en cada ejecución.
 
 set -euo pipefail
@@ -11,7 +11,7 @@ readonly DEST="$HOME/.local/bin/kasumi/orbit-ws"
 
 # ── Helpers de bajo nivel ─────────────────────────────────────────────
 orbit_die() {
-    printf 'orbit-ws-install: %s\n' "$1" >&2
+    printf 'kas-install-orbit-ws: %s\n' "$1" >&2
     exit 1
 }
 
@@ -35,4 +35,4 @@ orbit_build_install() {
 # ── Punto de entrada ──────────────────────────────────────────────────
 orbit_check_prereqs
 orbit_build_install
-printf 'orbit-ws-install: instalado en %s\n' "$DEST"
+printf 'kas-install-orbit-ws: instalado en %s\n' "$DEST"

@@ -559,7 +559,7 @@ cronie.service"
     done <<< "ssh-agent.service
 syncthing.service"
 
-    # kasumi-update (zinit + pin de dotdrop): unidades propias, no de paquete
+    # kas-update-all (zinit + pin de dotdrop): unidades propias, no de paquete
     # ni de dotdrop; sin este enlace el primer arranque en un sistema nuevo
     # nunca dispara el timer y el olvido es silencioso. Se enlazan desde el
     # repo (ya clonado en el home del usuario) a ~/.config/systemd/user/ y
@@ -568,7 +568,7 @@ syncthing.service"
     # primera ejecución ocurre al habilitarlo, igual que en una sesión viva.
     local kasumi_home unit_file
     kasumi_home="$(getent passwd "$real_user" | cut -d: -f6)"
-    for unit_file in kasumi-update.service kasumi-update.timer; do
+    for unit_file in kas-update-all.service kas-update-all.timer; do
         if ((DRY_RUN)); then
             warn "simulación: ln -sf ${kasumi_home}/.kasumi/dotfiles/config/systemd/user/${unit_file} ${kasumi_home}/.config/systemd/user/${unit_file}"
             continue
@@ -577,13 +577,13 @@ syncthing.service"
         sudo -u "$real_user" ln -sf "${kasumi_home}/.kasumi/dotfiles/config/systemd/user/${unit_file}" "${kasumi_home}/.config/systemd/user/${unit_file}"
     done
     if ((DRY_RUN)); then
-        warn "simulación: systemctl --user daemon-reload && loginctl enable-linger ${real_user} && systemctl --user enable --now kasumi-update.timer"
+        warn "simulación: systemctl --user daemon-reload && loginctl enable-linger ${real_user} && systemctl --user enable --now kas-update-all.timer"
         return 0
     fi
-    if run_as_user daemon-reload && loginctl enable-linger "$real_user" && enable_now_user kasumi-update.timer; then
-        ok "kasumi-update.timer (usuario) habilitado"
+    if run_as_user daemon-reload && loginctl enable-linger "$real_user" && enable_now_user kas-update-all.timer; then
+        ok "kas-update-all.timer (usuario) habilitado"
     else
-        warn "kasumi-update.timer: no se pudo habilitar"
+        warn "kas-update-all.timer: no se pudo habilitar"
     fi
 }
 

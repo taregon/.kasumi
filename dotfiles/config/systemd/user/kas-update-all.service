@@ -6,4 +6,4 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 WorkingDirectory=/home/ixos/.kasumi
-ExecStart=/home/ixos/.local/bin/kasumi/helpers/kasumi-update
+ExecStart=/home/ixos/.local/bin/kasumi/helpers/kas-update-all

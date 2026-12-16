@@ -19,7 +19,7 @@ módulos ni assets) y configuración.
 Requiere toolchain Rust (`rustup` con canal estable).
 
 ```bash
-orbit-ws-install
+kas-install-orbit-ws
 ```
 
 El helper compila este espejo e instala en `~/.local/bin/kasumi/orbit-ws`,

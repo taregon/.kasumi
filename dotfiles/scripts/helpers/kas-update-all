@@ -1,27 +1,27 @@
 #!/usr/bin/env bash
 # Actualización periódica: zinit y pin del submódulo dotdrop.
-# Ruta: ~/.local/bin/kasumi/helpers/kasumi-update
-# Invocado por kasumi-update.{service,timer} (systemd --user); también manual.
+# Ruta: ~/.local/bin/kasumi/helpers/kas-update-all
+# Invocado por kas-update-all.{service,timer} (systemd --user); también manual.
 
 set -uo pipefail
 
 readonly REPO="${HOME}/.kasumi"
-readonly LOCK="/tmp/kasumi-update.lock"
+readonly LOCK="/tmp/kas-update-all.lock"
 
 exec 9> "${LOCK}"
 if ! flock -n 9; then
-    echo ">>SKIP kasumi-update ya se está ejecutando"
+    echo ">>SKIP kas-update-all ya se está ejecutando"
     exit 0
 fi
 
 status=0
 
-echo ">>INFO kasumi-update: iniciando ($(date '+%F %T'))"
+echo ">>INFO kas-update-all: iniciando ($(date '+%F %T'))"
 
 # --- zinit ---
 echo ">>INFO actualizando zinit"
-if ! "${HOME}/.local/bin/kasumi/helpers/update-zinit"; then
-    echo ">>WARN update-zinit terminó con error"
+if ! "${HOME}/.local/bin/kasumi/helpers/kas-update-zinit"; then
+    echo ">>WARN kas-update-zinit terminó con error"
     status=1
 fi
 
