@@ -21,6 +21,26 @@ paquete # comentario para quien audita
   vim resalte los comentarios; es un comentario más y el parser la
   ignora. Al crear un grupo nuevo, cópiala para mantener el estilo.
 
+## Tag `[AUR]`
+
+Los paquetes que **sólo** existen en AUR llevan `# [AUR]` al inicio
+del comentario (24 de 183 al día de hoy):
+
+```
+  swayfx    # [AUR] Gestor de ventanas Wayland con efectos y animaciones
+```
+
+Es parte del comentario, así que el parser no lo ve; sirve para auditar
+sin consultar repos, y para saber qué grupos necesitan `paru`:
+
+```
+grep -n '\[AUR\]' pkgs/*.txt          # todos los AUR
+./03-system.sh --check                # valida que sigan existiendo
+```
+
+Al añadir un paquete: si `pacman -Si <paquete>` falla y `paru -Si`
+funciona, es AUR → pon el tag. Si un día migra a los repos, quítalo.
+
 ## Archivos con `_`
 
 Los que empiezan con `_` **no se instalan**. Hoy sólo existe

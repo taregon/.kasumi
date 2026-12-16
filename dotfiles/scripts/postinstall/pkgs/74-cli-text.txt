@@ -2,7 +2,7 @@
 # ─[ TEXTO Y TIPOGRAFÍA ASCII ]────────────────────────────────
   source-highlight # Resaltado de sintaxis para less y otros
   figlet           # Generador de texto en ASCII art
-  figlet-fonts-extra # Fuentes adicionales para figlet
+  figlet-fonts-extra # [AUR] Fuentes adicionales para figlet
   toilet           # Generador de texto ASCII estilizado
 
 # MIGRADO a _pending-review.txt: pandoc-cli (+243 paquetes aislados,

@@ -3,4 +3,4 @@
   lf        # Gestor de archivos en terminal (estilo VI)
   binutils  # `strings` para la vista previa de binarios en lf
   trash-cli # Envía archivos a la papelera desde CLI
-  ripdrag   # drag & drop desde terminal
+  ripdrag   # [AUR] drag & drop desde terminal

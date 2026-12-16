@@ -3,7 +3,7 @@
 # Toolchain de Neovim, editores gráficos, notas y dotfiles.
 
 neovim          # Editor de texto/IDE ligero
-neovim-symlinks # vim y vi se redirigen a Neovim
+neovim-symlinks # [AUR] vim y vi se redirigen a Neovim
 luarocks        # Gestor de paquetes para Lua (plugins de nvim)
 nodejs          # Requerido por plugins de nvim y por herramientas JS/Python
 npm             # Gestor de paquetes para Node.js
@@ -18,5 +18,5 @@ xed      # Editor de texto simple y ligero (MATE)
 obsidian # Editor de notas en Markdown enfocado en conocimiento
 
 # Dotfiles
-dotdrop # Gestor de dotfiles con perfiles y plantillas
+dotdrop # [AUR] Gestor de dotfiles con perfiles y plantillas
 stow    # Gestor minimalista de dotfiles basado en symlinks modulares y reversibles

@@ -3,14 +3,14 @@
 # Variedad tipográfica y herramientas de fuentes. Nada de aquí
 # es imprescindible para el escritorio.
 
-  ttf-juliamono               # Fuente JuliaMono
+  ttf-juliamono               # [AUR] Fuente JuliaMono
   ttf-recursive-nerd          # Fuente Recursive (variable)
-  ttf-ubuntusans-nerd         # Fuente Ubuntu Sans
-  otf-departure-mono-nerd     # Fuente Departure Mono con parches Nerd Fonts
-  ttf-pragmasevka-nerd-font   # Fuente Pragmasevka
-  ttf-alegreya-sans           # Fuente Alegreya Sans
-  ttf-signika                 # Fuente Signika
-  ttf-sofia-sans              # Fuente Sofia Sans
+  ttf-ubuntusans-nerd         # [AUR] Fuente Ubuntu Sans
+  otf-departure-mono-nerd     # [AUR] Fuente Departure Mono con parches Nerd Fonts
+  ttf-pragmasevka-nerd-font   # [AUR] Fuente Pragmasevka
+  ttf-alegreya-sans           # [AUR] Fuente Alegreya Sans
+  ttf-signika                 # [AUR] Fuente Signika
+  ttf-sofia-sans              # [AUR] Fuente Sofia Sans
 
 # Fuentes de Windows
 # ttf-ms-win10-auto se movió a _pending-review.txt: sin FUSE (o sin
@@ -18,4 +18,4 @@
 
 # Herramientas de fuentes
   fontforge                   # Editor de fuentes abierto
-  fontpreview                 # Previsualizador de fuentes desde terminal
+  fontpreview                 # [AUR] Previsualizador de fuentes desde terminal

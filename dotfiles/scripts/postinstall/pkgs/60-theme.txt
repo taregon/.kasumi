@@ -5,8 +5,8 @@
 # arc-gtk-theme se movió a _pending-review.txt: el AUR no compila
 # (upstream arc-theme-20221218 con el meson roto).
   gnome-themes-extra   # Temas adicionales de GNOME (Adwaita, etc.)
-  gtk-engine-murrine   # Motor de temas GTK2 clásico (Murrine)
-  gtk-engines          # Colección de motores de temas GTK
+  gtk-engine-murrine   # [AUR] Motor de temas GTK2 clásico (Murrine)
+  gtk-engines          # [AUR] Colección de motores de temas GTK
   nwg-look             # Gestor gráfico de temas GTK/Qt desde CLI
   sassc                # Compilador de Sass a CSS (CLI)
-  zukitwo-themes-git   # Temas GTK Zukitwo (AUR)
+  zukitwo-themes-git   # [AUR] Temas GTK Zukitwo (AUR)
