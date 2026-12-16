@@ -1,53 +1,42 @@
 # vim: filetype=conf
-# ╔══════════════════════════════════════════════════════════╗
-# ║  CUARENTENA                                              ║
-# ║  Paquetes fuera del flujo de instalación.                ║
-# ╚══════════════════════════════════════════════════════════╝
+# CUARENTENA: paquetes fuera del flujo de instalación (el prefijo `_` impide
+# que el script lo trate como grupo instalable), en orden alfabético.
 #
-# El prefijo `_` hace que el script NO lo trate como grupo instalable.
-#
-# Tags abreviados (al inicio del comentario, para filtrar con grep):
-#   [REV]   revisar: coste de dependencias alto, o no compila hoy.
-#   [DESC]  descartado: sin consumidor real o redundante con otro paquete.
-#
-# Criterios de la última revisión (2026-12-16):
-#   · Coste: `pactree -s -u <paquete>` como marginal aislado sobre la base
-#     de Arch (136 paquetes). Umbral de referencia: 40 (`--deps`).
-#   · Uso: `grep` del comando o paquete en config/ y scripts/,
-#     excluyendo scripts/postinstall. `0 ref` = ni una coincidencia.
-#
-# Formato de cada línea:  paquete · tag · motivo · evidencia · antes en <grupo>
+# Formato por línea: paquete  # [tag] motivo · evidencia · antes en <grupo>
+#   [REV]   revisar: coste de dependencias alto o no compila hoy
+#   [DESC]  descartado: sin consumidor real o redundante
 # El grupo de origen permite devolverlo a su sitio sin investigar.
 #
-# Para reactivar: mover al grupo indicado, luego
-#   ./03-system.sh --check   y   ./03-system.sh --deps <grupo>
+# Criterios de la última revisión (2026-12-16):
+#   Coste: `pactree -s -u <paquete>` como marginal aislado sobre la base de
+#   Arch (136 paquetes); umbral de referencia: 40 (`--deps`)
+#   Uso: `grep` del comando o paquete en config/ y scripts/, excluyendo
+#   scripts/postinstall; `0 ref` = ni una coincidencia
 #
-# Consultas:
-#   grep -n '\[REV\]'  pkgs/_cuarentena.txt
-#   grep -n '\[DESC\]' pkgs/_cuarentena.txt
+# Para reactivar: mover al grupo indicado, luego
+#   ./03-system.sh --check  y  ./03-system.sh --deps <grupo>
+# Consultas: rg -Fn '[REV]' pkgs/_cuarentena.txt
+#            rg -Fn '[DESC]' pkgs/_cuarentena.txt
 
-# ── [REV] revisar ─────────────────────────────────────────────
-  arc-gtk-theme        # [REV] no compila: meson de arc-theme-20221218 roto · usar adw-gtk-theme · antes en 42-shell-desktop
-  gst-plugins-bad      # [REV] códecs raros/experimentales · +217 aislado · antes en 98-browser
-  obs-v4l2sink-git     # [REV] plugin congelado en la API de OBS 25 · sin alternativa viva · antes en 88-media
-  pandoc-cli           # [REV] conversor de documentos · +243 aislado (arrastra GHC) · antes en 74-cli-text
-  shotcut              # [REV] editor de vídeo no lineal · +228 aislado · antes en 88-media
-  ttf-ms-win10-auto    # [REV] fuentes de Windows · ISO 5.2 GB sin /dev/fuse · antes en 50-fonts-base
-
-# ── [DESC] descartado ────────────────────────────────────────
-  fontpreview          # [DESC] previsualizador de fuentes · 0 ref · antes en 50-fonts-base
-  gtk-engine-murrine   # [DESC] motor GTK2 · sin gtkrc ni gtk-2.0/ en el repo · antes en 42-shell-desktop
-  gtk-engines          # [DESC] motores GTK2 · sin gtkrc ni gtk-2.0/ en el repo · antes en 42-shell-desktop
-  neovim-symlinks      # [DESC] vim/vi se resuelven con symlink · 0 ref · antes en 86-dev
+  arc-gtk-theme              # [REV]  no compila: meson de arc-theme-20221218 roto · usar adw-gtk-theme · antes en 42-shell-desktop
+  fontpreview                # [DESC] previsualizador de fuentes · 0 ref · antes en 50-fonts-base
+  gst-plugins-bad            # [REV]  códecs raros/experimentales · +217 aislado · antes en 98-browser
+  gtk-engine-murrine         # [DESC] motor GTK2 · sin gtkrc ni gtk-2.0/ en el repo · antes en 42-shell-desktop
+  gtk-engines                # [DESC] motores GTK2 · sin gtkrc ni gtk-2.0/ en el repo · antes en 42-shell-desktop
+  neovim-symlinks            # [DESC] vim/vi se resuelven con symlink · 0 ref · antes en 86-dev
+  obs-v4l2sink-git           # [REV]  plugin congelado en la API de OBS 25 · sin alternativa viva · antes en 88-media
   otf-departure-mono-nerd    # [DESC] fuente sin uso · 0 ref · antes en 50-fonts-base
-  sassc                # [DESC] compilador Sass · ya no quedan temas que compilar · antes en 42-shell-desktop
-  tesseract            # [DESC] OCR sin consumidor · 0 ref reales · antes en 90-docs
-  tesseract-data-eng   # [DESC] datos OCR en inglés · sin consumidor · antes en 90-docs
-  tesseract-data-spa   # [DESC] datos OCR en español · sin consumidor · antes en 90-docs
-  transmission-cli     # [DESC] cliente BitTorrent CLI · sólo salía en .zcompdump · antes en 88-media
-  ttf-alegreya-sans    # [DESC] fuente sin uso · 0 ref · antes en 50-fonts-base
-  ttf-juliamono        # [DESC] fuente sin uso · 0 ref · antes en 50-fonts-base
+  pandoc-cli                 # [REV]  conversor de documentos · +243 aislado (arrastra GHC) · antes en 74-cli-text
+  sassc                      # [DESC] compilador Sass · ya no quedan temas que compilar · antes en 42-shell-desktop
+  shotcut                    # [REV]  editor de vídeo no lineal · +228 aislado · antes en 88-media
+  tesseract                  # [DESC] OCR sin consumidor · 0 ref reales · antes en 90-docs
+  tesseract-data-eng         # [DESC] datos OCR en inglés · sin consumidor · antes en 90-docs
+  tesseract-data-spa         # [DESC] datos OCR en español · sin consumidor · antes en 90-docs
+  transmission-cli           # [DESC] cliente BitTorrent CLI · sólo salía en .zcompdump · antes en 88-media
+  ttf-alegreya-sans          # [DESC] fuente sin uso · 0 ref · antes en 50-fonts-base
+  ttf-juliamono              # [DESC] fuente sin uso · 0 ref · antes en 50-fonts-base
+  ttf-ms-win10-auto          # [REV]  fuentes de Windows · ISO 5.2 GB sin /dev/fuse · antes en 50-fonts-base
   ttf-pragmasevka-nerd-font  # [DESC] fuente sin uso · 0 ref · antes en 50-fonts-base
-  ttf-signika          # [DESC] fuente sin uso · 0 ref · antes en 50-fonts-base
-  ttf-sofia-sans       # [DESC] fuente sin uso · 0 ref · antes en 50-fonts-base
-  wluma                # [DESC] brillo por luz ambiental · sin ~/.config/wluma · antes en 84-monitor
+  ttf-signika                # [DESC] fuente sin uso · 0 ref · antes en 50-fonts-base
+  ttf-sofia-sans             # [DESC] fuente sin uso · 0 ref · antes en 50-fonts-base
+  wluma                      # [DESC] brillo por luz ambiental · sin ~/.config/wluma · antes en 84-monitor
