@@ -18,25 +18,33 @@
 # Consultas: rg -Fn '[REV]' pkgs/_cuarentena.txt
 #            rg -Fn '[DESC]' pkgs/_cuarentena.txt
 
-  arc-gtk-theme              # [REV]  no compila: meson de arc-theme-20221218 roto · usar adw-gtk-theme · antes en 42-shell-desktop
-  fontpreview                # [DESC] previsualizador de fuentes · 0 ref · antes en 50-fonts-base
-  gst-plugins-bad            # [REV]  códecs raros/experimentales · +217 aislado · antes en 98-browser
-  gtk-engine-murrine         # [DESC] motor GTK2 · sin gtkrc ni gtk-2.0/ en el repo · antes en 42-shell-desktop
-  gtk-engines                # [DESC] motores GTK2 · sin gtkrc ni gtk-2.0/ en el repo · antes en 42-shell-desktop
-  neovim-symlinks            # [DESC] vim/vi se resuelven con symlink · 0 ref · antes en 86-dev
-  obs-v4l2sink-git           # [REV]  plugin congelado en la API de OBS 25 · sin alternativa viva · antes en 88-media
-  otf-departure-mono-nerd    # [DESC] fuente sin uso · 0 ref · antes en 50-fonts-base
-  pandoc-cli                 # [REV]  conversor de documentos · +243 aislado (arrastra GHC) · antes en 74-cli-text
-  sassc                      # [DESC] compilador Sass · ya no quedan temas que compilar · antes en 42-shell-desktop
-  shotcut                    # [REV]  editor de vídeo no lineal · +228 aislado · antes en 88-media
-  tesseract                  # [DESC] OCR sin consumidor · 0 ref reales · antes en 90-docs
-  tesseract-data-eng         # [DESC] datos OCR en inglés · sin consumidor · antes en 90-docs
-  tesseract-data-spa         # [DESC] datos OCR en español · sin consumidor · antes en 90-docs
-  transmission-cli           # [DESC] cliente BitTorrent CLI · sólo salía en .zcompdump · antes en 88-media
-  ttf-alegreya-sans          # [DESC] fuente sin uso · 0 ref · antes en 50-fonts-base
-  ttf-juliamono              # [DESC] fuente sin uso · 0 ref · antes en 50-fonts-base
-  ttf-ms-win10-auto          # [REV]  fuentes de Windows · ISO 5.2 GB sin /dev/fuse · antes en 50-fonts-base
-  ttf-pragmasevka-nerd-font  # [DESC] fuente sin uso · 0 ref · antes en 50-fonts-base
-  ttf-signika                # [DESC] fuente sin uso · 0 ref · antes en 50-fonts-base
-  ttf-sofia-sans             # [DESC] fuente sin uso · 0 ref · antes en 50-fonts-base
-  wluma                      # [DESC] brillo por luz ambiental · sin ~/.config/wluma · antes en 84-monitor
+  arc-gtk-theme               # [REV]  no compila: meson de arc-theme-20221218 roto · usar adw-gtk-theme · antes en 42-shell-desktop
+  f2fs-tools                  # [DESC] FS F2FS sin uso · 0 ref · antes en 12-filesystems
+  fontpreview                 # [DESC] previsualizador de fuentes · 0 ref · antes en 50-fonts-base
+  go-yq                       # [DESC] yq sin uso (jq/jaq/xan cubren) · sólo en .zcompdump · antes en 72-cli-data
+  gst-plugins-bad             # [REV]  códecs raros/experimentales · +217 aislado · antes en 98-browser
+  gtk-engine-murrine          # [DESC] motor GTK2 · sin gtkrc ni gtk-2.0/ en el repo · antes en 42-shell-desktop
+  gtk-engines                 # [DESC] motores GTK2 · sin gtkrc ni gtk-2.0/ en el repo · antes en 42-shell-desktop
+  miller                      # [DESC] mlr sin uso · sólo en .zcompdump · antes en 72-cli-data
+  neovim-symlinks             # [DESC] vim/vi se resuelven con symlink · 0 ref · antes en 86-dev
+  nilfs-utils                 # [DESC] FS NILFS2 sin uso · 0 ref · antes en 12-filesystems
+  obs-v4l2sink-git            # [REV]  plugin congelado en la API de OBS 25 · sin alternativa viva · antes en 88-media
+  otf-departure-mono-nerd     # [DESC] fuente sin uso · 0 ref · antes en 50-fonts-base
+  pandoc-cli                  # [REV]  conversor de documentos · +243 aislado (arrastra GHC) · antes en 74-cli-text
+  perl-image-exiftool         # [DESC] preview de ranger; lf no lo usa · antes en 76-cli-media
+  python-chardet              # [DESC] preview de ranger; lf no lo usa · +6 · antes en 76-cli-media
+  python-pillow               # [DESC] preview de ranger; lf no lo usa · +32 · antes en 76-cli-media
+  sassc                       # [DESC] compilador Sass · ya no quedan temas que compilar · antes en 42-shell-desktop
+  shotcut                     # [REV]  editor de vídeo no lineal · +228 aislado · antes en 88-media
+  tesseract                   # [DESC] OCR sin consumidor · 0 ref reales · antes en 90-docs
+  tesseract-data-eng          # [DESC] datos OCR en inglés · sin consumidor · antes en 90-docs
+  tesseract-data-spa          # [DESC] datos OCR en español · sin consumidor · antes en 90-docs
+  transmission-cli            # [DESC] cliente BitTorrent CLI · sólo salía en .zcompdump · antes en 88-media
+  ttf-alegreya-sans           # [DESC] fuente sin uso · 0 ref · antes en 50-fonts-base
+  ttf-juliamono               # [DESC] fuente sin uso · 0 ref · antes en 50-fonts-base
+  ttf-ms-win10-auto           # [REV]  fuentes de Windows · ISO 5.2 GB sin /dev/fuse · antes en 50-fonts-base
+  ttf-pragmasevka-nerd-font   # [DESC] fuente sin uso · 0 ref · antes en 50-fonts-base
+  ttf-signika                 # [DESC] fuente sin uso · 0 ref · antes en 50-fonts-base
+  ttf-sofia-sans              # [DESC] fuente sin uso · 0 ref · antes en 50-fonts-base
+  wluma                       # [DESC] brillo por luz ambiental · sin ~/.config/wluma · antes en 84-monitor
+  xorg-xhost                  # [DESC] xhost sin uso en Wayland · +12 · antes en 10-base

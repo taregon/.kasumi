@@ -7,10 +7,7 @@
   ffmpeg              # Codificación/decodificación A/V (kzaudio-cut, kzvid-sprite)
   chafa               # Dibuja imágenes en la terminal, vista previa de lf
   mediainfo           # Muestra metadatos de audio y video
-  perl-image-exiftool # Lectura y extracción de metadatos (EXIF/IPTC/XMP)
   jpegoptim           # Optimiza imágenes JPEG reduciendo peso con mínima pérdida.
   libjpeg-turbo       # cjpeg/djpeg, pérdida controlada de JPEG (kzimg-jpeg-optimize)
   libwebp-utils       # Utilidades CLI de WebP (incluye dwebp, cwebp, gif2webp)
   oxipng              # Optimizador de imágenes PNG sin pérdida (recompresión eficiente)
-  python-pillow       # Procesamiento de imágenes en Python (PIL)
-  python-chardet      # Detección de codificación de texto

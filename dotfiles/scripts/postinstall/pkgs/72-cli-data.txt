@@ -5,8 +5,6 @@
 
   jq      # Procesador de JSON en CLI
   jaq     # Clone de jq en Rust (lo exigen kz-yt-x, kztg-links y los helpers de paleta)
-  go-yq   # Procesador portable de YAML, JSON, XML, CSV, TOML, HCL y properties
-  miller  # Procesador de datos estilo awk (Miller; el nombre del paquete es "miller")
   xan     # Utilidad para procesamiento de tablas CSV
   htmlq   # Similar a jq, pero para HTML
   ugrep   # grep avanzado con búsqueda difusa y soporte de archivos comprimidos
