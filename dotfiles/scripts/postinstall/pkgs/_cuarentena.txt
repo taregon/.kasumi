@@ -3,7 +3,7 @@
 # que el script lo trate como grupo instalable), en orden alfabético.
 #
 # Formato por línea: paquete  # [tag] motivo · evidencia · antes en <grupo>
-#   [REV]   revisar: coste de dependencias alto o no compila hoy
+#   [REV]   revisar: coste alto, no compila hoy, o exige descarga desproporcionada
 #   [DESC]  descartado: sin consumidor real o redundante
 # El grupo de origen permite devolverlo a su sitio sin investigar.
 #
