@@ -5,6 +5,7 @@
 # Formato: paquete [# comentario]. Todo lo que sigue a # es para
 # quien audita; el script sólo lee el primer campo.
 
+  sudo                      # Elevación de privilegios: el script y paru la necesitan (base no lo trae)
   pacman-contrib            # Utilidades adicionales para pacman (paccache, checkupdates)
   cronie                    # daemon cron oficial Arch Linux para tareas programadas
   udisks2                   # Gestión discos y montaje automático
