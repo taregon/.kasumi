@@ -9,5 +9,6 @@
   iwgtk       # [AUR] Interfaz GTK para redes inalámbricas con iwd
   openssh     # Cliente y servidor SSH
   sshfs       # Montaje de sistemas remotos vía SSH
+  wget        # Descargas HTTP/FTP (kzdl-wget)
   syncthing   # Sincronización privada y cifrada entre dispositivos
   blueman     # Gestor gráfico de Bluetooth (repo; blueberry sólo existe en AUR)

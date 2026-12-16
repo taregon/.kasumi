@@ -11,6 +11,8 @@
   man-db                    # Comando man y base de datos
   man-pages-es              # Páginas de manual en español
   file                      # Identifica el tipo real de un archivo
+  curl                      # Descargas HTTP; lo usa el propio script para validar AUR y kz-yt-x/kzurl-tinyurl
+  python                    # Runtime de los helpers Python de zsh (lib/*.py) y de los plugins de nvim
   xdg-utils                 # Utilidades CLI de integración con el escritorio (xdg-open, xdg-mime, etc.)
   gsettings-desktop-schemas # Esquemas GSettings para configuración de escritorio
   xorg-xhost                # Control acceso servidor X (X11)
