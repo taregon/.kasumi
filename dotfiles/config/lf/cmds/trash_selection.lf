@@ -1,0 +1,10 @@
+# vim: filetype=config
+# Envía la selección a la papelera por su nombre base: `trash-put` resuelve
+# la ruta contra el directorio actual de lf; el separador NUL conserva
+# nombres con espacios o saltos de línea.
+
+cmd trash_selection ${{
+  for ruta in "${(@f)fx}"; do
+    printf '%s\0' "${ruta##*/}"
+  done | xargs -0 trash-put
+}}

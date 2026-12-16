@@ -71,7 +71,7 @@
   map rr rename
   map rR rename_bulk
   map rc change_name
-  map X $lf-basenames-null <<< "$fx" | xargs -0 trash-put
+  map X trash_selection
   map aa push :create_folder<space>
   map aA push :create_txt<space>
 
@@ -121,6 +121,7 @@
   source ~/.config/lf/cmds/paste_link.lf
   source ~/.config/lf/cmds/purge_old_trash.lf
   source ~/.config/lf/cmds/restore_trash.lf
+  source ~/.config/lf/cmds/trash_selection.lf
   source ~/.config/lf/cmds/set_wallpaper.lf
   source ~/.config/lf/cmds/open_with.lf
   source ~/.config/lf/cmds/encrypt_age.lf
