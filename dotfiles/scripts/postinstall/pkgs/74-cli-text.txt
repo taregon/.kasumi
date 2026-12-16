@@ -1,9 +1,9 @@
 # vim: filetype=conf
 # ─[ TEXTO Y TIPOGRAFÍA ASCII ]────────────────────────────────
-source-highlight # Resaltado de sintaxis para less y otros
-figlet           # Generador de texto en ASCII art
-figlet-fonts-extra # Fuentes adicionales para figlet
-toilet           # Generador de texto ASCII estilizado
+  source-highlight # Resaltado de sintaxis para less y otros
+  figlet           # Generador de texto en ASCII art
+  figlet-fonts-extra # Fuentes adicionales para figlet
+  toilet           # Generador de texto ASCII estilizado
 
 # MIGRADO a _pending-review.txt: pandoc-cli (+243 paquetes aislados,
 # arrastra GHC/Haskell). Reactivar sólo si se necesita conversión de

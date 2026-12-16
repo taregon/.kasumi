@@ -3,14 +3,14 @@
 # zsh como shell interactiva y los reemplazos modernos de los
 # comandos clásicos.
 
-zsh             # Shell interactivo avanzada
-zsh-completions # Autocompletado adicional para zsh
-bat             # Visor tipo cat con resaltado y soporte Git
-eza             # ls moderno con colores e iconos (reemplazo de exa)
-less            # Paginador de texto para terminal
-fzf             # Buscador fuzzy interactivo
-ripgrep         # Búsqueda recursiva rápida (rg)
-zoxide          # Navegación inteligente entre directorios
-git-delta       # Mejorador de diffs para Git
-grc             # Colorea automáticamente la salida de comandos
-vivid           # Generador moderno de LS_COLORS con temas
+  zsh             # Shell interactivo avanzada
+  zsh-completions # Autocompletado adicional para zsh
+  bat             # Visor tipo cat con resaltado y soporte Git
+  eza             # ls moderno con colores e iconos (reemplazo de exa)
+  less            # Paginador de texto para terminal
+  fzf             # Buscador fuzzy interactivo
+  ripgrep         # Búsqueda recursiva rápida (rg)
+  zoxide          # Navegación inteligente entre directorios
+  git-delta       # Mejorador de diffs para Git
+  grc             # Colorea automáticamente la salida de comandos
+  vivid           # Generador moderno de LS_COLORS con temas

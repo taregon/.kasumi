@@ -2,12 +2,12 @@
 # ─[ MULTIMEDIA ]─────────────────────────────────────────────
 # Reproductor, miniaturas, análisis de espectro y descargas.
 
-mpv               # Reproductor multimedia
-ffmpegthumbnailer # Generador de miniaturas de video con FFmpeg
-obs-studio        # Grabación y transmisión en directo (cámara virtual nativa vía v4l2loopback)
-spek              # Analizador visual de frecuencias en archivos de audio
-audacity          # Editor de audio multipista (repo; sólo +14 reales sobre el resto del grupo)
-swayimg           # Visor de imágenes Wayland (configurable en Lua)
-upscayl-bin       # Mejora y reescalado de imágenes con IA
-transmission-cli  # Cliente BitTorrent en línea de comandos
-localsend-bin     # Compartir archivos en red local sin configuración compleja
+  mpv               # Reproductor multimedia
+  ffmpegthumbnailer # Generador de miniaturas de video con FFmpeg
+  obs-studio        # Grabación y transmisión en directo (cámara virtual nativa vía v4l2loopback)
+  spek              # Analizador visual de frecuencias en archivos de audio
+  audacity          # Editor de audio multipista (repo; sólo +14 reales sobre el resto del grupo)
+  swayimg           # Visor de imágenes Wayland (configurable en Lua)
+  upscayl-bin       # Mejora y reescalado de imágenes con IA
+  transmission-cli  # Cliente BitTorrent en línea de comandos
+  localsend-bin     # Compartir archivos en red local sin configuración compleja

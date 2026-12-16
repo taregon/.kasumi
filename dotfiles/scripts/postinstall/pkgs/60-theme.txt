@@ -2,10 +2,10 @@
 # ─[ TEMAS ]──────────────────────────────────────────────────
 # Motor GTK, temas instalados y el selector gráfico (nwg-look).
 
-arc-gtk-theme        # Tema GTK plano con transparencias (Arc)
-gnome-themes-extra   # Temas adicionales de GNOME (Adwaita, etc.)
-gtk-engine-murrine   # Motor de temas GTK2 clásico (Murrine)
-gtk-engines          # Colección de motores de temas GTK
-nwg-look             # Gestor gráfico de temas GTK/Qt desde CLI
-sassc                # Compilador de Sass a CSS (CLI)
-zukitwo-themes-git   # Temas GTK Zukitwo (AUR)
+  arc-gtk-theme        # Tema GTK plano con transparencias (Arc)
+  gnome-themes-extra   # Temas adicionales de GNOME (Adwaita, etc.)
+  gtk-engine-murrine   # Motor de temas GTK2 clásico (Murrine)
+  gtk-engines          # Colección de motores de temas GTK
+  nwg-look             # Gestor gráfico de temas GTK/Qt desde CLI
+  sassc                # Compilador de Sass a CSS (CLI)
+  zukitwo-themes-git   # Temas GTK Zukitwo (AUR)

@@ -3,20 +3,20 @@
 # Variedad tipográfica y herramientas de fuentes. Nada de aquí
 # es imprescindible para el escritorio.
 
-ttf-juliamono               # Fuente JuliaMono
-ttf-recursive-nerd          # Fuente Recursive (variable)
-ttf-ubuntusans-nerd         # Fuente Ubuntu Sans
-otf-departure-mono-nerd     # Fuente Departure Mono con parches Nerd Fonts
-ttf-pragmasevka-nerd-font   # Fuente Pragmasevka
-ttf-alegreya-sans           # Fuente Alegreya Sans
-ttf-signika                 # Fuente Signika
-ttf-sofia-sans              # Fuente Sofia Sans
+  ttf-juliamono               # Fuente JuliaMono
+  ttf-recursive-nerd          # Fuente Recursive (variable)
+  ttf-ubuntusans-nerd         # Fuente Ubuntu Sans
+  otf-departure-mono-nerd     # Fuente Departure Mono con parches Nerd Fonts
+  ttf-pragmasevka-nerd-font   # Fuente Pragmasevka
+  ttf-alegreya-sans           # Fuente Alegreya Sans
+  ttf-signika                 # Fuente Signika
+  ttf-sofia-sans              # Fuente Sofia Sans
 
 # Fuentes de Windows
 # Este entra en conflicto con ttf-ms-fonts,
 # que a su vez es más básico (menos fuentes).
-ttf-ms-win10-auto           # Fuentes de Windows 10
+  ttf-ms-win10-auto           # Fuentes de Windows 10
 
 # Herramientas de fuentes
-fontforge                   # Editor de fuentes abierto
-fontpreview                 # Previsualizador de fuentes desde terminal
+  fontforge                   # Editor de fuentes abierto
+  fontpreview                 # Previsualizador de fuentes desde terminal

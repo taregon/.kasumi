@@ -3,10 +3,10 @@
 # Cobertura mínima de texto, CJK, emoji e iconos: sin esto la
 # barra y la terminal muestran cuadros.
 
-noto-fonts                  # Fuentes noto (sans, serif, mono)
-noto-fonts-cjk              # Fuentes noto para chino, japonés, coreano
-noto-fonts-emoji            # Fuentes noto con emojis
-ttf-nerd-fonts-symbols-mono # Símbolos Nerd Fonts monoespaciados
-ttf-jetbrains-mono-nerd     # Fuente JetBrains Mono
-ttf-ibm-plex                # Fuente IBM Plex (sans, mono, serif)
-ttf-iosevka-nerd            # Fuente monoespaciada con ligaduras (Iosevka)
+  noto-fonts                  # Fuentes noto (sans, serif, mono)
+  noto-fonts-cjk              # Fuentes noto para chino, japonés, coreano
+  noto-fonts-emoji            # Fuentes noto con emojis
+  ttf-nerd-fonts-symbols-mono # Símbolos Nerd Fonts monoespaciados
+  ttf-jetbrains-mono-nerd     # Fuente JetBrains Mono
+  ttf-ibm-plex                # Fuente IBM Plex (sans, mono, serif)
+  ttf-iosevka-nerd            # Fuente monoespaciada con ligaduras (Iosevka)

@@ -3,10 +3,10 @@
 # luakit usa WebKitGTK + GStreamer, de ahí los plugins; y el
 # corrector ortográfico con los diccionarios en español.
 
-luakit           # Navegador web minimalista basado en WebKit
-gst-libav        # Soporte para códecs FFmpeg en GStreamer
-gst-plugins-good # Plugins GStreamer recomendados
-gst-plugins-ugly # Plugins GStreamer con licencias restrictivas
-hunspell         # Corrector ortográfico
-hunspell-es_any  # Diccionario español (variante general) para Hunspell
-hunspell-es_pa   # Diccionario español (Panamá) para Hunspell
+  luakit           # Navegador web minimalista basado en WebKit
+  gst-libav        # Soporte para códecs FFmpeg en GStreamer
+  gst-plugins-good # Plugins GStreamer recomendados
+  gst-plugins-ugly # Plugins GStreamer con licencias restrictivas
+  hunspell         # Corrector ortográfico
+  hunspell-es_any  # Diccionario español (variante general) para Hunspell
+  hunspell-es_pa   # Diccionario español (Panamá) para Hunspell

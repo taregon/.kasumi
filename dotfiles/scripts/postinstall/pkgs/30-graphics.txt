@@ -3,10 +3,10 @@
 # Se instala antes que el compositor: sin mesa/Qt-Wayland ni
 # portales, sway arranca pero las apps no abren.
 
-mesa                   # Implementación de OpenGL/Vulkan para renderizado
-qt5-wayland            # Bibliotecas Qt5 para integración con Wayland
-xorg-xwayland          # Servidor X para Wayland (XWayland)
-polkit-gnome           # Interfaz para autenticación de privilegios (Polkit)
-xdg-desktop-portal     # API unificada para portals de escritorio
-xdg-desktop-portal-gtk # Implementación GTK de xdg-desktop-portal
-xdg-desktop-portal-wlr # Implementación wlroots de xdg-desktop-portal
+  mesa                   # Implementación de OpenGL/Vulkan para renderizado
+  qt5-wayland            # Bibliotecas Qt5 para integración con Wayland
+  xorg-xwayland          # Servidor X para Wayland (XWayland)
+  polkit-gnome           # Interfaz para autenticación de privilegios (Polkit)
+  xdg-desktop-portal     # API unificada para portals de escritorio
+  xdg-desktop-portal-gtk # Implementación GTK de xdg-desktop-portal
+  xdg-desktop-portal-wlr # Implementación wlroots de xdg-desktop-portal
