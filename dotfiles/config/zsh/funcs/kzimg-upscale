@@ -1,0 +1,122 @@
+# vim: filetype=zsh
+# Escalado con red neuronal (waifu2x-ncnn-vulkan, GPU vía Vulkan).
+#
+# Uso:  kzimg-upscale [opciones] <archivo|directorio> [...]
+#
+# Opciones:
+#   -s <factor>   escala: 1, 2, 4, 8, 16, 32 (por defecto 2; 1 = sólo limpiar)
+#   -n <nivel>    reducción de ruido: -1, 0, 1, 2, 3 (por defecto 1)
+#   -m <modelo>   cunet (ilustración, por defecto) | photo | art
+#   -t <px>       tile: cachos de imagen para no agotar VRAM (por defecto 0 = automático)
+#   -g <id>       GPU a usar, -1 = CPU (por defecto auto)
+#   -o <dir>      directorio de salida (por defecto, junto al original)
+#   -f            sobrescribe la salida si ya existe
+#   -h            esta ayuda
+#
+# Salida: <nombre>-x<factor>.<ext> (PNG si la entrada no era jpg/webp).
+# Los directorios se recorren sin bajar a subcarpetas.
+#
+# Nota: necesita un dispositivo Vulkan real (`vulkaninfo --summary`); con
+# -g -1 se puede forzar CPU, mucho más lento pero sin GPU.
+
+readonly C_BLU=$'\033[0;34m' C_YEL=$'\033[0;33m' C_GRN=$'\033[0;32m' C_RED=$'\033[0;31m' C_RST=$'\033[0m'
+
+if ! command -v waifu2x-ncnn-vulkan &> /dev/null; then
+    printf '%s>>FAIL waifu2x-ncnn-vulkan no está instalado.%s\n' "$C_RED" "$C_RST" >&2
+    return 1
+fi
+
+local model_root="/usr/share/waifu2x-ncnn-vulkan"
+local factor=2 noise=1 model="cunet" tile=0 gpu="auto" outdir="" force=0
+local opt
+
+while getopts ":s:n:m:t:g:o:fh" opt; do
+    case $opt in
+        s) factor=$OPTARG ;;
+        n) noise=$OPTARG ;;
+        m) model=$OPTARG ;;
+        t) tile=$OPTARG ;;
+        g) gpu=$OPTARG ;;
+        o) outdir=$OPTARG ;;
+        f) force=1 ;;
+        h | *)
+            printf '%s>>HELP kzimg-upscale [opciones] <archivo|directorio>...%s\n' "$C_BLU" "$C_RST"
+            printf '   -s factor (1/2/4/8/16/32, def. 2)   -n ruido (-1..3, def. 1)\n'
+            printf '   -m cunet|photo|art                 -t tile px (0 = auto)\n'
+            printf '   -g gpu id (-1 = CPU)               -o dir salida   -f forzar\n'
+            return 0
+            ;;
+    esac
+done
+shift $((OPTIND - 1))
+
+[[ $# -gt 0 ]] || {
+    printf '%s>>FAIL sin entrada.%s  Uso: kzimg-upscale [-s 2] <archivo|directorio>...\n' "$C_RED" "$C_RST" >&2
+    return 1
+}
+
+# Modelo → ruta absoluta (el binario espera la ruta, no el nombre)
+local model_path
+case $model in
+    cunet) model_path="$model_root/models-cunet" ;;
+    photo) model_path="$model_root/models-upconv_7_photo" ;;
+    art) model_path="$model_root/models-upconv_7_anime_style_art_rgb" ;;
+    /*) model_path="$model" ;;   # ruta propia
+    *) printf '%s>>FAIL modelo desconocido: %s (cunet|photo|art|ruta)%s\n' "$C_RED" "$model" "$C_RST" >&2; return 1 ;;
+esac
+[[ -d $model_path ]] || { printf '%s>>FAIL no existe el modelo: %s%s\n' "$C_RED" "$model_path" "$C_RST" >&2; return 1; }
+
+[[ -n $outdir ]] && { mkdir -p "$outdir" || return 1; }
+
+# Expande directorios a sus imágenes de primer nivel; valida lo demás.
+local -a inputs=()
+local -a exts=(jpg jpeg png webp)
+local f ext
+for f in "$@"; do
+    if [[ -d $f ]]; then
+        local -a found=( "$f"/*.(jpg|jpeg|png|webp|JPG|JPEG|PNG|WEBP)(N) )
+        (( ${#found} )) || printf '%s   > sin imágenes en: %s%s\n' "$C_YEL" "$f" "$C_RST"
+        inputs+=( "${found[@]}" )
+    elif [[ -f $f ]]; then
+        inputs+=( "$f" )
+    else
+        printf '%s>>FAIL no existe: %s%s\n' "$C_RED" "$f" "$C_RST" >&2
+        return 1
+    fi
+done
+(( ${#inputs} )) || { printf '%s>>FAIL ninguna imagen que procesar.%s\n' "$C_RED" "$C_RST" >&2; return 1; }
+
+printf '%s>>INFO %s imagen(es) · escala x%s · ruido %s · modelo %s · gpu %s%s\n' \
+    "$C_BLU" "${#inputs[@]}" "$factor" "$noise" "${model_path:t}" "$gpu" "$C_RST"
+
+local ok=0 skip=0 fail=0 src dst base args
+for src in "${inputs[@]}"; do
+    base="${src:t:r}"
+    ext="${src:e:l}"
+    [[ $ext == (jpg|jpeg|webp) ]] || ext=png
+    if [[ -n $outdir ]]; then
+        dst="$outdir/${base}-x${factor}.${ext}"
+    else
+        dst="${src:h}/${base}-x${factor}.${ext}"
+    fi
+
+    if [[ -e $dst ]] && (( ! force )); then
+        printf '%s   > existe, se omite: %s%s\n' "$C_YEL" "$dst" "$C_RST"
+        (( skip++ ))
+        continue
+    fi
+
+    args=( -i "$src" -o "$dst" -s "$factor" -n "$noise" -m "$model_path" -t "$tile" -f "$ext" )
+    [[ $gpu != auto ]] && args+=( -g "$gpu" )
+
+    if waifu2x-ncnn-vulkan "${args[@]}" &> /dev/null && [[ -s $dst ]]; then
+        printf '%s   ok %s -> %s%s\n' "$C_GRN" "$src:t" "$dst:t" "$C_RST"
+        (( ok++ ))
+    else
+        printf '%s   FAIL %s%s (¿Vulkan? prueba -g -1)\n' "$C_RED" "$src:t" "$C_RST" >&2
+        (( fail++ ))
+    fi
+done
+
+printf '%s>>DONE %s procesadas, %s omitidas, %s fallidas%s\n' "$C_GRN" "$ok" "$skip" "$fail" "$C_RST"
+(( fail == 0 ))
