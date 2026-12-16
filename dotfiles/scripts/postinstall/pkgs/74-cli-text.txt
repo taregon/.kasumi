@@ -5,6 +5,6 @@
   figlet-fonts-extra # [AUR] Fuentes adicionales para figlet
   toilet           # Generador de texto ASCII estilizado
 
-# MIGRADO a _pending-review.txt: pandoc-cli (+243 paquetes aislados,
+# MIGRADO a _cuarentena.txt ([REV]): pandoc-cli (+243 paquetes aislados,
 # arrastra GHC/Haskell). Reactivar sólo si se necesita conversión de
 # documentos: cópialo de vuelta a este archivo.

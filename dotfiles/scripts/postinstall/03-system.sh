@@ -20,7 +20,7 @@
 #   Mantenimiento: los paquetes viven en pkgs/*.txt. Este script
 #   NUNCA reescribe esos archivos; sólo los lee y avisa de lo que
 #   falta por instalar. Los archivos que empiezan con "_" no se
-#   instalan (p. ej. _pending-review.txt).
+#   instalan (cuarentena: _cuarentena.txt).
 # └──────────────────────────────────────────────────────────┘
 
 # ╒════════════════════════════════════════════════════════════╕
@@ -33,7 +33,7 @@ PKG_DIR="$SCRIPT_DIR/pkgs"
 
 # Umbral de revisión de dependencias: paquetes marginales
 # (únicos, no presentes ya en el sistema) que un paquete añade
-# antes de considerarlo "demasiado" y mandarlo a _pending-review.
+# antes de considerarlo "demasiado" y mandarlo a la cuarentena (_cuarentena.txt).
 DEPS_REVIEW_THRESHOLD="${DEPS_REVIEW_THRESHOLD:-40}"
 
 C_STEP="\033[0;34m"   # blue
@@ -134,6 +134,15 @@ group_path() { printf '%s/%s.txt' "$PKG_DIR" "$1"; }
 group_names() {
     local f
     for f in "$PKG_DIR"/[0-9]*.txt; do
+        [[ -e $f ]] || continue
+        basename "$f" .txt
+    done
+}
+
+# Archivos en cuarentena (prefijo "_"): se consultan pero no se instalan
+hold_names() {
+    local f
+    for f in "$PKG_DIR"/_*.txt; do
         [[ -e $f ]] || continue
         basename "$f" .txt
     done
@@ -349,7 +358,7 @@ check_names() {
     local g p rc=0
     declare -A seen=()
 
-    for g in $(group_names) _pending-review; do
+    for g in $(group_names) $(hold_names); do
         [[ -r $(group_path "$g") ]] || continue
         while read -r p; do
             if [[ -n ${seen[$p]:-} ]]; then
@@ -665,10 +674,10 @@ show_groups() {
         n=$(read_group "$(group_path "$g")" | grep -c . || true)
         printf '    %-22s %s paquetes\n' "$g" "$n"
     done
-    if [[ -f $PKG_DIR/_pending-review.txt ]]; then
-        n=$(read_group "$PKG_DIR/_pending-review.txt" | grep -c . || true)
-        printf '    %-22s %s paquetes (no se instala)\n' "_pending-review" "$n"
-    fi
+    for g in $(hold_names); do
+        n=$(read_group "$PKG_DIR/$g.txt" | grep -c . || true)
+        printf '    %-22s %s paquetes (no se instala)\n' "$g" "$n"
+    done
 }
 
 select_groups() {

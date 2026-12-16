@@ -44,18 +44,19 @@ funciona, es AUR → pon el tag. Si un día migra a los repos, quítalo.
 ## Archivos con `_`
 
 Los que empiezan con `_` **no se instalan**. Hoy sólo existe
-`_pending-review.txt`, con dos tags:
+`_cuarentena.txt`, con tags abreviados:
 
-- `[REVISAR]`: coste de dependencias alto o no compila hoy. Puede volver.
-- `[DESCARTADO]`: sin consumidor real o redundante. Memoria de lo que se
-  quitó y por qué.
+- `[REV]`: coste de dependencias alto o no compila hoy.
+- `[DESC]`: sin consumidor real o redundante con otro paquete.
 
 ```bash
-grep -n '\[REVISAR\]'    pkgs/_pending-review.txt
-grep -n '\[DESCARTADO\]' pkgs/_pending-review.txt
+grep -n '\[REV\]'  pkgs/_cuarentena.txt
+grep -n '\[DESC\]' pkgs/_cuarentena.txt
 ```
 
-Para reactivar uno, muévelo al grupo que le corresponda.
+Cada línea sigue el formato `paquete · tag · motivo · evidencia · antes en
+<grupo>`; el grupo de origen permite devolverlo a su sitio sin investigar.
+Para reactivar uno, muévelo a ese grupo y valida con `--check` y `--deps`.
 
 ## Añadir o quitar paquetes
 
@@ -72,4 +73,4 @@ Para reactivar uno, muévelo al grupo que le corresponda.
 - Preferir el paquete de los repos oficiales sobre su equivalente
   de AUR; AUR sólo cuando no hay alternativa en repos.
 - Lo que arrastra un stack pesado (GHC, Qt6 completo, suites
-  multimedia) va a `_pending-review.txt` hasta que se justifique.
+  multimedia) va a `_cuarentena.txt` hasta que se justifique.
