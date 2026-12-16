@@ -5,7 +5,7 @@
 
   ttf-juliamono               # [AUR] Fuente JuliaMono
   ttf-recursive-nerd          # Fuente Recursive (variable)
-  ttf-ubuntusans-nerd         # [AUR] Fuente Ubuntu Sans
+  ttf-ubuntu-nerd             # Fuente Ubuntu con parches Nerd Fonts (repo; antes ttf-ubuntusans-nerd)
   otf-departure-mono-nerd     # [AUR] Fuente Departure Mono con parches Nerd Fonts
   ttf-pragmasevka-nerd-font   # [AUR] Fuente Pragmasevka
   ttf-alegreya-sans           # [AUR] Fuente Alegreya Sans

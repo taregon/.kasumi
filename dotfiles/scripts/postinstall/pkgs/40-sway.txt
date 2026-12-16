@@ -7,4 +7,3 @@
   kitty     # Emulador de terminal acelerado por GPU (requerido por la configuración de sway)
   swayidle  # Demonio de gestión de inactividad para Wayland
   swaylock  # Pantalla de bloqueo para Sway/Wayland
-  wlogout   # [AUR] Menú minimalista de cierre de sesión

@@ -9,4 +9,4 @@
   gtk-engines          # [AUR] Colección de motores de temas GTK
   nwg-look             # Gestor gráfico de temas GTK/Qt desde CLI
   sassc                # Compilador de Sass a CSS (CLI)
-  zukitwo-themes-git   # [AUR] Temas GTK Zukitwo (AUR)
+  adw-gtk-theme        # Tema Adwaita para apps GTK3 (repo; sustituye a Zukitwo, deprecado)

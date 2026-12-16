@@ -20,7 +20,7 @@ ttf-ms-win10-auto # +fuera de escala: AUR; sin /dev/fuse descarga la ISO complet
                   # compensa en una instalación desde cero (antes en 52-fonts-extra).
 arc-gtk-theme     # No compila: el AUR empaqueta arc-theme-20221218 y su meson falla
                   # ("common/gnome-shell/43/icons does not exist"). Antes en 60-theme.
-                  # Alternativa si hace falta el look: adw-gtk3 + gnome-themes-extra.
+                  # Alternativa ya instalada por 60-theme: adw-gtk-theme + gnome-themes-extra.
 
 # Descartado por incompatibilidad, no por tamaño:
 obs-v4l2sink-git  # Rechazado: plugin AUR congelado en la API de OBS 25 (v0.1.0.r12+obs25.0.8,
