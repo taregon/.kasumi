@@ -45,8 +45,19 @@ C_RST="\033[0m"       # reset
 DRY_RUN=0
 
 # Elevación automática de privilegios:
-# relanza con sudo si no es root
+# relanza con sudo si no es root.
+# sudo NO puede venir en pkgs/: es la herramienta con la que se instala
+# todo lo demás, así que si falta no hay forma de que este script lo
+# instale (sería circular). Se comprueba y se aborta con un mensaje
+# accionable; `base` no lo trae (shadow sólo da `su`) y paru también
+# lo exige para AUR.
 if [[ $EUID -ne 0 ]]; then
+    if ! command -v sudo > /dev/null 2>&1; then
+        echo "ERROR: sudo no está instalado y es necesario para elevar." >&2
+        echo "  Instálalo primero:  pacman -S sudo   (como root)" >&2
+        echo "  O ejecuta este script como root." >&2
+        exit 1
+    fi
     echo -e "${C_ACTION}  Elevando privilegios${C_RST}"
     exec sudo -- "$0" "$@"
 fi
