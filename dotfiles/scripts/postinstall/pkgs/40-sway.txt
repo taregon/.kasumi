@@ -1,3 +1,4 @@
+# vim: filetype=conf
 # ─[ COMPOSITOR WAYLAND ]──────────────────────────────────────
 # Sesión gráfica mínima: compositor, bloqueo, inactividad,
 # menú de cierre y terminal.

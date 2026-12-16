@@ -13,8 +13,13 @@ paquete # comentario para quien audita
 - Sólo se lee el primer campo; todo lo que sigue a `#` es
   documentación y se conserva a propósito.
 - Líneas vacías y líneas que empiezan con `#` se ignoran.
+- La sangría inicial se ignora: `  waybar   # ...` y `waybar # ...`
+  son el mismo paquete. Sangrar para alinear comentarios no rompe nada.
 - El prefijo `NN-` define el orden de instalación en la instalación
   completa (gráficos y fuentes antes del compositor).
+- La primera línea es `# vim: filetype=conf`, un modeline para que
+  vim resalte los comentarios; es un comentario más y el parser la
+  ignora. Al crear un grupo nuevo, cópiala para mantener el estilo.
 
 ## Archivos con `_`
 

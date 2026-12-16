@@ -1,3 +1,4 @@
+# vim: filetype=conf
 # ─[ SISTEMA BASE ]────────────────────────────────────────────
 # Lo mínimo que un Arch recién instalado necesita para poder
 # administrarse: manuales, discos, gestor de paquetes, cron.

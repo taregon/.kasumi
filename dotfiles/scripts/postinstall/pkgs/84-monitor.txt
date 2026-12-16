@@ -1,3 +1,4 @@
+# vim: filetype=conf
 # ─[ MONITOREO Y HARDWARE ]────────────────────────────────────
 btop          # Monitor del sistema en tiempo real (TUI)
 fastfetch     # Info del sistema, rápido y ligero

@@ -1,3 +1,4 @@
+# vim: filetype=conf
 # ─[ GESTIÓN DE ARCHIVOS (GUI) ]───────────────────────────────
 # Thunar + GVFS: montajes MTP/cámaras y miniaturas.
 

@@ -1,3 +1,4 @@
+# vim: filetype=conf
 # ─[ SHELL Y CLI BASE ]────────────────────────────────────────
 # zsh como shell interactiva y los reemplazos modernos de los
 # comandos clásicos.

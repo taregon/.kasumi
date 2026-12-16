@@ -1,3 +1,4 @@
+# vim: filetype=conf
 # ─[ HERRAMIENTAS WAYLAND ]────────────────────────────────────
 # Portapapeles, capturas, grabación y entrada; requeridas por los
 # atajos y scripts definidos en la configuración de sway.

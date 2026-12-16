@@ -1,3 +1,4 @@
+# vim: filetype=conf
 # ─[ DESARROLLO Y EDICIÓN ]────────────────────────────────────
 # Toolchain de Neovim, editores gráficos, notas y dotfiles.
 

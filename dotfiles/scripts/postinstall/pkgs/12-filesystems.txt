@@ -1,3 +1,4 @@
+# vim: filetype=conf
 # ─[ SISTEMAS DE ARCHIVOS ]────────────────────────────────────
 # Herramientas de comprobación y reparación (fsck) para los
 # sistemas de archivos que se montan en discos externos.

@@ -1,3 +1,4 @@
+# vim: filetype=conf
 # ─[ RED Y CONECTIVIDAD ]──────────────────────────────────────
 # Stack de red completo: iwd + systemd-networkd + resolved
 # (los servicios se habilitan al final, ver enable_services).

@@ -1,3 +1,4 @@
+# vim: filetype=conf
 # ─[ DATOS Y FORMATO ]────────────────────────────────────────
 # Lectura, consulta y transformación de JSON, YAML, HTML,
 # CSV y colores.

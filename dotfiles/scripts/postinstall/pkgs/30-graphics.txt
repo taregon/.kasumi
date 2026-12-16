@@ -1,3 +1,4 @@
+# vim: filetype=conf
 # ─[ GRÁFICOS, PORTALES Y PRIVILEGIOS ]────────────────────────
 # Se instala antes que el compositor: sin mesa/Qt-Wayland ni
 # portales, sway arranca pero las apps no abren.

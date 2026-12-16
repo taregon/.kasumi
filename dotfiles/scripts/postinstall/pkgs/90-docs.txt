@@ -1,3 +1,4 @@
+# vim: filetype=conf
 # ─[ DOCUMENTOS Y OCR ]───────────────────────────────────────
 zathura            # Visor de documentos ligero
 zathura-pdf-mupdf  # Backend para abrir archivos PDF en Zathura

@@ -1,3 +1,4 @@
+# vim: filetype=conf
 # ─[ TEXTO Y TIPOGRAFÍA ASCII ]────────────────────────────────
 source-highlight # Resaltado de sintaxis para less y otros
 figlet           # Generador de texto en ASCII art

@@ -1,3 +1,4 @@
+# vim: filetype=conf
 # ─[ UTILIDADES DE USUARIO ]──────────────────────────────────
 keepassxc        # Gestor de contraseñas local con base de datos cifrada
 opencode         # Asistente interactivo de IA para desarrollo de software

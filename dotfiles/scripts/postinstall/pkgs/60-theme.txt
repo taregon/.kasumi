@@ -1,3 +1,4 @@
+# vim: filetype=conf
 # ─[ TEMAS ]──────────────────────────────────────────────────
 # Motor GTK, temas instalados y el selector gráfico (nwg-look).
 

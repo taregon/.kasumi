@@ -1,3 +1,4 @@
+# vim: filetype=conf
 # ─[ NAVEGADOR ]──────────────────────────────────────────────
 # luakit usa WebKitGTK + GStreamer, de ahí los plugins; y el
 # corrector ortográfico con los diccionarios en español.

@@ -1,3 +1,4 @@
+# vim: filetype=conf
 # ─[ AUDIO ]──────────────────────────────────────────────────
 # PipeWire + WirePlumber sustituyen a PulseAudio/JACK.
 

@@ -1,3 +1,4 @@
+# vim: filetype=conf
 # ─[ MULTIMEDIA ]─────────────────────────────────────────────
 # Reproductor, miniaturas, análisis de espectro y descargas.
 
