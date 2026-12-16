@@ -3,7 +3,6 @@
 # Toolchain de Neovim, editores gráficos, notas y dotfiles.
 
 neovim          # Editor de texto/IDE ligero
-neovim-symlinks # [AUR] vim y vi se redirigen a Neovim
 luarocks        # Gestor de paquetes para Lua (plugins de nvim)
 nodejs          # Requerido por plugins de nvim y por herramientas JS/Python
 npm             # Gestor de paquetes para Node.js

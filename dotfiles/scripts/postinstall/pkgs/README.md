@@ -44,9 +44,18 @@ funciona, es AUR → pon el tag. Si un día migra a los repos, quítalo.
 ## Archivos con `_`
 
 Los que empiezan con `_` **no se instalan**. Hoy sólo existe
-`_pending-review.txt`: paquetes retirados del flujo por coste de
-dependencias. Para reactivar uno, muévelo al grupo que le
-corresponda.
+`_pending-review.txt`, con dos tags:
+
+- `[REVISAR]`: coste de dependencias alto o no compila hoy. Puede volver.
+- `[DESCARTADO]`: sin consumidor real o redundante. Memoria de lo que se
+  quitó y por qué.
+
+```bash
+grep -n '\[REVISAR\]'    pkgs/_pending-review.txt
+grep -n '\[DESCARTADO\]' pkgs/_pending-review.txt
+```
+
+Para reactivar uno, muévelo al grupo que le corresponda.
 
 ## Añadir o quitar paquetes
 
