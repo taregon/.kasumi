@@ -13,8 +13,8 @@ Fuente: `dotfiles/config/lf/`, enlazado en `~/.config/lf`.
 ## Nombres
 
 - Archivo: un comando por archivo, `cmds/<comando>.lf`, con el mismo nombre del
-  comando que define (`pack_any.lf` → `pack_any`)
-- Orden: verbo primero y objeto o método después; `pack_any`, `unpack_zstd`,
+  comando que define (`archive_any.lf` → `archive_any`)
+- Orden: verbo primero y objeto o método después; `archive_any`, `extract_zstd`,
   `encrypt_age`, `find_files`, `purge_old_trash`
 - Herramienta: no se nombra la herramienta, salvo que sea el método (`zstd`,
   `age`); preferir la acción que muestra `maps`, por eso `find_files` y no
@@ -72,7 +72,7 @@ Fuente: `dotfiles/config/lf/`, enlazado en `~/.config/lf`.
   cada nombre por uno temporal, para que un intercambio o una cadena no fallen a
   mitad
 
-## Empaquetado
+## Archivado
 
 - `aunpack`: no sobrescribe; extrae a un temporal y, si existe el archivo local,
   deja el resultado en un subdirectorio con el nombre del archivo; el estado

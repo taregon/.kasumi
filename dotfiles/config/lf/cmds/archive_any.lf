@@ -1,12 +1,10 @@
 # vim: filetype=config
-# Empaquetar la selección como tarball zstd, porque atool no conoce zstd.
-# Nivel 6 con todos los núcleos: mismo consumo que el nivel 3 (~85 MiB) y
-# ~8 % menos de tamaño. --rsyncable permite que un backup con el mismo
-# nombre se sincronice por bloques. El resto de formatos los cubre pack_any.
+# Archivar los elementos seleccionados en un único archivo.
+# El formato se deduce de la extensión; si falta, usa .tar.gz.
 # La selección debe caber en un solo directorio; el archivo sale en el actual
 # y nunca pisa uno existente.
 
-cmd pack_zstd ${{
+cmd archive_any ${{
   clear
   tput sgr0
   tput cup $(($(tput lines)/3))
@@ -33,10 +31,10 @@ cmd pack_zstd ${{
   done
 
   printf '%s\n' "${(@)selected_paths}"
-  printf "\t¿Empaquetar en zstd? [s/N] "
+  printf "\t¿Archivar? [s/N] "
   if ! read -r answer; then
     clear
-    lf -remote "send $id echo 'Cancelado, nada empaquetado'"
+    lf -remote "send $id echo 'Cancelado, nada archivado'"
     exit 0
   fi
   clear
@@ -45,16 +43,16 @@ cmd pack_zstd ${{
       printf 'Nombre del archivo: '
       if ! read -r archive_name; then
         clear
-        lf -remote "send $id echo 'Cancelado, nada empaquetado'"
+        lf -remote "send $id echo 'Cancelado, nada archivado'"
         exit 0
       fi
       clear
       [[ -z $archive_name ]] && exit 0
-      # Solo una extensión zstd se respeta; cualquier otra se corrige al
-      # formato real para no dejar un archivo que mienta sobre su compresión.
+      # ?*.* exige al menos un carácter antes del punto: un nombre como
+      # .copia no es una extensión válida para atool.
       case "$archive_name" in
-        *.zst|*.tzst) ;;
-        *) archive_name="$archive_name.tar.zst" ;;
+        ?*.*) ;;
+        *) archive_name="$archive_name.tar.gz" ;;
       esac
       if [[ $archive_name == /* ]]; then
         archive_path="$archive_name"
@@ -65,18 +63,25 @@ cmd pack_zstd ${{
         lf -remote "send $id echoerr \"Ya existe: ${archive_name//\"/'}\""
         exit 0
       fi
-      # GNU tar no acepta el nivel dentro de --zstd; el programa se pasa
-      # completo. `cd` en la subshell resuelve los nombres base en su
-      # directorio. stdin desde /dev/null evita esperar un prompt invisible.
+      # atool no consume `--` como separador de opciones, así que los nombres
+      # que empiezan por guion se relativizan para que no parezcan opciones.
+      atool_names=()
+      for member_name in "${member_names[@]}"; do
+        [[ $member_name == -* ]] && member_name="./$member_name"
+        atool_names+=("$member_name")
+      done
+      # `cd` en la subshell resuelve los nombres base en su directorio; el
+      # archivo se abre por ruta absoluta y queda en el actual.
+      # stdin desde /dev/null evita un prompt de sobrescritura invisible.
       if command_output="$(cd -- "$work_dir" &&
-        tar --use-compress-program='zstd -T0 -6 --rsyncable' \
-          -cf "$archive_path" -- "${member_names[@]}" </dev/null 2>&1)"; then
-        lf -remote "send $id echo Empaquetado completado"
+        apack "$archive_path" "${atool_names[@]}" </dev/null 2>&1)"; then
+        lf -remote "send $id echo Archivado completado"
       else
+        # Los avisos de locale de atool no describen el fallo.
         failure_message="$(printf '%s\n' "$command_output" |
-          sed '/^[[:space:]]*$/d' |
+          sed '/^Wide character in setenv/d;/^[[:space:]]*$/d' |
           head -n 2 | tr -d '"' | paste -sd ' ' -)"
-        lf -remote "send $id echoerr \"Falló el empaquetado: ${failure_message//\"/'}\""
+        lf -remote "send $id echoerr \"Falló el archivado: ${failure_message//\"/'}\""
       fi
       ;;
   esac

@@ -1,9 +1,9 @@
 # vim: filetype=config
-# Extraer archivos zstd, que atool no reconoce; el resto va con unpack_any.
+# Extraer archivos zstd, que atool no reconoce; el resto va con extract_any.
 # La extracción no sobrescribe: `tar -k` rechaza los archivos existentes y el
 # `.zst` suelto comprueba su destino antes de descomprimir.
 
-cmd unpack_zstd ${{
+cmd extract_zstd ${{
   clear
   tput sgr0
   tput cup $(($(tput lines)/3))

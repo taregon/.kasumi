@@ -3,7 +3,7 @@
 # aunpack extrae primero a un directorio temporal y solo mueve el contenido si
 # no pisa nada; ante una colisión deja el resultado en un subdirectorio.
 
-cmd unpack_any ${{
+cmd extract_any ${{
   clear
   tput sgr0
   tput cup $(($(tput lines)/3))

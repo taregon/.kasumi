@@ -47,6 +47,8 @@
   set infotimefmtnew "Jan _2 2006"
   set infotimefmtold "Jan _2 2006"
   set sortby ctime
+  # `ss` (por tamaño) ya muestra solo `size`; `sn` se reasigna abajo para no
+  # perder la columna de info al volver al orden por nombre.
 
 # ╒══════════════════════════════════════════════════════════╕
 # │                          ATAJOS                          │
@@ -60,15 +62,18 @@
 
 # ──「 ARCHIVOS Y DIRECTORIOS 」──────────────────────────────
   map . set hidden!
-  map R rename
+  # lf define `sn` como `set sortby natural; set info`, que vacía la columna de
+  # info; aquí se conserva el mismo reparto del arranque (`info` de arriba).
+  map sn :set sortby natural; set info ctime:size
   # `r` es prefijo del grupo de renombrado; sin el `map r` vacío, lf lo deja
   # con su `rename` por defecto y `rr` nunca llega a la secuencia.
   map r
-  map rr rename_bulk
+  map rr rename
+  map rR rename_bulk
   map rc change_name
   map X $lf-basenames-null <<< "$fx" | xargs -0 trash-put
   map aa push :create_folder<space>
-  map as push :create_txt<space>
+  map aA push :create_txt<space>
 
 # ──「 COPIAR Y ARRASTRAR 」──────────────────────────────────
   map y
@@ -87,11 +92,11 @@
   map gu restore_trash
   map gw set_wallpaper
   map ao open_with
-  map aza pack_any
-  map azz pack_zip_win
-  map azs pack_zstd
-  map axa unpack_any
-  map axs unpack_zstd
+  map asa archive_any
+  map asz archive_zip_win
+  map ass archive_zstd
+  map axa extract_any
+  map axs extract_zstd
   map Ae encrypt_age
   map Ad decrypt_age
 
@@ -101,11 +106,11 @@
   source ~/.config/lf/cmds/find_files.lf
   source ~/.config/lf/cmds/search_content.lf
   source ~/.config/lf/cmds/follow_link.lf
-  source ~/.config/lf/cmds/unpack_any.lf
-  source ~/.config/lf/cmds/pack_any.lf
-  source ~/.config/lf/cmds/pack_zstd.lf
-  source ~/.config/lf/cmds/unpack_zstd.lf
-  source ~/.config/lf/cmds/pack_zip_win.lf
+  source ~/.config/lf/cmds/extract_any.lf
+  source ~/.config/lf/cmds/archive_any.lf
+  source ~/.config/lf/cmds/archive_zstd.lf
+  source ~/.config/lf/cmds/extract_zstd.lf
+  source ~/.config/lf/cmds/archive_zip_win.lf
   source ~/.config/lf/cmds/create_folder.lf
   source ~/.config/lf/cmds/create_txt.lf
   source ~/.config/lf/cmds/copy_stem.lf

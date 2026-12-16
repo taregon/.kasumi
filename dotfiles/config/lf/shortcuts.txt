@@ -1,6 +1,6 @@
 ─────────────────────────< USO COMÚN >─────────────────────────
 y       copy                   c      clear
-R       rename                 M      move middle
+rr      rename                 M      move middle
 d       cut                    v      invert
 s       sort                   w      shell
 p       paste                  u      unselect
@@ -15,14 +15,14 @@ X       Enviar a papelera      Ctrl+g     Buscar contenido
 gN      Ir a notas             gll        Seguir enlace
 yy      Copiar selección       yp         Copiar rutas
 yn      Copiar nombre sin ext.
-rr      Renombrar en lote (editor)
+rR      Renombrar en lote (editor)
 rc      Cambiar texto (lote o actual)
 glp     Enlazar portapapeles   gxx        Vaciar papelera antigua
 gu      Restaurar (papelera)
 gw      Poner fondo de pantalla
 ao      Abrir con (rofi)
-aa      Crear carpeta (1 nom.)  aza        Comprimir (tar.*)
-as      Crear archivo (.txt)
-azz     Comprimir (.zip)       azs        Comprimir (.tar.zst)
+aa      Crear carpeta (1 nom.)  asa        Archivar (tar.*)
+aA      Crear archivo (.txt)
+asz     Archivar (.zip)        ass        Archivar (.tar.zst)
 axa     Extraer (cualquiera)   axs        Extraer (.tar.zst)
 Ae      Cifrar (age)           Ad         Descifrar (age)
