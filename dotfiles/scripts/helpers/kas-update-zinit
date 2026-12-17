@@ -1,24 +1,36 @@
 #!/usr/bin/env zsh
-# Actualizar zinit y plugins usando una shell interactiva/login
-# para cargar correctamente el entorno y las funciones de zinit.
+# Actualiza zinit y sus plugins sin cargar .zshrc ni .zlogin.
+# En cron no existen las variables del entorno gráfico: XDG_DATA_HOME se
+# fija aquí, porque .zshrc construye ZINIT_HOME a partir de ella.
 
-set -e
+set -uo pipefail
 
-timestamp() {
-    date '+%Y-%m-%d %H:%M:%S'
-}
+timestamp() { date '+%Y-%m-%d %H:%M:%S'; }
+
+export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
+export ZINIT_HOME="${ZINIT_HOME:-$XDG_DATA_HOME/zinit/zinit.git}"
+
+readonly LOCK="${XDG_RUNTIME_DIR:-/tmp}/kas-update-zinit.lock"
+exec 9> "${LOCK}"
+if ! flock -n 9; then
+    echo "[$(timestamp)] [zinit] otra ejecución en curso; se omite"
+    exit 0
+fi
+
+if [[ ! -f "${ZINIT_HOME}/zinit.zsh" ]]; then
+    echo "[$(timestamp)] [zinit] FAIL no existe ${ZINIT_HOME}/zinit.zsh"
+    exit 1
+fi
 
 echo "========================================================================="
-echo "[$(timestamp)] [zinit] Iniciando actualización..."
+echo "[$(timestamp)] [zinit] Iniciando actualización (sin .zshrc ni .zlogin)"
 
-echo
-echo "[$(timestamp)] [zinit] Actualizando núcleo..."
-zsh -ilsc 'zinit self-update'
+zsh -c 'source "${ZINIT_HOME}/zinit.zsh" || exit 1
+        zinit self-update; self_rc=$?
+        zinit update --all; plugins_rc=$?
+        exit $(( self_rc || plugins_rc ))' 9>&-
+exit_code=$?
 
+echo "[$(timestamp)] [zinit] terminado (exit ${exit_code})"
 echo
-echo "[$(timestamp)] [zinit] Actualizando plugins..."
-zsh -ilsc 'zinit update --all'
-
-echo
-echo "[$(timestamp)] [zinit] Finalizado."
-echo
+exit "${exit_code}"
