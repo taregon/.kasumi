@@ -6,5 +6,7 @@
   ffmpegthumbnailer # Generador de miniaturas de video con FFmpeg
   obs-studio        # Grabación y transmisión en directo (cámara virtual nativa vía v4l2loopback)
   audacity          # Editor de audio multipista (repo; sólo +14 reales sobre el resto del grupo)
+  spek              # Analizador visual de frecuencias en archivos de audio
+  upscayl-bin       # [AUR] Mejora y reescalado de imágenes con IA
   swayimg           # Visor de imágenes Wayland (configurable en Lua)
   localsend-bin     # [AUR] Sin equivalente en repos; se conserva por uso puntual

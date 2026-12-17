@@ -13,5 +13,5 @@
 
 # Extras y herramientas de fuentes (venían de 52-fonts-extra)
   ttf-recursive-nerd          # Fuente Recursive (variable)
-  ttf-ubuntu-nerd             # Fuente Ubuntu con parches Nerd Fonts (repo; antes ttf-ubuntusans-nerd)
+  ttf-ubuntu-nerd             # Fuente Ubuntu Nerd (sustituye al paquete ttf-ubuntusans-nerd)
   fontforge                   # Editor de fuentes; además es el handler de font/ttf en mimeapps.list

@@ -1,12 +1,10 @@
 # vim: filetype=conf
 # ─[ NAVEGADOR ]──────────────────────────────────────────────
-# Firefox es $browser en sway y handler de mimeapps; GStreamer y el
-# corrector ortográfico cubren reproducción y diccionarios en español.
+# Firefox es $browser en sway y handler de mimeapps; luakit/WebKit usa
+# GStreamer para media web y el corrector cubre diccionarios en español.
 
   firefox          # Navegador vía $browser de sway y mimeapps
   luakit           # Navegador web minimalista basado en WebKit
-  gst-libav        # Soporte para códecs FFmpeg en GStreamer
-  gst-plugins-good # Plugins GStreamer recomendados
-  gst-plugins-ugly # Plugins GStreamer con licencias restrictivas
+  gst-plugins-good # Media y WebRTC de WebKit vía luakit (optdep webkit2gtk-4.1)
   hunspell         # Corrector ortográfico
   hunspell-es_pa   # Diccionario español (Panamá) para Hunspell

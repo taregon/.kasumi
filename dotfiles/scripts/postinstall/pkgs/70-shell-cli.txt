@@ -12,5 +12,4 @@
   ripgrep         # Búsqueda recursiva rápida (rg)
   zoxide          # Navegación inteligente entre directorios
   git-delta       # Mejorador de diffs para Git
-  grc             # Colorea automáticamente la salida de comandos
   vivid           # Generador moderno de LS_COLORS con temas

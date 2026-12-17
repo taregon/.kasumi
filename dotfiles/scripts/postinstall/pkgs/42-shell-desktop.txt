@@ -10,6 +10,5 @@
   awww      # Gestor de fondos animados para Wayland
 
 # Temas GTK (venían de 60-theme, que se disolvió al descartar GTK2)
-  adw-gtk-theme        # Tema Adwaita para apps GTK3 (sustituye a Zukitwo, deprecado)
   gnome-themes-extra   # Temas adicionales de GNOME (Adwaita, etc.)
   nwg-look             # Gestor gráfico de temas GTK/Qt desde CLI

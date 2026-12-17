@@ -13,6 +13,8 @@
 # Editores y notas
 # (visual-studio-code-bin y `code` se retiraron a propósito)
   xed             # Editor de texto simple y ligero (MATE)
+  marktext-bin    # [AUR] Editor Markdown vía $mdeditor en sway y mimeapps
 
 # Dotfiles
   dotdrop         # [AUR] Motor de dotfiles del repo. chezmoi/yadm existen en repos, pero migrar no aporta (decisión)
+  stow            # Gestor minimalista de dotfiles basado en symlinks modulares y reversibles
