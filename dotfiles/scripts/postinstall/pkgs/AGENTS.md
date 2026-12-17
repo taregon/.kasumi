@@ -2,7 +2,7 @@
 
 `NN-<grupo>.txt` = un grupo instalable (lo consume `../03-system.sh`; el
 prefijo `NN-` fija el orden). `_*.txt` = cuarentena: se valida pero **no**
-se instala, y el script los descubre con `hold_names()`, sin nombres fijos.
+se instala, y el script los descubre con `group_hold_names()`, sin nombres fijos.
 
 ## Formato de línea
 
