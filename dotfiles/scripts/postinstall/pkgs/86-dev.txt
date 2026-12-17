@@ -7,7 +7,7 @@ luarocks        # Gestor de paquetes para Lua (plugins de nvim)
 nodejs          # Requerido por plugins de nvim y por herramientas JS/Python
 npm             # Gestor de paquetes para Node.js
 tree-sitter     # Biblioteca para parsing incremental y reutilizable
-tree-sitter-cli # Desarrollo, prueba y uso de parsers Tree-sitter
+tree-sitter-cli # Requisito de tree-sitter-manager en nvim: genera y compila los parsers declarados
 ast-grep        # Herramienta de búsqueda y lint de código (repo; antes ast-grep-bin)
 shellcheck      # Analizador estático de scripts bash/sh (arrastra ghc-libs: ~55 paquetes)
 
