@@ -2,7 +2,7 @@
 # Descarga el mejor audio de un video de YouTube y lo corta con ffmpeg.
 #
 # Uso: kzaudio-cut <url> <inicio> <fin> [archivo_salida]
-# Ejemplo: kzaudio-cut "https://youtube.com/watch?v=ID" 00:48:20 00:51:13 clip.opus
+# Ejemplo: kzaudio-cut "https://youtube.com/watch?v=ID" 00:48:20 00:51:13 clip.webm
 #
 # La descarga se ordena por códec opus y bitrate, y el corte usa seek preciso.
 # El corte conserva el flujo de audio original, sin recodificar; el inicio y fin
@@ -30,17 +30,16 @@ local outfile="$4"
 
 if [[ -z "$url" || -z "$start" || -z "$end" ]]; then
     printf '%s>>HELP Uso: kzaudio-cut <url> <inicio> <fin> [archivo_salida]%s\n' "$C_BLU" "$C_RST"
-    printf '   > Ejemplo: kzaudio-cut "https://youtube.com/watch?v=ID" 00:48:20 00:51:13 clip.opus\n'
+    printf '   > Ejemplo: kzaudio-cut "https://youtube.com/watch?v=ID" 00:48:20 00:51:13 clip.webm\n'
     return 0
 fi
 
-# Nombre de salida derivado del título del video si no se especificó uno.
+# Nombre de salida derivado del título y la extensión descargada si no se indicó.
 if [[ -z "$outfile" ]]; then
     local title
     title=$(yt-dlp --print "%(title)s" -s "$url" 2> /dev/null)
     title=${title//[^a-zA-Z0-9_-]/}
     title=${title:0:40}
-    outfile="yt_audiocut-${title}-${start//:/-}-${end//:/-}.opus"
 fi
 
 if [[ -s "$outfile" ]]; then
@@ -70,6 +69,10 @@ local -a audio=("$tmpdir"/audio.*(N))
 if [[ ! -s "$audio[1]" ]]; then
     printf '%s>>FAIL Audio descargado vacío.%s\n' "$C_RED" "$C_RST" >&2
     return 1
+fi
+
+if [[ -z "$outfile" ]]; then
+    outfile="yt_audiocut-${title}-${start//:/-}-${end//:/-}.${audio[1]:e}"
 fi
 
 printf '%s>>STEP [2/2] Cortando audio preservando calidad...%s\n' "$C_BLU" "$C_RST"
