@@ -19,6 +19,7 @@
 #            rg -Fn '[DESC]' pkgs/_cuarentena.txt
 
   arc-gtk-theme             # [REV]  no compila: meson de arc-theme-20221218 roto · usar adw-gtk-theme · antes en 42-shell-desktop
+  ast-grep                  # [DESC] búsqueda estructural retirada por decisión · antes en 86-dev
   f2fs-tools                # [DESC] FS F2FS sin uso · 0 ref · antes en 12-filesystems
   fontpreview               # [DESC] previsualizador de fuentes · 0 ref · antes en 50-fonts-base
   go-yq                     # [DESC] yq sin uso (jq/jaq/xan cubren) · sólo en .zcompdump · antes en 72-cli-data
@@ -33,6 +34,7 @@
   neovim-symlinks           # [DESC] vim/vi se resuelven con symlink · 0 ref · antes en 86-dev
   nilfs-utils               # [DESC] FS NILFS2 sin uso · 0 ref · antes en 12-filesystems
   obs-v4l2sink-git          # [REV]  plugin congelado en la API de OBS 25 · sin alternativa viva · antes en 88-media
+  obsidian                  # [DESC] notas Markdown retiradas por decisión · antes en 86-dev
   otf-departure-mono-nerd   # [DESC] fuente sin uso · 0 ref · antes en 50-fonts-base
   pandoc-cli                # [REV]  conversor de documentos · +243 aislado (arrastra GHC) · antes en 74-cli-text
   perl-image-exiftool       # [DESC] preview de ranger; lf no lo usa · antes en 76-cli-media
