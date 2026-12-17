@@ -21,8 +21,7 @@
 #    - Elimina paquetes huérfanos.
 #    - Ejecuta balance manual si el uso supera el 80%.
 #
-# Después de actualizar la configuración, refresca con:
-#   /usr/share/btrfsmaintenance/btrfsmaintenance-refresh-cron.sh
+# Después de actualizar la configuración, verifica con:
 #   btrfs device stats /
 #   btrfs device stats /home
 set -euo pipefail
@@ -128,11 +127,8 @@ fi
 echo
 echo -e "${C_ACTION}  Refrescando configuración de btrfsmaintenance…${C_RST}"
 
-if [ -x /usr/share/btrfsmaintenance/btrfsmaintenance-refresh-cron.sh ]; then
-    /usr/share/btrfsmaintenance/btrfsmaintenance-refresh-cron.sh 2> /dev/null
-else
-    echo "Nota: esta versión no incluye refresh de cron."
-fi
+# btrfsmaintenance se programa con timers de systemd (btrfs-*.timer), que
+# el paquete ya instala; se verifican en el bloque siguiente.
 
 # ── TIMERS ─────────────────────────────────────────────────
 echo

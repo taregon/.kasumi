@@ -48,7 +48,6 @@ readonly -a SYSTEM_SERVICES=(
     systemd-networkd.service
     systemd-resolved.service
     bluetooth.service
-    cronie.service
 )
 
 # Servicios de usuario que requieren una sesión y XDG_RUNTIME_DIR.
