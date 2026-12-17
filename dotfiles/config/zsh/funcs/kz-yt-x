@@ -31,7 +31,7 @@ readonly C_BLU=$'\033[0;34m' C_YEL=$'\033[0;33m' C_GRN=$'\033[0;32m' \
 
 # Dependencias externas requeridas: fallo temprano y sin ruido si faltan.
 local dep
-for dep in httpx-toolkit jaq curl ugrep yt-dlp; do
+for dep in httpx-toolkit jaq curl rg yt-dlp; do
     if ! command -v "$dep" > /dev/null 2>&1; then
         printf '%s>>FAIL Falta %s.%s\n' "$C_RED" "$dep" "$C_RST" >&2
         return 1
@@ -58,7 +58,7 @@ local -a yt_args=(
 )
 # Impersonate requiere curl_cffi compatible; versiones incompatibles
 # lo marcan unavailable y abortan. Se verifica soporte antes de usar.
-if yt-dlp --list-impersonate-targets 2>&1 | ugrep -q 'Chrome.*curl_cffi.*unavailable'; then
+if yt-dlp --list-impersonate-targets 2>&1 | rg -q 'Chrome.*curl_cffi.*unavailable'; then
     printf '%s>>INFO Omitiendo impersonate (curl_cffi incompatible).%s\n' "$C_BLU" "$C_RST"
 else
     yt_args+=(--impersonate chrome)

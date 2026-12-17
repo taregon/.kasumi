@@ -47,5 +47,6 @@
   ttf-pragmasevka-nerd-font   # [DESC] fuente sin uso · 0 ref · antes en 50-fonts-base
   ttf-signika                 # [DESC] fuente sin uso · 0 ref · antes en 50-fonts-base
   ttf-sofia-sans              # [DESC] fuente sin uso · 0 ref · antes en 50-fonts-base
+  ugrep                      # [DESC] grep avanzado redundante: rg lo sustituye en kz-yt-x · antes en 72-cli-data
   wluma                       # [DESC] brillo por luz ambiental · sin ~/.config/wluma · antes en 84-monitor
   xorg-xhost                  # [DESC] xhost sin uso en Wayland · +12 · antes en 10-base
