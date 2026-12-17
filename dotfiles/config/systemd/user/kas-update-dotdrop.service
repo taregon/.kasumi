@@ -1,9 +1,0 @@
-[Unit]
-Description=Actualización periódica del pin de dotdrop
-After=network-online.target
-Wants=network-online.target
-
-[Service]
-Type=oneshot
-WorkingDirectory=/home/ixos/.kasumi
-ExecStart=/home/ixos/.local/bin/kasumi/helpers/kas-update-dotdrop

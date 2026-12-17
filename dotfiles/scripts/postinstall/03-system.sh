@@ -65,13 +65,10 @@ readonly -a USER_SERVICES=(
 # Unidades propias del repositorio: sin estos enlaces el primer arranque no
 # dispara los timers y el olvido es silencioso.
 readonly -a KASUMI_USER_UNITS=(
-    kas-update-dotdrop.service
-    kas-update-dotdrop.timer
     kas-update-zinit.service
     kas-update-zinit.timer
 )
 readonly -a KASUMI_TIMERS=(
-    kas-update-dotdrop.timer
     kas-update-zinit.timer
 )
 

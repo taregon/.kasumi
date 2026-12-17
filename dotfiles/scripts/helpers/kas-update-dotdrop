@@ -3,6 +3,11 @@
 # origin/master y commit acotado al submódulo, solo si hay deriva.
 # Ruta: ~/.local/bin/kasumi/helpers/kas-update-dotdrop
 # Invocado por kas-update-dotdrop.{service,timer} (systemd --user); también manual.
+# Desuso: el submódulo dotdrop se retiró del repo porque el paquete AUR
+# (86-dev) es el dotdrop canónico: es el que resuelve el comando `dotdrop`
+# y se actualiza con el sistema. Se conserva el helper como referencia del
+# mecanismo de bump por si se restaura el submódulo; ya no lo invoca ningún
+# timer ni servicio.
 
 set -uo pipefail
 
