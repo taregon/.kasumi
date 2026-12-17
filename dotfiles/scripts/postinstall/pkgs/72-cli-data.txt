@@ -5,7 +5,6 @@
 
   jaq     # Procesador de JSON en CLI (clone de jq en Rust; único JSON del sistema)
   xan     # Utilidad para procesamiento de tablas CSV
-  htmlq   # Similar a jq, pero para HTML
   bc      # Calculadora CLI con soporte para decimales de alta precisión
   pastel  # Generación, análisis, conversión y manipulación de colores
-  httpx-bin # [AUR] Toolkit HTTP multipropósito para reconocimiento web (AUR)
+  httpx-bin # [AUR] Provee httpx-toolkit, el probe de enlaces de kz-yt-x

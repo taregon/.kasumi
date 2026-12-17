@@ -12,4 +12,3 @@
   wf-recorder  # Grabación de pantalla en wlroots (capture-record, capture-screenshare)
   v4l-utils    # v4l2-ctl: inspeccionar cámaras y la cámara virtual v4l2loopback
   wtype        # Escribe texto y pulsaciones de teclas en Wayland (tipo xdotool)
-  wev          # Visor de eventos de entrada en Wayland
