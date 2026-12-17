@@ -2,10 +2,11 @@
 # Descarga el mejor audio de un video de YouTube y lo corta con ffmpeg.
 #
 # Uso: kzaudio-cut <url> <inicio> <fin> [archivo_salida]
-# Ejemplo: kzaudio-cut "https://youtube.com/watch?v=ID" 00:48:20 00:51:13 clip.m4a
+# Ejemplo: kzaudio-cut "https://youtube.com/watch?v=ID" 00:48:20 00:51:13 clip.opus
 #
 # La descarga se ordena por códec opus y bitrate, y el corte usa seek preciso.
-# Si el archivo de salida ya existe, se salta la descarga.
+# El corte conserva el flujo de audio original, sin recodificar; el inicio y fin
+# pueden ajustarse a los límites de paquetes. Si el archivo ya existe, se omite.
 
 # Colores ANSI para niveles raíz; sub-tareas (~>) y notas van sin color.
 # Neutros (STEP/HELP/SKIP) -> C_BLU; error (FAIL) -> C_RED; éxito (PASS) -> C_GRN.
@@ -29,7 +30,7 @@ local outfile="$4"
 
 if [[ -z "$url" || -z "$start" || -z "$end" ]]; then
     printf '%s>>HELP Uso: kzaudio-cut <url> <inicio> <fin> [archivo_salida]%s\n' "$C_BLU" "$C_RST"
-    printf '   > Ejemplo: kzaudio-cut "https://youtube.com/watch?v=ID" 00:48:20 00:51:13 clip.m4a\n'
+    printf '   > Ejemplo: kzaudio-cut "https://youtube.com/watch?v=ID" 00:48:20 00:51:13 clip.opus\n'
     return 0
 fi
 
@@ -39,7 +40,7 @@ if [[ -z "$outfile" ]]; then
     title=$(yt-dlp --print "%(title)s" -s "$url" 2> /dev/null)
     title=${title//[^a-zA-Z0-9_-]/}
     title=${title:0:40}
-    outfile="yt_audiocut-${title}-${start//:/-}-${end//:/-}.m4a"
+    outfile="yt_audiocut-${title}-${start//:/-}-${end//:/-}.opus"
 fi
 
 if [[ -s "$outfile" ]]; then
@@ -58,10 +59,10 @@ trap 'rm -rf -- "$tmpdir"' EXIT INT TERM
 printf '%s>>STEP [1/2] Descargando el mejor audio disponible...%s\n' "$C_BLU" "$C_RST"
 yt-dlp -f bestaudio --format-sort "acodec:opus,abr" \
     --force-overwrites -o "$tmpdir/audio.%(ext)s" "$url" || {
-    printf '%s>>FAIL No se pudo descargar el audio.%s\n' "$C_RED" "$C_RST" >&2
-    printf '   > Revisa el URL o los formatos disponibles con "yt-dlp -F %s".\n' "$url" >&2
-    return 1
-}
+        printf '%s>>FAIL No se pudo descargar el audio.%s\n' "$C_RED" "$C_RST" >&2
+        printf '   > Revisa el URL o los formatos disponibles con "yt-dlp -F %s".\n' "$url" >&2
+        return 1
+    }
 
 # La plantilla de salida fija la extensión; sin %(ext)s yt-dlp escribe el
 # nombre literal sin extensión y el glob no lo alcanzaría.
@@ -75,11 +76,11 @@ printf '%s>>STEP [2/2] Cortando audio preservando calidad...%s\n' "$C_BLU" "$C_R
 ffmpeg -hide_banner -loglevel info \
     -i "$audio[1]" \
     -ss "$start" -to "$end" \
-    -c:a aac -q:a 0 \
+    -c:a copy \
     "$outfile" || {
-    printf '%s>>FAIL ffmpeg falló durante el corte.%s\n' "$C_RED" "$C_RST" >&2
-    return 1
-}
+        printf '%s>>FAIL ffmpeg falló durante el corte.%s\n' "$C_RED" "$C_RST" >&2
+        return 1
+    }
 
 if [[ -s "$outfile" ]]; then
     printf '%s>>PASS generado: %s%s\n' "$C_GRN" "$outfile" "$C_RST"
