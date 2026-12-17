@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 02-install-paru.sh: instala paru desde AUR en un directorio temporal aislado.
+# 20-install-paru.sh: instala paru desde AUR en un directorio temporal aislado.
 # Alcance: dependencias base (pacman), clon AUR y makepkg -si. Perfil: desktop.
 
 # ── Guarda de intérprete (INT-09) ──

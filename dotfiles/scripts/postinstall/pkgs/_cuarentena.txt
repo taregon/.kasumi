@@ -14,7 +14,7 @@
 #   scripts/postinstall; `0 ref` = ni una coincidencia
 #
 # Para reactivar: mover al grupo indicado, luego
-#   ./03-system.sh --check  y  ./03-system.sh --deps <grupo>
+#   ./30-install-packages.sh --check  y  ./30-install-packages.sh --deps <grupo>
 # Consultas: rg -Fn '[REV]' pkgs/_cuarentena.txt
 #            rg -Fn '[DESC]' pkgs/_cuarentena.txt
 

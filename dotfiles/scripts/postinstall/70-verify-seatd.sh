@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# check-seatd.sh
+# 70-verify-seatd.sh
 # Valida si seatd está correctamente activado y usable en Arch Linux (para Wayland/Sway/Hyprland/etc.)
 # Autor: inspirado en problemas comunes de Arch + seatd
 

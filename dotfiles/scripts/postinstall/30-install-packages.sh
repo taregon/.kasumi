@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 03-system.sh: instala grupos de paquetes definidos en pkgs/*.txt con pacman y paru.
+# 30-install-packages.sh: instala grupos de paquetes definidos en pkgs/*.txt con pacman y paru.
 # Alcance: lee NN-*.txt sin reescribirlos; valida la cuarentena _*.txt sin instalarla.
 # Perfil: desktop. Requisitos: sudo para elevar, paru solo si hay paquetes AUR.
 

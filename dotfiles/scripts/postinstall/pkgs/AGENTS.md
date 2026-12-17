@@ -1,6 +1,6 @@
 # Grupos de paquetes del post-install
 
-`NN-<grupo>.txt` = un grupo instalable (lo consume `../03-system.sh`; el
+`NN-<grupo>.txt` = un grupo instalable (lo consume `../30-install-packages.sh`; el
 prefijo `NN-` fija el orden). `_*.txt` = cuarentena: se valida pero **no**
 se instala, y el script los descubre con `group_hold_names()`, sin nombres fijos.
 
@@ -22,7 +22,7 @@ devolverla a su sitio; la lista va en orden alfabético.
 ## Reglas
 
 - Preferir repos oficiales sobre AUR; AUR sólo cuando no hay equivalente.
-- Antes de añadir o mover algo: `../03-system.sh --check` (nombres) y
+- Antes de añadir o mover algo: `../30-install-packages.sh --check` (nombres) y
   `--deps <grupo>` (coste marginal por paquete).
   Con `--dry-run --install <grupo>` se ve qué falta sin instalar.
 - Un comando que usen los dotfiles debe tener su paquete declarado, no
