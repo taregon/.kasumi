@@ -1,5 +1,7 @@
 # vim: filetype=conf
 # ─[ TEXTO Y TIPOGRAFÍA ASCII ]────────────────────────────────
+# Excepción al mínimo de 4 paquetes (ver AGENTS.md): son herramientas de
+# texto plano y ASCII; fusionarlas con 76-cli-media mezclaría dominios.
   source-highlight # Resaltado de sintaxis para less y otros
   figlet           # Generador de texto en ASCII art
   figlet-fonts-extra # [AUR] Fuentes adicionales para figlet

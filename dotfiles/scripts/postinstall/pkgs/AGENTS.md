@@ -27,6 +27,9 @@ devolverla a su sitio; la lista va en orden alfabético.
   Con `--dry-run --install <grupo>` se ve qué falta sin instalar.
 - Un comando que usen los dotfiles debe tener su paquete declarado, no
   heredado como dependencia de otro.
+- Tamaño de grupo: 4 a 13 paquetes. Excepción: `74-cli-text` (3), que se
+  mantiene aparte para no mezclar herramientas de texto plano y ASCII con
+  las de imagen y vídeo de `76-cli-media`.
 - Si una dependencia no puede instalarse desde el propio flujo
   (p. ej. `sudo`), va a un guard del script, no a un grupo.
 - El script nunca reescribe estos archivos.
