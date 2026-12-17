@@ -1,6 +1,9 @@
 # Mimocode
 .mimocode/
 
+# OpenCode en la raíz del repo — generado al ejecutar, regenerable
+.opencode/
+
 # Backup files
 *.bak
 *.bk
