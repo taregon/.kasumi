@@ -21,6 +21,7 @@
   adw-gtk-theme             # [DESC] deprecated: tema Adwaita GTK3 sin uso; tema efectivo Arc vía settings.ini, fallback gnome-themes-extra · no instalado · antes en 42-shell-desktop
   arc-gtk-theme             # [REV]  no compila: meson de arc-theme-20221218 roto · fallback en gnome-themes-extra · antes en 42-shell-desktop
   ast-grep                  # [DESC] búsqueda estructural retirada por decisión · antes en 86-dev
+  cronie                      # [DESC] cron sin trabajos: zinit corre por kas-update-zinit.timer · 0 jobs activos · antes en 10-base
   f2fs-tools                # [DESC] FS F2FS sin uso · 0 ref · antes en 12-filesystems
   fontpreview               # [DESC] previsualizador de fuentes · 0 ref · antes en 50-fonts-base
   go-yq                     # [DESC] yq sin uso (jq/jaq/xan cubren) · sólo en .zcompdump · antes en 72-cli-data

@@ -6,7 +6,6 @@
 # quien audita; el script sólo lee el primer campo.
 
   pacman-contrib            # Utilidades adicionales para pacman (paccache, checkupdates)
-  cronie                    # daemon cron oficial Arch Linux para tareas programadas
   udisks2                   # Gestión discos y montaje automático
   man-db                    # Comando man y base de datos
   man-pages-es              # Páginas de manual en español
