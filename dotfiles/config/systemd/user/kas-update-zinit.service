@@ -1,0 +1,8 @@
+[Unit]
+Description=Actualización periódica de zinit y sus plugins
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/home/ixos/.local/bin/kasumi/helpers/kas-update-zinit

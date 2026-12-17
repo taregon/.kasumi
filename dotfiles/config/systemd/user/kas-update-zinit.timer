@@ -1,0 +1,12 @@
+[Unit]
+Description=Ejecutar kas-update-zinit al iniciar sesión y semanalmente
+
+[Timer]
+OnBootSec=2min
+OnCalendar=weekly
+Persistent=true
+RandomizedDelaySec=1h
+Unit=kas-update-zinit.service
+
+[Install]
+WantedBy=timers.target

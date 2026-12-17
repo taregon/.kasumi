@@ -1,32 +1,21 @@
 #!/usr/bin/env bash
-# Actualización periódica: zinit y pin del submódulo dotdrop.
-# Ruta: ~/.local/bin/kasumi/helpers/kas-update-all
-# Invocado por kas-update-all.{service,timer} (systemd --user); también manual.
+# Actualización periódica del pin del submódulo dotdrop: bump a
+# origin/master y commit acotado al submódulo, solo si hay deriva.
+# Ruta: ~/.local/bin/kasumi/helpers/kas-update-dotdrop
+# Invocado por kas-update-dotdrop.{service,timer} (systemd --user); también manual.
 
 set -uo pipefail
 
 readonly REPO="${HOME}/.kasumi"
-readonly LOCK="/tmp/kas-update-all.lock"
+readonly LOCK="/tmp/kas-update-dotdrop.lock"
 
-exec 9> "${LOCK}"
+exec 9>"${LOCK}"
 if ! flock -n 9; then
-    echo ">>SKIP kas-update-all ya se está ejecutando"
+    echo ">>SKIP kas-update-dotdrop ya se está ejecutando"
     exit 0
 fi
 
-status=0
-
-echo ">>INFO kas-update-all: iniciando ($(date '+%F %T'))"
-
-# --- zinit ---
-echo ">>INFO actualizando zinit"
-if ! "${HOME}/.local/bin/kasumi/helpers/kas-update-zinit"; then
-    echo ">>WARN kas-update-zinit terminó con error"
-    status=1
-fi
-
-# --- dotdrop: bumpear pin y commitear solo el submódulo ---
-echo ">>INFO verificando submódulo dotdrop"
+echo ">>INFO kas-update-dotdrop: verificando submódulo dotdrop ($(date '+%F %T'))"
 cd "${REPO}" || {
     echo ">>FAIL no existe ${REPO}"; exit 1
 }
@@ -45,7 +34,7 @@ target="$(git -C dotdrop rev-parse origin/master)"
 
 if [[ "${current}" == "${target}" ]]; then
     echo ">>PASS dotdrop ya está en ${current:0:7}; sin cambios"
-    exit "${status}"
+    exit 0
 fi
 
 behind="$(git -C dotdrop rev-list --count "${current}..${target}")"
@@ -60,5 +49,3 @@ if ! git commit -m "chore(dotdrop): actualizar submódulo a ${target:0:7}" -- do
     exit 1
 fi
 echo ">>PASS bump de dotdrop commiteado: ${target:0:7}"
-
-exit "${status}"

@@ -559,16 +559,18 @@ cronie.service"
     done <<< "ssh-agent.service
 syncthing.service"
 
-    # kas-update-all (zinit + pin de dotdrop): unidades propias, no de paquete
+    # kas-update-dotdrop y kas-update-zinit: unidades propias, no de paquete
     # ni de dotdrop; sin este enlace el primer arranque en un sistema nuevo
-    # nunca dispara el timer y el olvido es silencioso. Se enlazan desde el
+    # nunca dispara los timers y el olvido es silencioso. Se enlazan desde el
     # repo (ya clonado en el home del usuario) a ~/.config/systemd/user/ y
     # se activa linger para que el manager de usuario corra sin sesión.
-    # Decisión: enable + start del timer; como OnBootSec ya venció, su
-    # primera ejecución ocurre al habilitarlo, igual que en una sesión viva.
+    # Decisión: un dominio por servicio/timer; enable + start de cada timer;
+    # como OnBootSec ya venció, su primera ejecución ocurre al habilitarlo,
+    # igual que en una sesión viva.
     local kasumi_home unit_file
     kasumi_home="$(getent passwd "$real_user" | cut -d: -f6)"
-    for unit_file in kas-update-all.service kas-update-all.timer; do
+    for unit_file in kas-update-dotdrop.service kas-update-dotdrop.timer \
+        kas-update-zinit.service kas-update-zinit.timer; do
         if ((DRY_RUN)); then
             warn "simulación: ln -sf ${kasumi_home}/.kasumi/dotfiles/config/systemd/user/${unit_file} ${kasumi_home}/.config/systemd/user/${unit_file}"
             continue
@@ -577,14 +579,17 @@ syncthing.service"
         sudo -u "$real_user" ln -sf "${kasumi_home}/.kasumi/dotfiles/config/systemd/user/${unit_file}" "${kasumi_home}/.config/systemd/user/${unit_file}"
     done
     if ((DRY_RUN)); then
-        warn "simulación: systemctl --user daemon-reload && loginctl enable-linger ${real_user} && systemctl --user enable --now kas-update-all.timer"
+        warn "simulación: systemctl --user daemon-reload && loginctl enable-linger ${real_user} && systemctl --user enable --now kas-update-dotdrop.timer kas-update-zinit.timer"
         return 0
     fi
-    if run_as_user daemon-reload && loginctl enable-linger "$real_user" && enable_now_user kas-update-all.timer; then
-        ok "kas-update-all.timer (usuario) habilitado"
-    else
-        warn "kas-update-all.timer: no se pudo habilitar"
-    fi
+    run_as_user daemon-reload && loginctl enable-linger "$real_user"
+    for unit_file in kas-update-dotdrop.timer kas-update-zinit.timer; do
+        if enable_now_user "$unit_file"; then
+            ok "$unit_file (usuario) habilitado"
+        else
+            warn "$unit_file: no se pudo habilitar"
+        fi
+    done
 }
 
 # Ajustes de sesión que dependen de lo instalado:
