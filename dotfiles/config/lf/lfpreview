@@ -25,7 +25,7 @@ readonly ICC_PROFILE="$HOME/.config/lf/icc/sRGB-v2-magic.icc"
 # Dependencias requeridas (documentación y verificación opcional)
 # xxhsum (xxhash), magick (imagemagick), chafa, kitty, pdftoppm (poppler),
 # ffmpegthumbnailer, als (atool), aria2c, 7z (p7zip), ffprobe (ffmpeg),
-# bat, jq, pandoc (pandoc-bin AUR, sin deps Haskell)
+# bat, jaq, pandoc (pandoc-bin AUR, sin deps Haskell)
 
 mkdir -p "$CACHE_DIR"
 
@@ -35,7 +35,7 @@ lfpreview_check_deps() {
     local missing=()
     local -a deps=(
         xxhsum magick chafa kitty pdftoppm ffmpegthumbnailer
-        als aria2c 7z ffprobe bat jq pandoc
+        als aria2c 7z ffprobe bat jaq pandoc
     )
     for dep in "${deps[@]}"; do
         command -v "$dep" > /dev/null || missing+=("$dep")
@@ -109,7 +109,7 @@ lfpreview_epub() {
 }
 
 lfpreview_json() {
-    jq -C "." "$FILE_PATH" 2> /dev/null \
+    jaq -C "." "$FILE_PATH" 2> /dev/null \
         || bat --color=always --paging=never --style=plain --terminal-width="$TEXT_WIDTH" "$FILE_PATH"
 }
 

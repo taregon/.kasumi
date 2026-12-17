@@ -25,6 +25,7 @@
   gst-plugins-bad             # [REV]  códecs raros/experimentales · +217 aislado · antes en 98-browser
   gtk-engine-murrine          # [DESC] motor GTK2 · sin gtkrc ni gtk-2.0/ en el repo · antes en 42-shell-desktop
   gtk-engines                 # [DESC] motores GTK2 · sin gtkrc ni gtk-2.0/ en el repo · antes en 42-shell-desktop
+  jq                         # [DESC] procesador JSON redundante: jaq lo sustituye en todo el repo · antes en 72-cli-data
   miller                      # [DESC] mlr sin uso · sólo en .zcompdump · antes en 72-cli-data
   neovim-symlinks             # [DESC] vim/vi se resuelven con symlink · 0 ref · antes en 86-dev
   nilfs-utils                 # [DESC] FS NILFS2 sin uso · 0 ref · antes en 12-filesystems

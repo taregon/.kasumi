@@ -3,8 +3,7 @@
 # Lectura, consulta y transformación de JSON, YAML, HTML,
 # CSV y colores.
 
-  jq      # Procesador de JSON en CLI
-  jaq     # Clone de jq en Rust (lo exigen kz-yt-x, kztg-links y los helpers de paleta)
+  jaq     # Procesador de JSON en CLI (clone de jq en Rust; único JSON del sistema)
   xan     # Utilidad para procesamiento de tablas CSV
   htmlq   # Similar a jq, pero para HTML
   ugrep   # grep avanzado con búsqueda difusa y soporte de archivos comprimidos

@@ -60,10 +60,10 @@ fi
 trap screenshare_cleanup EXIT
 
 # ──「 RESOLUCIÓN 」──────────────────────────────────────────
-# Obtiene resolución del monitor enfocado (swaymsg + jq).
+# Obtiene resolución del monitor enfocado (swaymsg + jaq).
 read -r screen_width screen_height < <(
     swaymsg -t get_outputs -r \
-        | jq -r '
+        | jaq -r '
         .[]
         | select(.focused == true)
         | "\(.current_mode.width) \(.current_mode.height)"

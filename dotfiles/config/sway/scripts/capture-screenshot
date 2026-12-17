@@ -52,7 +52,7 @@ capture() {
     case "$MODE" in
         window)
             GEOMETRY=$(
-                swaymsg -t get_tree | jq -r '
+                swaymsg -t get_tree | jaq -r '
                 recurse(.nodes[]?, .floating_nodes[]?)
                 | select(.pid and .visible == true)
                 | "\(.rect.x),\(.rect.y) \(.rect.width)x\(.rect.height)"' \

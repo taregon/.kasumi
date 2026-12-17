@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 # Descarga letras sincronizadas desde LRCLIB para rmpc.
-# Dependencias: curl, jq
+# Dependencias: curl, jaq
 
 # Song metadata
 readonly rmpc_artist="${ARTIST:-}"
@@ -25,8 +25,8 @@ if [ "$rmpc_has_lrc" = "false" ] && [ -n "$rmpc_artist" ] && [ -n "$rmpc_title" 
         --data-urlencode "artist_name=$rmpc_artist" \
         --data-urlencode "track_name=$rmpc_title" \
         --data-urlencode "album_name=$rmpc_album" \
-        "https://lrclib.net/api/get" | jq -r '.syncedLyrics' 2> /dev/null) \
-        || true # curl/jq fallan si no hay conexion o la cancion no existe
+        "https://lrclib.net/api/get" | jaq -r '.syncedLyrics' 2> /dev/null) \
+        || true # curl/jaq fallan si no hay conexion o la cancion no existe
 
     if [ -z "$lyrics" ] || [ "$lyrics" = "null" ]; then
         exit

@@ -39,7 +39,7 @@ alias cpu+="ps -eo pid,ppid,cmd,%cpu --sort=-%cpu | head"
 alias dmesg="dmesg --ctime --follow"
 
 # Journal
-alias journalctl-fail="journalctl --no-pager --since "yesterday" --until "today" -p 3 -o json | jq '._EXE' | sort | uniq -c | sort -rn"
+alias journalctl-fail="journalctl --no-pager --since "yesterday" --until "today" -p 3 -o json | jaq '._EXE' | sort | uniq -c | sort -rn"
 alias journalctl-kernel="journalctl -f -k -o cat"
 alias journalctl-lastboot="journalctl -b -1 -p 0..3"
 alias journalctl-ssh="journalctl -f _COMM=sshd"
@@ -68,6 +68,6 @@ fzf --delimiter : \
     --preview '\''bat --style=numbers --color=always --highlight-line {2} {1}'\'' \
     --preview-window '\''~4,+{2}/2'\'''
 
-# alias swtree='swaymsg -t get_tree | jq '\''.. | objects | select(.type=="con" and (.app_id? or .window?)) | {name, app_id, class:.window_properties.class, focused, urgent}'\'''
+# alias swtree='swaymsg -t get_tree | jaq '\''.. | objects | select(.type=="con" and (.app_id? or .window?)) | {name, app_id, class:.window_properties.class, focused, urgent}'\'''
 
 alias ppk='ps -eo pid,user,comm,cmd --sort=-%cpu | fzf --multi --header="Selecciona proceso(s) a matar" | awk "{print \$1}" | xargs -r kill'

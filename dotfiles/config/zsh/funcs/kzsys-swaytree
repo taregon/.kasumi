@@ -3,7 +3,7 @@
 # Lista ventanas/contenedores reales de Sway y muestra:
 # título, app_id Wayland, clase X11, estado de foco y urgencia
 
-swaymsg -t get_tree | jq '
+swaymsg -t get_tree | jaq '
 .. | objects
 | select(.type=="con" and (.app_id? or .window?))
 | {
