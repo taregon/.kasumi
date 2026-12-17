@@ -2,8 +2,12 @@
 # ─[ NAVEGADOR ]──────────────────────────────────────────────
 # Firefox es $browser en sway y handler de mimeapps; luakit/WebKit usa
 # GStreamer para media web y el corrector cubre diccionarios en español.
+# Uso diario: Firefox. Zen queda como alternativa de interfaz tipo Chrome
+# (Firefox por dentro); waybar/orbit le da color propio por eso, con la
+# clase de ventana `zen`, no el nombre del paquete.
 
-  firefox          # Navegador vía $browser de sway y mimeapps
+  firefox          # Navegador vía $browser de sway y mimeapps (uso diario)
+  zen-browser-bin  # [AUR] Alternativa de interfaz tipo Chrome (release oficial de Zen)
   luakit           # Navegador web minimalista basado en WebKit
   gst-plugins-good # Media y WebRTC de WebKit vía luakit (optdep webkit2gtk-4.1)
   hunspell         # Corrector ortográfico
