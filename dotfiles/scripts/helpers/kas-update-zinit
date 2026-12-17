@@ -1,7 +1,7 @@
 #!/usr/bin/env zsh
 # Actualiza zinit y sus plugins sin cargar .zshrc ni .zlogin.
-# En cron no existen las variables del entorno gráfico: XDG_DATA_HOME se
-# fija aquí, porque .zshrc construye ZINIT_HOME a partir de ella.
+# Fuera de una sesión interactiva no existen las variables del entorno
+# gráfico: XDG_DATA_HOME se fija aquí porque .zshrc arma ZINIT_HOME con ella.
 
 set -uo pipefail
 

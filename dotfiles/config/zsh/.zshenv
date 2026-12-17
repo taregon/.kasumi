@@ -26,7 +26,7 @@ export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 # Permite usar claves SSH sin pedir passphrase cada vez
 # El socket se crea automáticamente en $XDG_RUNTIME_DIR/ssh-agent.socket
 # Requisito systemd: systemctl --user enable --now ssh-agent
-# Guarda XDG_RUNTIME_DIR evita ruta inválida en cron/TTY pre-login
+# Guarda XDG_RUNTIME_DIR evita ruta inválida en shells sin sesión/TTY pre-login
 if [[ -z "$SSH_AUTH_SOCK" && -n "$XDG_RUNTIME_DIR" ]]; then
     export SSH_AUTH_SOCK="${XDG_RUNTIME_DIR}/ssh-agent.socket"
 fi

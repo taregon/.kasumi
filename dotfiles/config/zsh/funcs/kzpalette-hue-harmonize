@@ -429,7 +429,7 @@ for i in {1..$#rows}; do
 done
 
 # dEOKr2: calculo unico en el helper, y solo sin --data. Con --data no se
-# imprime de_okr2, asi que no depende del helper: sigue saliendo en cron,
+# imprime de_okr2, asi que no depende del helper: sigue saliendo en
 # scripts y zsh -f sin funcs en fpath (se carga por ruta absoluta desde lib/).
 local de_state='ok' # ok | ausente | fallo
 if ((flag_data == 0)); then
