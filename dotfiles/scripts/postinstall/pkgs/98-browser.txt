@@ -8,5 +8,4 @@
   gst-plugins-good # Plugins GStreamer recomendados
   gst-plugins-ugly # Plugins GStreamer con licencias restrictivas
   hunspell         # Corrector ortográfico
-  hunspell-es_any  # Diccionario español (variante general) para Hunspell
   hunspell-es_pa   # Diccionario español (Panamá) para Hunspell

@@ -18,4 +18,3 @@ obsidian # Editor de notas en Markdown enfocado en conocimiento
 
 # Dotfiles
 dotdrop # [AUR] Motor de dotfiles del repo. chezmoi/yadm existen en repos, pero migrar no aporta (decisión)
-stow    # Gestor minimalista de dotfiles basado en symlinks modulares y reversibles

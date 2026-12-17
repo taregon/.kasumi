@@ -1,13 +1,9 @@
 # vim: filetype=conf
 # ─[ GESTIÓN DE ARCHIVOS (GUI) ]───────────────────────────────
-# Thunar + GVFS: montajes MTP/cámaras y miniaturas.
-# Nautilus entra porque la variable $filemanager de sway apunta a él
-# (`nautilus --new-window`); thunar queda para lo que ya usa GVFS.
+# Nautilus es el explorador: la variable $filemanager de sway apunta a él
+# (`nautilus --new-window`). GVFS cubre los montajes MTP y de cámara.
 
   nautilus      # Explorador de archivos GNOME (el que invoca $filemanager)
-  thunar        # Explorador de archivos GTK
-  thunar-volman # Gestión volúmenes en Thunar
-  tumbler       # Generador de miniaturas
   gvfs          # Sistema virtual de archivos (GVFS)
   gvfs-mtp      # Soporte MTP (Android, etc.)
   gvfs-gphoto2  # Soporte cámaras PTP

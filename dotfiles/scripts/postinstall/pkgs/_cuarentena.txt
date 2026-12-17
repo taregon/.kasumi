@@ -9,7 +9,7 @@
 #
 # Criterios de la última revisión (2026-12-16):
 #   Coste: `pactree -s -u <paquete>` como marginal aislado sobre la base de
-#   Arch (136 paquetes); umbral de referencia: 40 (`--deps`)
+#   Arch (136 paquetes); `--deps` lista el coste de cada paquete
 #   Uso: `grep` del comando o paquete en config/ y scripts/, excluyendo
 #   scripts/postinstall; `0 ref` = ni una coincidencia
 #
@@ -26,7 +26,9 @@
   gtk-engine-murrine          # [DESC] motor GTK2 · sin gtkrc ni gtk-2.0/ en el repo · antes en 42-shell-desktop
   gtk-engines                 # [DESC] motores GTK2 · sin gtkrc ni gtk-2.0/ en el repo · antes en 42-shell-desktop
   htmlq                      # [DESC] «jq para HTML» sin consumidor · 0 ref · antes en 72-cli-data
+  hunspell-es_any            # [DESC] diccionario genérico redundante: es_pa es el regional instalado · 0 ref · antes en 98-browser
   jq                         # [DESC] procesador JSON redundante: jaq lo sustituye en todo el repo · antes en 72-cli-data
+  mediainfo                  # [DESC] metadatos de medios: ffprobe/ffmpeg ya los dan (lfpreview) · 0 ref · antes en 76-cli-media
   miller                      # [DESC] mlr sin uso · sólo en .zcompdump · antes en 72-cli-data
   neovim-symlinks             # [DESC] vim/vi se resuelven con symlink · 0 ref · antes en 86-dev
   nilfs-utils                 # [DESC] FS NILFS2 sin uso · 0 ref · antes en 12-filesystems
@@ -38,9 +40,14 @@
   python-pillow               # [DESC] preview de ranger; lf no lo usa · +32 · antes en 76-cli-media
   sassc                       # [DESC] compilador Sass · ya no quedan temas que compilar · antes en 42-shell-desktop
   shotcut                     # [REV]  editor de vídeo no lineal · +228 aislado · antes en 88-media
+  spek                       # [DESC] analizador de espectro GUI: ffmpeg showspectrumpic lo cubre · 0 ref · antes en 88-media
+  stow                       # [DESC] gestor de dotfiles duplicado: dotdrop es el motor del repo · 0 ref · antes en 86-dev
   tesseract                   # [DESC] OCR sin consumidor · 0 ref reales · antes en 90-docs
   tesseract-data-eng          # [DESC] datos OCR en inglés · sin consumidor · antes en 90-docs
   tesseract-data-spa          # [DESC] datos OCR en español · sin consumidor · antes en 90-docs
+  thunar                    # [DESC] explorador GTK sin uso; nautilus es $filemanager · no instalado · antes en 80-files-gui
+  thunar-volman             # [DESC] plugin de volúmenes de Thunar; depende de thunar · no instalado · antes en 80-files-gui
+  toilet                     # [DESC] texto ASCII grande duplicado: figlet es el declarado · 0 ref · antes en 74-cli-text
   transmission-cli            # [DESC] cliente BitTorrent CLI · sólo salía en .zcompdump · antes en 88-media
   ttf-alegreya-sans           # [DESC] fuente sin uso · 0 ref · antes en 50-fonts-base
   ttf-juliamono               # [DESC] fuente sin uso · 0 ref · antes en 50-fonts-base
@@ -48,7 +55,9 @@
   ttf-pragmasevka-nerd-font   # [DESC] fuente sin uso · 0 ref · antes en 50-fonts-base
   ttf-signika                 # [DESC] fuente sin uso · 0 ref · antes en 50-fonts-base
   ttf-sofia-sans              # [DESC] fuente sin uso · 0 ref · antes en 50-fonts-base
+  tumbler                    # [DESC] miniaturas de XFCE: nautilus genera las suyas · 0 ref · antes en 80-files-gui
   ugrep                      # [DESC] grep avanzado redundante: rg lo sustituye en kz-yt-x · antes en 72-cli-data
+  upscayl-bin                # [DESC] upscaler GUI duplicado: waifu2x-ncnn-vulkan vía kzimg-upscale · 0 ref · antes en 88-media
   wev                        # [DESC] visor de eventos Wayland sin consumidor · 0 ref · antes en 44-wayland-tools
   wluma                       # [DESC] brillo por luz ambiental · sin ~/.config/wluma · antes en 84-monitor
   xorg-xhost                  # [DESC] xhost sin uso en Wayland · +12 · antes en 10-base
