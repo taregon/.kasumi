@@ -1,7 +1,14 @@
 # vim: filetype=zsh
+# Backup manual del crontab para versionado y restauración.
+#
+# OBSOLETO desde 2026-12-17: cronie se retiró. El único trabajo que había
+# (`kas-update-zinit` cada 2 días) ya lo ejecuta systemd --user:
+#   dotfiles/config/systemd/user/kas-update-zinit.timer
+#   dotfiles/config/systemd/user/kas-update-zinit.service
+# (OnBootSec=2min + semanal, Persistent=true; con Linger=yes corre sin
+# sesión iniciada). Se conserva el script por historial; si vuelve a haber
+# un crontab, el respaldo vive en ~/.local/share/kasumi/state/.
 
-# Backup manual del crontab para versionado y restauración
-
-crontab -l > ~/.local/bin/kasumi/state/crontab.bak \
-    && echo "[cron]   backup creado correctamente" \
-    || echo "[cron]   error al generar backup"
+crontab -l > ~/.local/share/kasumi/state/crontab.bak \
+    && echo "[cron]  backup creado correctamente" \
+    || echo "[cron]  error al generar backup"
