@@ -5,5 +5,5 @@
   7zip  # .7z (reemplazo de p7zip, retirado de los repos)
   atool # Manejo de archivos comprimidos desde CLI
   unrar # .rar
-  unzip # Descomprimir .zip
-  zip   # Comprimir archivos .zip
+  unzip # Extraer y listar .zip vía atool (lf extract_any/lfpreview; optdep de atool)
+  zip   # Crear .zip vía atool (lf archive_any/lfpreview; optdep de atool)
