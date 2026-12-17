@@ -594,7 +594,7 @@ audit_names() {
 # --print` lista objetivos, no la cadena de dependencias.
 audit_dependencies() {
     local group_name package_name dependency_closure marginal_total transitive_total
-    local pending_total
+    local not_installed_total
     local known_packages_file="${work_dir}/known-packages"
     local -a package_list=()
 
@@ -609,12 +609,12 @@ audit_dependencies() {
     for group_name in "$@"; do
         emit_step "Medir coste de dependencias del grupo ${group_name}"
         mapfile -t package_list < <(group_read "$(group_path "$group_name")")
-        pending_total=0
+        not_installed_total=0
         for package_name in "${package_list[@]}"; do
             if pkg_is_installed "$package_name"; then
                 continue
             fi
-            pending_total=$((pending_total + 1))
+            not_installed_total=$((not_installed_total + 1))
             if ! pkg_in_repo "$package_name"; then
                 if pkg_in_aur "$package_name"; then
                     printf '    %-26s (AUR: sin análisis)\n' "$package_name"
@@ -634,8 +634,9 @@ audit_dependencies() {
             fi
             sort -u "$known_packages_file" <(printf '%s\n' "$dependency_closure") -o "$known_packages_file"
         done
-        if ((pending_total == 0)); then
-            printf '    todo instalado, sin coste pendiente\n'
+        # Un grupo vacío no tiene paquetes pendientes, pero tampoco está completo.
+        if ((not_installed_total == 0 && ${#package_list[@]} > 0)); then
+            printf '    sin paquetes pendientes\n'
         fi
     done
     return 0
