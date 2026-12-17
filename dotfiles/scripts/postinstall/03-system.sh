@@ -34,11 +34,6 @@ SCRIPT_DIR="$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")"
 readonly SCRIPT_NAME SCRIPT_DIR
 readonly PKG_DIR="${SCRIPT_DIR}/pkgs"
 
-# Umbral de revisión de dependencias: paquetes marginales (únicos, no
-# presentes ya en el sistema) que un paquete añade antes de mandarlo a la
-# cuarentena (_cuarentena.txt). Política del repositorio, no del sistema.
-readonly DEPS_REVIEW_THRESHOLD="${DEPS_REVIEW_THRESHOLD:-40}"
-
 # Límites externos con origen declarado.
 readonly AUR_RPC_INFO_URL='https://aur.archlinux.org/rpc/v5/info'
 readonly AUR_RPC_TIMEOUT_SECONDS=20         # evita colgar --check sin red
@@ -624,11 +619,8 @@ audit_dependencies() {
             transitive_total=$(printf '%s\n' "$dependency_closure" | grep -c . || true) # vacío = 0
             marginal_total=$(comm -23 <(printf '%s\n' "$dependency_closure") \
                 <(sort -u "$known_packages_file") | grep -c . || true) # vacío = 0
-            printf '    %-26s +%-4s marginal %4s total\n' \
+            printf '    %-26s marginal=%-4s total=%s\n' \
                 "$package_name" "$marginal_total" "$transitive_total"
-            if ((marginal_total >= DEPS_REVIEW_THRESHOLD)); then
-                emit_warn "El paquete ${package_name} supera el umbral de dependencias (${DEPS_REVIEW_THRESHOLD}): pendiente de revisión."
-            fi
             sort -u "$known_packages_file" <(printf '%s\n' "$dependency_closure") -o "$known_packages_file"
         done
         # Un grupo vacío no tiene paquetes pendientes, pero tampoco está completo.

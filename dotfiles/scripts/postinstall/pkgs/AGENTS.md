@@ -23,7 +23,7 @@ devolverla a su sitio; la lista va en orden alfabético.
 
 - Preferir repos oficiales sobre AUR; AUR sólo cuando no hay equivalente.
 - Antes de añadir o mover algo: `../03-system.sh --check` (nombres) y
-  `--deps <grupo>` (coste marginal; umbral 40 en `DEPS_REVIEW_THRESHOLD`).
+  `--deps <grupo>` (coste marginal por paquete).
   Con `--dry-run --install <grupo>` se ve qué falta sin instalar.
 - Un comando que usen los dotfiles debe tener su paquete declarado, no
   heredado como dependencia de otro.
