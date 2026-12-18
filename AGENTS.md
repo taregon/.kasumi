@@ -22,6 +22,20 @@ configuración propia vive en `config.yaml`, `actions.d/`, `dotfiles/` y
 - Verificación visual: las proporciones y los cortes de línea se confirman
   midiendo pixels de los screenshots; un modelo de visión lee texto.
 
+## Shell
+
+Reglas generales para bash y zsh, los intérpretes del repo. Lo particular de un
+intérprete o de una carpeta va en el `AGENTS.md` de esa carpeta.
+
+- `errexit`: toda orden que puede fallar va en condición de `if` o con `||`; una
+  asignación con sustitución cuenta como orden, pero con `local`, `export`,
+  `typeset` o `readonly` delante devuelve 0 y el fallo no se nota.
+- `nounset`: toda variable se define antes de usarse.
+- Aritmética: usar `x=$((x + 1))`; `((x++))` devuelve estado 1 con resultado 0.
+- `read`: va en condición de `if`.
+- Temporales: registrar `EXIT` y también `INT TERM HUP` con `exit 130`.
+- Sustituciones: `\'` dentro de comillas dobles conserva la barra.
+
 ## Organización
 
 - Solo lo que tiene orden de ejecución o carga lleva `NN-` de dos dígitos
@@ -38,8 +52,8 @@ configuración propia vive en `config.yaml`, `actions.d/`, `dotfiles/` y
 
 ## Dónde viven las reglas
 
-- La raíz enuncia hechos y políticas que valen para todo el repo: §Sistema,
-  §Organización y la tabla de rutas.
+- La raíz enuncia hechos y políticas que valen para todo el repo: `Sistema/`,
+  `Organización/`, `Shell/` y `Rutas principales/`.
 - El estilo de una carpeta vive en su `AGENTS.md` y pertenece solo a esa
   carpeta. `<NN>-<verbo>-<objeto>.sh` es la convención de
   `scripts/postinstall/`.

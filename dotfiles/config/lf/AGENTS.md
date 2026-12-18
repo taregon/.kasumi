@@ -1,7 +1,5 @@
 # Configuración de lf
 
-Fuente: `dotfiles/config/lf/`, enlazado en `~/.config/lf`.
-
 ## Estructura
 
 - Alta: crear `cmds/<nombre>.lf` y agregar su `source` en `lfrc`; probar en un
@@ -19,21 +17,15 @@ Fuente: `dotfiles/config/lf/`, enlazado en `~/.config/lf`.
 
 ## Shell de los comandos
 
-- `errexit`: un comando que puede fallar va en condición de `if` o con `||`; de
-  lo contrario aborta el bloque, y una asignación con sustitución cuenta como
-  comando, así que también necesita `|| true` fuera de una condición
-- `nounset`: `shellopts '-eu'` aborta el comando ante una variable sin definir
-- Aritmética: usar `x=$((x + 1))`; `((x++))` devuelve estado 1 con resultado 0 y
-  el bloque termina
-- Entrada: `read` va en `if` como cualquier orden que puede fallar; un EOF lo
-  deja en estado 1 y Ctrl-D no llega al bloque desde lf. Renglón vacío es
-  respuesta y EOF es cancelación, así que no se tratan igual
-- Variables reservadas: `path` está ligada a `PATH`; usarla como variable de
-  bucle sobrescribe el PATH y deja el intérprete sin comandos
+- Opciones: `lfrc` fija `shellopts '-eu'` con `errexit` y `nounset`.
+- Intérprete: zsh, así que `path` está ligada a `PATH`; usarla como variable de
+  bucle sobrescribe el PATH y deja el intérprete sin comandos.
+- Sustituciones: `${(s.:.)VAR}/sufijo` pega el sufijo solo al último elemento;
+  para repartirlo hace falta `${^array}/sufijo`.
+- Entrada: un EOF deja el estado 1 y Ctrl-D no llega al bloque desde lf; renglón
+  vacío es respuesta y EOF es cancelación, así que no se tratan igual
 - Contadores: leer la lista con `exec 3< archivo` y `<&3`; en zsh el pipe no
   pierde los contadores, pero un `read` interno consumiría la lista
-- Temporales: `trap` de `EXIT` no se ejecuta si zsh muere por una señal; para no
-  dejar el archivo, registrar también `INT TERM HUP` con `exit 130`
 - Selección: partir `$fx` con `"${(@f)fx}"`, porque zsh no divide parámetros sin
   comillas y la forma entrecomillada conserva los elementos vacíos
 - Rutas: `$f`, `$fs` y `$fx` son absolutas; `${f%/*}` da el directorio y
@@ -47,9 +39,6 @@ Fuente: `dotfiles/config/lf/`, enlazado en `~/.config/lf`.
   apuntando al último valor y responde `command not found: <valor>`
 - Fzf: `{1}` y `{q}` llegan escapados por fzf; no envolverlos en comillas dentro
   del comando remoto
-- Sustituciones: dentro de comillas dobles `\'` conserva la barra, y
-  `${(s.:.)VAR}/sufijo` pega el sufijo solo al último elemento; para repartirlo
-  hace falta `${^array}/sufijo`
 - Comilla en el texto: trocarla por simple necesita variable intermedia
   (`quote="'"` y `${texto//\"/$quote}`), porque `\'` deja `b\'md`
 - gio: las cabeceras de `gio mime` salen traducidas, así que se leen con
@@ -141,7 +130,7 @@ Fuente: `dotfiles/config/lf/`, enlazado en `~/.config/lf`.
 - Código de salida: `lf -remote` devuelve 0 aunque no haya servidor y deja el
   fallo solo en la salida de error, así que el éxito se decide leyendo esa
   salida, no el estado
-- Ruta borrada: `toggle` no quita de la selección un fichero que ya no existe, y
+- Ruta borrada: `toggle` no quita de la selección un archivo que ya no existe, y
   ni `reload` ni `renew` recortan la ficha fantasma; solo la podan un `cd` a la
   misma carpeta, un `unselect` o el temporizador de `set period`, medido con uno
   y tres segundos
@@ -212,7 +201,7 @@ Fuente: `dotfiles/config/lf/`, enlazado en `~/.config/lf`.
   envío; con dos clientes vivos, un dump escrito por ambos deja ganar al último
   y atribuye al mandato un estado que no es el suyo
 - Dump: `cmd dump_sel ${{ printf '%s\n' $fs }}` a un archivo da la selección
-  real; `$fx` cae al fichero actual y no distingue una selección vacía
+  real; `$fx` cae al archivo actual y no distingue una selección vacía
 - Terminal: lf exige tty; usar tmux con `send-keys` y `capture-pane`
 - Aislamiento: `LF_DATA_HOME` temporal con `lf/files` preparado
 - Diagnóstico: un `zsh` en `PATH` que registre `-c` revela el texto que lf
