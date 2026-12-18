@@ -40,5 +40,5 @@ alinear `C_oklch` con `C_aplicada` para cerrar la cuantización de `pastel`.
 ## Rendimiento
 
 `pastel` cobra por proceso, no por color. Pintar filas con SGR
-(`lib/_kzcolor-sgr`, sin escape en tubería) y convertir en una sola
+(`lib/_kzcolor-sgr`, sin escape en pipe) y convertir en una sola
 llamada por eje: agrupar por color, no por valor ni ángulo.

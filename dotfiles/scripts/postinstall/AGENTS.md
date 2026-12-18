@@ -1,26 +1,26 @@
 # Post-install
 
-Ocho pasos que se ejecutan a mano, en orden, sobre un Arch recién instalado. Los
-números fijan ese orden; el nombre dice qué hace cada uno.
+Ocho pasos que se ejecutan a mano, en orden, sobre un Arch recién instalado. El
+nombre dice qué hace cada uno.
 
 ## Convención
 
-`<NN>-<verbo>-<objeto>.sh`, kebab-case, verbos en inglés.
+`<NN>-<verbo>-<objeto>.sh`, kebab-case.
+
+- Acción fija → verbo.
+- Recurso que solo se declara → sustantivo: `pkgs/<NN>-<grupo>.txt`.
 
 ## Secuencia
 
-Cada paso tiene su número, así que insertar uno nuevo entre dos no obliga a
-renumerar el resto.
-
-El orden importa: `paru` antes de `install-packages`, y `install-packages` antes
-de todo lo que consuma esos paquetes.
+El orden importa: `paru` va antes que los paquetes, y estos antes que todo lo
+que los consuma.
 
 ## Grupos de paquetes
 
-`NN-<grupo>.txt` = un grupo instalable (lo consume `30-install-packages.sh`; el
-prefijo `NN-` fija el orden). `_*.txt` = cuarentena: se valida pero **no** se
-instala, y el script los descubre con `group_hold_names()`, sin nombres fijos.
-Estas convenciones aplican solo a los archivos de `pkgs/`.
+`NN-<grupo>.txt` = un grupo instalable; `30-install-packages.sh` los consume en
+orden de prefijo. `_*.txt` = cuarentena: se valida pero **no** se instala, y el
+script los descubre con `group_hold_names()`, sin nombres fijos. Estas
+convenciones aplican solo a los archivos de `pkgs/`.
 
 ### Formato de archivo
 
@@ -39,16 +39,14 @@ Estas convenciones aplican solo a los archivos de `pkgs/`.
 
 ### Reglas
 
-- Preferir repos oficiales sobre AUR; AUR sólo cuando no hay equivalente.
 - Antes de añadir o mover algo: `./30-install-packages.sh --check` (nombres) y
   `--deps <grupo>` (coste marginal por paquete). Con
   `--dry-run --install <grupo>` se ve qué falta sin instalar. El resto de modos:
   `--list`, `--all`, `--services`, `--help`.
-- Un comando que usen los dotfiles debe tener su paquete declarado, no heredado
-  como dependencia de otro.
+- Un comando que usen los dotfiles debe tener su paquete declarado
+  explícitamente.
 - Tamaño de grupo: 4 a 13 paquetes. Excepción: `74-cli-text` (3), que se
   mantiene aparte para no mezclar herramientas de texto plano y ASCII con las de
   imagen y vídeo de `76-cli-media`.
-- Si una dependencia no puede instalarse desde el propio flujo (p. ej. `paru`),
-  va a un guard del script, no a un grupo.
+- Una dependencia fuera del flujo (p. ej. `paru`) va a un guard del script.
 - El script nunca reescribe estos archivos.

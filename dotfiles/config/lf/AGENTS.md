@@ -13,14 +13,9 @@ Fuente: `dotfiles/config/lf/`, enlazado en `~/.config/lf`.
 ## Nombres
 
 - Archivo: un comando por archivo, `cmds/<comando>.lf`, con el mismo nombre del
-  comando que define (`archive_any.lf` → `archive_any`)
-- Orden: verbo primero y objeto o método después; `archive_any`, `extract_zstd`,
-  `encrypt_age`, `find_files`, `purge_old_trash`
-- Herramienta: no se nombra la herramienta, salvo que sea el método (`zstd`,
-  `age`); preferir la acción que muestra `maps`, por eso `find_files` y no
-  `fzf_find`
-- Hook: el nombre coincide con el evento de lf (`on-select`)
-- Teclas: no forman parte del nombre del comando
+  comando que define
+- Hook: el nombre coincide con el evento de lf
+- Teclas: el nombre del comando las omite
 
 ## Shell de los comandos
 
@@ -121,7 +116,7 @@ Fuente: `dotfiles/config/lf/`, enlazado en `~/.config/lf`.
 - Comilla doble dentro del texto: cierra el entrecomillado y desarma el mensaje,
   así que se troca por simple antes de enviarlo
 - Recarga: lf relee el directorio al terminar un comando de shell; `load` relee
-  lo modificado y `reload` vacía la caché
+  lo modificado y `reload` vacía la cache
 - Salida: capturar el error y enviarlo a la statline antes que redirigirlo a
   `/dev/null`; la forma `if error="$(orden 2>&1)"; then` deja decidir al estado,
   porque el texto puede traer un aviso sin que la orden haya fallado
@@ -214,9 +209,9 @@ Fuente: `dotfiles/config/lf/`, enlazado en `~/.config/lf`.
 ## Verificación
 
 - Clientes: comprobar `lf -remote 'list'` antes de sacar conclusiones de un
-  envío; con dos clientes vivos, un volcado escrito por ambos deja ganar al
-  último y atribuye al mandato un estado que no es el suyo
-- Volcado: `cmd dump_sel ${{ printf '%s\n' $fs }}` a un archivo da la selección
+  envío; con dos clientes vivos, un dump escrito por ambos deja ganar al último
+  y atribuye al mandato un estado que no es el suyo
+- Dump: `cmd dump_sel ${{ printf '%s\n' $fs }}` a un archivo da la selección
   real; `$fx` cae al fichero actual y no distingue una selección vacía
 - Terminal: lf exige tty; usar tmux con `send-keys` y `capture-pane`
 - Aislamiento: `LF_DATA_HOME` temporal con `lf/files` preparado
