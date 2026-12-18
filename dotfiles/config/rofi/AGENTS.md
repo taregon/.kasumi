@@ -1,7 +1,5 @@
 # Configuración de rofi
 
-Fuente: `dotfiles/config/rofi/`, enlazado en `~/.config/rofi`.
-
 ## Estructura
 
 - Entrada: `config.rasi` fija fuente, modos y el tema con `@theme`; los archivos
@@ -38,7 +36,7 @@ Fuente: `dotfiles/config/rofi/`, enlazado en `~/.config/rofi`.
 
 ## Geometría
 
-- Ancho: `window { width: …; }` en píxeles o porcentaje; el texto largo no
+- Ancho: `window { width: …; }` en pixels o porcentaje; el texto largo no
   ensancha la ventana, se ajusta a lo pedido
 - Alto: sale del contenido; `listview { lines: N; dynamic: true; }` limita las
   filas sin reservar las que faltan cuando hay menos candidatos
@@ -59,5 +57,3 @@ Fuente: `dotfiles/config/rofi/`, enlazado en `~/.config/rofi`.
   ocupa sin leer el texto
 - Caja: medir con `grim` sobre la ventana con un `background-color` de
   depuración que no exista en el fondo, y quitar el override después
-- Capturas: un modelo de visión sirve para leer texto, pero no para juzgar
-  proporciones ni cortes de línea; confirmar con la medición de píxeles

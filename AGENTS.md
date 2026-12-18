@@ -19,6 +19,8 @@ configuración propia vive en `config.yaml`, `actions.d/`, `dotfiles/` y
 - `systemctl --user` gestiona los servicios gráficos de sesión;
   `dotfiles/config/sway/config.d/00-environment.conf` importa las variables
   Wayland al entorno de usuario.
+- Verificación visual: las proporciones y los cortes de línea se confirman
+  midiendo pixels de los screenshots; un modelo de visión lee texto.
 
 ## Organización
 
