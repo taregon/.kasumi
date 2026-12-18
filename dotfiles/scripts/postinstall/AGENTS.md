@@ -1,40 +1,54 @@
 # Post-install
 
-Ocho pasos que se ejecutan a mano, en orden, sobre un Arch recién instalado.
-Los números fijan ese orden; el nombre dice qué hace cada uno.
+Ocho pasos que se ejecutan a mano, en orden, sobre un Arch recién instalado. Los
+números fijan ese orden; el nombre dice qué hace cada uno.
 
 ## Convención
 
-`<NN>-<verbo>-<objeto>.sh`, kebab-case, verbos en inglés (el mismo
-vocabulario que `../helpers/kas-*`).
-
-| verbo | hace | no hace |
-|---|---|---|
-| `install` | deja algo instalado (paquete, build AUR) | escribir config del sistema |
-| `configure` | escribe o modifica configuración, con respaldo previo | instalar paquetes nuevos |
-| `verify` | diagnostica e informa | cambiar nada |
+`<NN>-<verbo>-<objeto>.sh`, kebab-case, verbos en inglés.
 
 ## Secuencia
 
-Cada paso tiene su decena, así que insertar uno nuevo entre dos no obliga a
-renumerar el resto (25 entra entre `20-` y `30-`).
+Cada paso tiene su número, así que insertar uno nuevo entre dos no obliga a
+renumerar el resto.
 
-```
-00  configure-limine        fondo de arranque en limine.conf
-10  configure-pacman        opciones de pacman.conf
-20  install-paru            helper de AUR, en directorio aislado
-30  install-packages        grupos de pkgs/*.txt (ver pkgs/AGENTS.md)
-40  configure-btrfs         btrfsmaintenance y sus timers
-50  install-virtual-cam     v4l2loopback para compartir pantalla
-60  configure-ly-session    sesión Sway con GPU Intel para ly
-70  verify-seatd            seatd usable antes de arrancar la sesión
-```
+El orden importa: `paru` antes de `install-packages`, y `install-packages` antes
+de todo lo que consuma esos paquetes.
 
-El orden importa: `paru` antes de `install-packages` (hay 10 paquetes AUR),
-y `install-packages` antes de todo lo que consuma esos paquetes.
+## Grupos de paquetes
 
-## Referencias
+`NN-<grupo>.txt` = un grupo instalable (lo consume `30-install-packages.sh`; el
+prefijo `NN-` fija el orden). `_*.txt` = cuarentena: se valida pero **no** se
+instala, y el script los descubre con `group_hold_names()`, sin nombres fijos.
+Estas convenciones aplican solo a los archivos de `pkgs/`.
 
-Los pasos no se llaman entre sí. El único con contrato de argumentos es
-`30-install-packages.sh` (`--list`, `--check`, `--deps`, `--install`,
-`--all`, `--services`, `--dry-run`).
+### Formato de archivo
+
+- Primera línea de cada archivo: `# vim: filetype=conf`.
+- Cada línea útil es `paquete # comentario`; el parser sólo lee el primer campo;
+  la sangría se ignora.
+- En cuarentena, cada línea cierra con `antes en <grupo>`; la lista va en orden
+  alfabético.
+
+### Tags (al inicio del comentario)
+
+- `[AUR]` — el paquete no existe en repos oficiales; sólo en grupos.
+- `[REV]` — sólo en cuarentena: coste de dependencias alto, no compila hoy, o
+  exige una descarga desproporcionada.
+- `[DESC]` — sólo en cuarentena: sin consumidor real o redundante.
+
+### Reglas
+
+- Preferir repos oficiales sobre AUR; AUR sólo cuando no hay equivalente.
+- Antes de añadir o mover algo: `./30-install-packages.sh --check` (nombres) y
+  `--deps <grupo>` (coste marginal por paquete). Con
+  `--dry-run --install <grupo>` se ve qué falta sin instalar. El resto de modos:
+  `--list`, `--all`, `--services`, `--help`.
+- Un comando que usen los dotfiles debe tener su paquete declarado, no heredado
+  como dependencia de otro.
+- Tamaño de grupo: 4 a 13 paquetes. Excepción: `74-cli-text` (3), que se
+  mantiene aparte para no mezclar herramientas de texto plano y ASCII con las de
+  imagen y vídeo de `76-cli-media`.
+- Si una dependencia no puede instalarse desde el propio flujo (p. ej. `paru`),
+  va a un guard del script, no a un grupo.
+- El script nunca reescribe estos archivos.
