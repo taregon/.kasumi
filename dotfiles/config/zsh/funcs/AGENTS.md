@@ -3,6 +3,7 @@
 ## Convenciones
 
 - Públicos: `kz<category>-<verb>`; internos: `_kz<category>-<rol>` (archivos).
+  La categoría va primero para agrupar el dominio en el completado.
 - `funcs/` (raíz) es `fpath`: solo comandos públicos y archivos de completado
   (`#compdef`). Conservar el `.` en `autoload -Uz funcs/*(.N:t)`: sin él zsh
   registra un fantasma por subdirectorio.

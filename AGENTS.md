@@ -25,9 +25,10 @@ configuración propia vive en `config.yaml`, `actions.d/`, `dotfiles/` y
 - Solo lo que tiene orden de ejecución o carga lleva `NN-` de dos dígitos
   (pasos, fragmentos, grupos); lo que se llama por nombre va sin número.
 - Los huecos son deliberados: insertar un elemento no renumera el resto.
-- Nombres de acciones y comandos: verbo primero y objeto después, en inglés; la
-  herramienta solo se nombra si es el método. El separador y el prefijo los fija
-  cada carpeta.
+- Nombres de acciones y comandos: verbo primero y objeto después, en inglés,
+  tras el prefijo o namespace que agrupa por dominio; la herramienta solo se
+  nombra si es el método. El separador, el prefijo y la agrupación los fija cada
+  carpeta.
 - Términos técnicos: usar la voz inglesa asentada en la herramienta o el
   ecosistema.
 - Los archivos `.old` son referencia de migración; preferir el equivalente
