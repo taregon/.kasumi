@@ -18,7 +18,6 @@ local lsp_capabilities = require("cmp_nvim_lsp").default_capabilities()
 -- └────────────────────────────────────────────────────────────────────┘
 -- stylua: ignore
 local lsp_servers = {
-	bashls   = { "bash", "sh" },
 	cssls    = { "css" },
 	dockerls = { "dockerfile" },
 	graphql  = { "graphql" },
@@ -36,6 +35,24 @@ for name, types in pairs(lsp_servers) do
 	}
 	vim.lsp.enable(name)
 end
+
+-- ──────────────────────────< BASH >───────────────────────
+vim.lsp.config["bashls"] = {
+	filetypes = { "bash", "sh" },
+	capabilities = lsp_capabilities,
+	settings = {
+		bashIde = {
+			-- SC2002 solo se emite con el chequeo opcional activo.
+			shellcheckArguments = { "-o", "useless-use-of-cat" },
+			shfmt = {
+				binaryNextLine = true,
+				caseIndent = true,
+				spaceRedirects = true,
+			},
+		},
+	},
+}
+vim.lsp.enable("bashls")
 
 -- ──────────────────────────< YAML >───────────────────────
 vim.lsp.config["yamlls"] = {
