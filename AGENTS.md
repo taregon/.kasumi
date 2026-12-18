@@ -44,13 +44,12 @@ configuración propia vive en `config.yaml`, `actions.d/`, `dotfiles/` y
   herramienta que cambia y se puede copiar literal.
 - Redacción: frases directas, sin verborrea ni pleonasmos; describir lo que
   aplica y reservar la negación para límites reales.
-- Si una carpeta gana reglas propias se le crea su `AGENTS.md`; la raíz solo la
-  lista. Un dominio vive en su carpeta; la raíz enuncia políticas transversales.
+- Si una carpeta gana reglas propias se le crea su `AGENTS.md`; un dominio vive
+  en su carpeta y la raíz enuncia políticas transversales.
 
 ## Rutas principales
 
-| Tipo                    | Ruta                                                                                     |
-| ----------------------- | ---------------------------------------------------------------------------------------- |
-| Scripts bash            | `dotfiles/scripts/`, `dotfiles/config/*/scripts/`                                        |
-| Helpers zsh             | `dotfiles/config/zsh/funcs/`                                                             |
-| Ejecutables compartidos | `dotfiles/scripts/helpers/` → `~/.local/bin/kasumi/helpers/` (prefijo `kas-`, en `PATH`) |
+- Scripts bash: `dotfiles/scripts/`, `dotfiles/config/*/scripts/`
+- Helpers zsh: `dotfiles/config/zsh/funcs/`
+- Ejecutables compartidos: `dotfiles/scripts/helpers/` →
+  `~/.local/bin/kasumi/helpers/` (prefijo `kas-`, en `PATH`)

@@ -5,10 +5,7 @@ nombre dice qué hace cada uno.
 
 ## Convención
 
-`<NN>-<verbo>-<objeto>.sh`, kebab-case.
-
-- Acción fija → verbo.
-- Recurso que solo se declara → sustantivo: `pkgs/<NN>-<grupo>.txt`.
+`<NN>-<verbo>-<objeto>.sh`, kebab-case; acción fija → verbo.
 
 ## Secuencia
 
@@ -17,10 +14,11 @@ que los consuma.
 
 ## Grupos de paquetes
 
-`NN-<grupo>.txt` = un grupo instalable; `30-install-packages.sh` los consume en
-orden de prefijo. `_*.txt` = cuarentena: se valida pero **no** se instala, y el
-script los descubre con `group_hold_names()`, sin nombres fijos. Estas
-convenciones aplican solo a los archivos de `pkgs/`.
+`NN-<grupo>.txt` = un grupo instalable, con nombre de sustantivo;
+`30-install-packages.sh` los consume en orden de prefijo. `_*.txt` = cuarentena:
+se valida pero **no** se instala, y el script los descubre con
+`group_hold_names()`, sin nombres fijos. Estas convenciones aplican solo a los
+archivos de `pkgs/`.
 
 ### Formato de archivo
 
