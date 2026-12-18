@@ -11,7 +11,7 @@
   subdirectorio; cargar por ruta absoluta junto al consumidor.
 - Helpers zsh: `local -r NOMBRE_HELPER_FILE="${${(%):-%x}:h}/lib/_kzfoo"`,
   comprobar `[[ -f ]]`, cargar con `autoload -Uz` y llamar por `${...:t}`.
-- Módulos Python: `local -r MODULO="${${(%):-%x}:h}/lib/<modulo>.py"` y
+- Módulos Python: `local -r NOMBRE_MODULE="${${(%):-%x}:h}/lib/<modulo>.py"` y
   `importlib.util.spec_from_file_location`, una vez por invocación y en proceso;
   sin envoltorio zsh, porque un subproceso por paso multiplica el coste.
 - Nombres: `*_CMD` para comandos públicos, `*_FILE` para la ruta de un helper de
