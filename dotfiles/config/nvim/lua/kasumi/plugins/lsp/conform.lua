@@ -28,7 +28,7 @@ require("conform").setup({
 		},
 		-- ────────────────────────────────────────────────────────────
 		shfmt = { -- https://github.com/mvdan/sh/blob/master/cmd/shfmt/shfmt.1.scd
-			args = { "-i", "4", "-ci", "-bn", "-sr" },
+			args = { "-ln", "bash", "-i", "4", "-ci", "-bn", "-sr" },
 		},
 
 		shfmt_zsh = {
