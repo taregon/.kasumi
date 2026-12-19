@@ -10,6 +10,7 @@
   tree-sitter-cli # Requisito de tree-sitter-manager en nvim: genera y compila los parsers declarados
   shellcheck      # Analizador estático de scripts bash/sh (arrastra ghc-libs: ~55 paquetes)
   shfmt           # Formateador de scripts bash/zsh (mvdan/sh)
+  deno            # Formateador de JSON y Markdown para conform y la CLI
 
 # Editores y notas
 # (visual-studio-code-bin y `code` se retiraron a propósito)

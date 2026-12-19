@@ -4,5 +4,7 @@
   zathura-pdf-mupdf  # Backend para abrir archivos PDF en Zathura
   poppler            # Utilidades y herramientas para PDF
   hyphen-es          # Reglas de separación silábica en español
+  aspell             # Corrector ortográfico para prosa (modo markdown)
+  aspell-es          # Diccionario español para aspell
   libreoffice-fresh  # Suite ofimática con nuevas funciones
   libreoffice-fresh-es # Paquete de idioma español para LibreOffice
