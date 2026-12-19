@@ -49,6 +49,7 @@ lint.linters.yamllint.args = {
 
 -- Desactiva la regla MD013 (líneas demasiado largas) en markdownlint,
 lint.linters.markdownlint.args = {
+	"--stdin",
 	"--disable",
 	"MD013",
 }
