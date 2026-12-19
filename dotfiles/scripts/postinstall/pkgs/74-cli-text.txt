@@ -5,6 +5,7 @@
   source-highlight # Resaltado de sintaxis para less y otros
   figlet           # Generador de texto en ASCII art
   figlet-fonts-extra # [AUR] Fuentes adicionales para figlet
+  markdownlint-cli # Linter de Markdown para nvim y la CLI
 
 # MIGRADO a _cuarentena.txt ([REV]): pandoc-cli (+243 paquetes aislados,
 # arrastra GHC/Haskell). Reactivar sólo si se necesita conversión de

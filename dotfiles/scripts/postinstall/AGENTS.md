@@ -43,8 +43,7 @@ archivos de `pkgs/`.
   `--list`, `--all`, `--services`, `--help`.
 - Un comando que usen los dotfiles debe tener su paquete declarado
   explícitamente.
-- Tamaño de grupo: 4 a 13 paquetes. Excepción: `74-cli-text` (3), que se
-  mantiene aparte para no mezclar herramientas de texto plano y ASCII con las de
-  imagen y vídeo de `76-cli-media`.
+- Tamaño de grupo: 4 a 13 paquetes; `74-cli-text` se mantiene aparte de
+  `76-cli-media` para no mezclar texto plano y ASCII con imagen y vídeo.
 - Una dependencia fuera del flujo (p. ej. `paru`) va a un guard del script.
 - El script nunca reescribe estos archivos.
