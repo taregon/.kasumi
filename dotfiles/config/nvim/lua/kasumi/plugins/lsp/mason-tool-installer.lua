@@ -16,7 +16,8 @@ require("mason-tool-installer").setup({
 		-- ─────────────────────────< LINTERS >─────────────────────────
 		"jsonlint", -- JSON
 		"luacheck", -- Lua
-		"markdownlint", -- Markdown
+		-- markdownlint queda fuera: usa el binario del sistema
+		-- (markdownlint-cli), una sola versión para CLI y nvim
 		"ruff", -- Python
 		"shellcheck", -- Shell
 		"sqlfluff", -- SQL

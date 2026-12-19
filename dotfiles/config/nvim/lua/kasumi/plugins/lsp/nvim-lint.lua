@@ -47,7 +47,8 @@ lint.linters.yamllint.args = {
 	"-",
 }
 
--- Desactiva la regla MD013 (líneas demasiado largas) en markdownlint,
+-- markdownlint viene del sistema (markdownlint-cli) y no de Mason, para tener
+-- una sola versión en CLI y nvim; desactiva MD013 (líneas demasiado largas).
 lint.linters.markdownlint.args = {
 	"--stdin",
 	"--disable",
